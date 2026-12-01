@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "applicable": true,
+  "auditable": true,
+  "verdict": "PASS",
+  "backend": "python-matplotlib",
+  "summary": {
+    "fail": 0,
+    "warn": 0,
+    "comparisons": 3,
+    "exemptions": 1
+  },
+  "tolerances": {
+    "alignment_pt": 1.5,
+    "gutter_pt": 1.5
+  },
+  "layout": {
+    "schema_version": 1,
+    "backend": "python-matplotlib",
+    "figure": {
+      "width_pt": 468.0,
+      "height_pt": 230.4
+    },
+    "panels": [
+      {
+        "id": "a_top",
+        "bbox_pt": [
+          42.12,
+          125.952,
+          235.85023255813957,
+          202.752
+        ],
+        "grid_id": "matplotlib-grid-1",
+        "row_start": 0,
+        "row_stop": 1,
+        "col_start": 0,
+        "col_stop": 1,
+        "panel_label": "a",
+        "panel_label_anchor_pt": [
+          14.119999999999997,
+          210.75199999999998
+        ]
+      },
+      {
+        "id": "a_bot",
+        "bbox_pt": [
+          42.12,
+          36.86400000000001,
+          235.85023255813957,
+          113.664
+        ],
+        "grid_id": "matplotlib-grid-1",
+        "row_start": 1,
+        "row_stop": 2,
+        "col_start": 0,
+        "col_stop": 1
+      },
+      {
+        "id": "b",
+        "bbox_pt": [
+          290.1789282103134,
+          36.86400000000001,
+          458.64000000000004,
+          202.752
+        ],
+        "grid_id": "matplotlib-grid-1",
+        "row_start": 0,
+        "row_stop": 2,
+        "col_start": 1,
+        "col_stop": 2,
+        "panel_label": "b",
+        "panel_label_anchor_pt": [
+          262.1789282103134,
+          210.75199999999998
+        ]
+      }
+    ],
+    "row_groups": [],
+    "column_groups": [
+      {
+        "id": "inferred-column-1",
+        "panels": [
+          "a_top",
+          "a_bot"
+        ]
+      }
+    ],
+    "boundary_groups": [
+      {
+        "id": "inferred-shared-top-1",
+        "edge": "top",
+        "panels": [
+          "a_top",
+          "b"
+        ]
+      },
+      {
+        "id": "inferred-shared-bottom-1",
+        "edge": "bottom",
+        "panels": [
+          "a_bot",
+          "b"
+        ]
+      }
+    ],
+    "exemptions": [
+      {
+        "panels": [
+          "a_top",
+          "a_bot",
+          "b"
+        ],
+        "checks": [
+          "panel-width"
+        ],
+        "reason": "Left column uses 1.15 ratio for 6 generations while right column uses 1.0 for 2 audit conditions."
+      }
+    ]
+  },
+  "findings": []
+}

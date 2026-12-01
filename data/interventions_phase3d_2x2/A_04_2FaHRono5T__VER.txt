@@ -1,0 +1,1330 @@
+--- PAGE 1 ---
+Similar Choices, Different Attention:
+Cross-Modal Associations
+in Humans and Vision–Language Models
+Sumin Hong, Katsumi Ibaraki∗
+University of Notre Dame
+{shong6,kibaraki}@nd.edu
+Renee Shi
+University of Notre Dame
+rshi2@nd.edu
+David Chiang
+University of Notre Dame
+dchiang@nd.edu
+Toby Jia-Jun Li
+University of Notre Dame
+toby.j.li@nd.edu
+Abstract
+Cross-modal associations are systematic pairings of features across modalities,
+such as the association of ‘bouba’ with round shapes and ‘kiki’ with sharp shapes.
+Prior work has compared humans and vision–language models (VLMs) on such
+associations, but often using different stimuli or tasks between humans and models.
+Here, we ask whether VLMs align with humans not only in choices, but also in
+where they look when making those choices. We study both VLMs and humans
+(𝑁= 53), presenting them with the same stimuli, a pseudo-word and two images,
+and record participants’ choices and eye movements, which we release1. We find
+choice alignment in a few larger VLMs, but their saliency matches human gaze less
+closely than a center-bias baseline, a fixed Gaussian at the center of each image.
+Fine-tuning small VLMs on human choices brings their choice alignment to the
+level of a human majority-vote reference on unseen words and images, yet their
+attention still matches human gaze less closely than this baseline. Training model
+attention on human gaze raises attention–gaze correlation without improving choice
+alignment, and a single average gaze map per image position raises it by a similar
+amount. Matching human choices, or even human gaze patterns, is therefore not
+sufficient evidence of human-aligned cross-modal processing.
+1
+Introduction
+Humans systematically map information across sensory modalities. A common example is the bouba–
+kiki effect: When asked to match the pseudo-words bouba and kiki to rounded and spiky shapes, partici-
+pants overwhelmingly pair bouba with the rounded shape and kiki with the spiky shape (Ramachandran
+& Hubbard, 2001). This sound–shape correspondence has been replicated across languages and
+writing systems, and appears to reflect cross-modal correspondences between speech sounds and
+visual properties (Ćwiek et al., 2022). It emerges even in pre-literate children (Maurer et al., 2006) and
+infants (Ozturk et al., 2013), making it a standard testbed for studying human cross-modal association.
+The rise of vision–language models (VLMs) raises a natural question: Do models trained on visual
+and linguistic data develop cross-modal associations comparable to those of humans? The bouba–kiki
+effect is a useful test case because it challenges the assumption that how a word sounds is arbitrary with
+respect to what it refers to. If VLMs align with humans on novel pseudo-words, this would suggest that
+their representations capture not only lexical semantics, but also non-arbitrary associations between
+word form and perceived meaning. Aligning with humans in their choices, however, is not enough to
+answer this question. The similar choices can rest on different attention: a model may select the round
+image because of its shape, the property the association concerns, or because of other properties that
+∗Equal contribution.
+1Dataset: https://anonymous.4open.science/r/Sound-Symbolism-Dataset/README.md
+1
+arXiv:2609.36475v1  [cs.CL]  29 Sep 2026
+
+--- PAGE 2 ---
+“bouba?”
+Choice 
+alignment 🤖
+VLMs 🧑
+human
+Spatial 
+alignment
+(a) Overview
+(b) Gemini-generated pairs
+(c) Line-based minimal pairs
+Figure 1: (a) Humans and VLMs receive the same stimulus, a pseudo-word (bouba) and a round–sharp
+image pair; we compare which shape they choose (checks) and which regions they attend to (circles).
+Here, both choose the round shape but attend to different regions. (b, c) Example image pairs: abstract
+pairs generated with Gemini (Gemini Team et al., 2023) and line-based minimal pairs following
+Nielsen & Rendall (2013).
+co-vary with roundness in the stimuli. Choice agreement alone cannot tell these apart. We therefore
+also ask where models attend, by comparing their saliency with human gaze on the same trials.
+Prior work has reached conflicting conclusions. Alper & Averbuch-Elor (2023) evaluated CLIP (Rad-
+ford et al., 2021) and Stable Diffusion (Rombach et al., 2022) and claimed to find cross-modal
+association in their representations. Kouwenhoven et al. (2025), in contrast, reported that such
+associations were absent from CLIP models. Critically, however, prior studies often stop short of a
+direct, matched comparison: they evaluate humans and VLMs on different stimuli or different tasks,
+or analyze them at different levels.
+We address this gap by comparing humans and VLMs on identical stimuli (Fig. 1a), using choices
+and eye-tracking from 53 participants (8,208 trials), which we release. We consider three questions:
+• Do VLMs choose as humans do? Choice alignment asks whether, on trials matched to the human
+study, a model selects the same image. We find that it does mainly in a subset of larger VLMs;
+smaller models match adjectives but are near chance and side-locked on pseudo-words.
+• Do they attend where humans look? Spatial alignment compares VLM saliency (attention maps
+or Grad-CAM (Selvaraju et al., 2017)) with the same participant’s gaze on the same trial, using
+gaze as a reference for where people look when choosing (Pani & Yang, 2025; Lai et al., 2020;
+Das et al., 2017). We find that a simple center-bias baseline, a fixed Gaussian at the center of each
+image that uses no model and no information about the word or trial, aligns with human gaze better
+than the saliency of even the models whose choices track human judgments.
+• Are the two levels linked? We fine-tune three small VLMs on human choices and ask whether,
+once their choices are human-aligned, their attention becomes more gaze-aligned, and conversely
+whether, once attention is more gaze-aligned, their choices become more human-aligned. Neither
+holds. Training on ∼2k choices reaches human-level choice agreement that transfers to unseen
+words and images, but the center-bias baseline still aligns with human gaze better than the models’
+attention does. Adding human gaze as a training target for attention brings attention closer to
+human gaze but has no detectable improvement on agreement with human choices.
+2
+Related work
+2.1
+Cross-modal associations in humans
+Word–meaning mappings are largely arbitrary (Hockett, 1960), but sound symbolism is a well-
+documented exception (Köhler, 1929; 1947): most people match bouba to a round shape and kiki
+to a sharp one (Ramachandran & Hubbard, 2001; Maurer et al., 2006; Ćwiek et al., 2022), and
+specific phonological properties correlate with roundness and sharpness (Nielsen & Rendall, 2013;
+McCormick et al., 2015). Related associations exist for magnitude (Sapir, 1929; Shinohara &
+Kawahara, 2010; Haynie et al., 2014; Winter & Perlman, 2021) and texture (Greenberg & Jenkins,
+1966; Sakamoto & Watanabe, 2018; Kumagai, 2020; Sidhu et al., 2022; Winter et al., 2022).
+2
+
+--- PAGE 3 ---
+2.2
+Cross-modal associations in VLMs
+Prior work on VLMs has focused on round–sharp symbolism, with mixed conclusions. Alper &
+Averbuch-Elor (2023) defined a round–sharp direction in CLIP (Radford et al., 2021) embedding
+space from adjective embeddings and found that pseudo-words and images of the same category
+(round/sharp) project to the same side of this axis; Iida & Funakura (2024) could not replicate this
+in Japanese VLMs, suggesting dependence on the English-based setup, including the adjective sets.
+Verhoef et al. (2024) and Kouwenhoven et al. (2025) instead compared pseudo-word probabilities per
+image, the latter adding multiple prompts, an adjective baseline, and Grad-CAM (Selvaraju et al.,
+2017) analysis, and found no consistent evidence of the association in CLIP models despite successful
+adjective matching. Beyond CLIP, studies of multimodal LLMs (Loakman et al., 2024; Jeong et al.,
+2026) and audio–visual models (Tseng et al., 2024) extend the models and semantic dimensions
+tested, with mixed findings. Across these studies, humans and models are typically evaluated on
+different stimuli or tasks, and compared only at the output level; whether VLMs match humans under
+matched conditions, and whether they attend to the same image regions, remains open.
+3
+Dataset and human study
+We construct a set of pseudo-words paired with abstract round–sharp image pairs and evaluate humans
+and VLMs under the same forced-choice paradigm, recording each participant’s choice and gaze on
+every trial. Gaze data serves two purposes: it extends the comparison beyond choices to the allocation
+of attention (Section 4), and provides a per-trial supervision signal (Section 5). Throughout, labels
+and images have an intended round or sharp category, based on tendencies in prior human studies
+rather than objective ground truth.
+3.1
+Stimuli
+Linguistic stimuli.
+Linguistic inputs come from three sources: the canonical pairs takete–maluma
+and bouba–kiki (Köhler, 1929; Ramachandran & Hubbard, 2001); the 20 English round–sharp
+adjectives of Alper & Averbuch-Elor (2023) as a semantic baseline (Appendix A); and 162 constructed
+two-syllable pseudo-words. Following prior human studies, in which sonorant consonants and rounded
+vowels are associated with roundness, and unvoiced plosive consonants and unrounded vowels with
+sharpness (Nielsen & Rendall, 2013; McCormick et al., 2015), we use 𝑉sharp = {EE, AY, UH},
+𝑉round = {OO, OH, AH}, 𝐶sharp = {T, K, P}, and 𝐶round = {M, N, L}. These patterns have also
+informed the stimuli used in prior VLM evaluations (Alper & Averbuch-Elor, 2023; Kouwenhoven
+et al., 2025; Verhoef et al., 2024). We combine vowels and consonants only within the same intended
+category, yielding 18 one-syllable words (9 round and 9 sharp); combining them into two-syllable
+words yields 162 pseudo-words (e.g., KEEKEE, MOHMAH, PUHTAY), for 186 labels in total.
+All labels are presented in English orthography to standardize intended pronunciation, following
+the convention established in Nielsen & Rendall (2013). Participants read each label aloud before
+choosing (Section 3.2), whereas models receive only the written form, so we treat the correspondence
+as one between written word form and shape, and we do not separate orthographic from phonological
+contributions, which are known to be intertwined in literate participants (Cuskley et al., 2017).
+Visual stimuli.
+We use 184 round–sharp image pairs: 17 from prior work (Köhler, 1929; 1947;
+Maurer et al., 2006; Ramachandran & Hubbard, 2001; Westbury, 2005; Kouwenhoven et al., 2025)
+(Appendix D); 75 line-based minimal pairs generated by connecting random points with curved or
+straight lines (Nielsen & Rendall, 2013), also used in Verhoef et al. (2024) and Kouwenhoven et al.
+(2025); and 92 more realistic abstract pairs generated with Gemini (Gemini Team et al., 2023) (prompt
+in Appendix B), which better resemble images VLMs encounter in training (Fig. 1b,c). Every pair is
+prepared in both left–right orientations, and label–pair assignments and orientations are randomized
+per participant (Appendix E), so no label is tied to an image pair or side, except for the canonical
+labels which keep their original images.
+3.2
+Human study procedure
+Following the human study structure of Ćwiek et al. (2022), participants saw a written label followed by
+a pair of images, read the label aloud, and verbally selected the better-matching image by saying A (left)
+3
+
+--- PAGE 4 ---
+or B (right); no audio was played. Gaze data was recorded with a Tobii Pro Fusion monitor-mounted
+eye-tracker, and screen/audio recordings are used for analysis. The study had three sessions, each
+preceded by eye-tracker calibration; after each session, participants reported pseudo-words that
+reminded them of real words or names, and those items were excluded (Appendix E). We recruited 55
+participants, and after retaining trials with a complete image presentation, a valid choice, and at least
+two in-image fixations with the gaze recording covering ≥80% of the time the images were displayed,
+the cleaned dataset contains 8,208 trials from 53 participants (7,141 constructed pseudo-word, 910
+adjective, 157 canonical); cleaning changed agreement rates by less than one point (Appendix E.5).
+Human choices.
+Intended-category agreement (ICA) is the rate at which a response matches the
+label’s intended round–sharp category, which is based on prior human studies (e.g., LOONOO
+with the round image or KEETUH with the sharp image). ICA is highest for English adjectives
+(94.84%), while canonical pseudo-words reach 84.71%, replicating the standard bouba–kiki effect.
+Constructed pseudo-words reach 73.98% agreement, substantially above chance, indicating reliable
+sound–shape associations in our pseudo-word set. Roughly one response in four departs from the
+intended category, with stronger consensus for round-associated phonemes (Fig. 9). In pseudo-words,
+word-level round-choice rates are reproducible across participants (mean split-half Pearson 𝑟= .892;
+Spearman–Brown-corrected reliability = .943 over 500 random within-word splits), so we compare
+models both with the intended category and with the actual response of the participant on the same trial.
+Gaze–choice coupling.
+The image a participant looked at more (by gaze samples or summed
+fixation duration) is the one they chose on 77–80% of trials (80.58% for constructed pseudo-words,
+by gaze samples), whereas the first fixation agrees at chance (51%; Appendix E.4): gaze accumulates
+on the eventual choice (Shimojo et al., 2003; Krajbich et al., 2010). This association, not a causal
+relation, is what makes per-trial gaze informative as a supervision signal in Section 5.
+3.3
+Splits and behavioral references
+Fixed splits.
+Fine-tuning and evaluation use only the 7,141 constructed pseudo-word trials. Adjec-
+tives are in-vocabulary words whose shape associations are encoded in their lexical meaning, and the
+canonical pairs are discussed throughout the pretraining corpora of current VLMs, so neither can test
+a sound–shape association on novel forms. We partition the pseudo-word trials by word and by image
+pair into a training set (Train; 1,932 trials), a validation set (Val; 721 trials), and a held-out test set
+(Test; 1,030 trials, 62 words, 70 image pairs, 53 participants) in which both the word and the image
+pair are unseen during training. Participants are shared across splits, and participant identity is never
+a model input; the evaluation therefore measures generalization to new stimuli, not to new people.
+Human references.
+To provide a reference point for the fine-tuning results, we report two predictors
+on Test; these values serve as references, not ceilings. Always choosing the intended category
+agrees with participants’ actual choices on 72.82% of Test trials, and choosing each word’s majority
+response among the other participants (leave-one-out) agrees on 72.86%; the best attainable agreement
+cannot be estimated, because 915 of the 972 word×pair×orientation conditions in Test were seen
+by only one participant. For within-image alignment, a center-bias baseline places an isotropic
+Gaussian (𝜎= 0.125 in normalized composite-image coordinates) at the center of each image, and a
+population-mean map averages the gaze of the other Test trials separately for the left and right image
+positions, excluding the evaluated trial. The first asks whether saliency beats a generic center-bias;
+the second asks how much alignment a shared gaze pattern reaches without trial-specific information.
+Both are model-free maps that we integrate over each model’s spatial cells and compare with the
+participant’s gaze exactly as model saliency is compared (Section 4.1), so their values depend on the
+model’s grid. The center-bias baseline is also computed on all pseudo-word trials for the zero-shot
+comparison (Table 2); the population-mean map is used on Test only (Section 5).
+4
+Cross-modal associations in pretrained VLMs
+4.1
+Evaluation protocol
+We evaluate six embedding models (CLIP (Radford et al., 2021), SigLIP (Zhai et al., 2023), and
+SigLIP2 (Tschannen et al., 2025)) and six generative VLMs (Qwen3-VL (Bai et al., 2025), Gemma4
+4
+
+--- PAGE 5 ---
+(Gemma Team et al., 2026), and Molmo2 (Clark et al., 2026)) on the human forced-choice task.
+Embedding models choose the image with the higher image–text cosine similarity, averaged over ten
+fixed caption templates (Appendix F). Generative models receive the original forced-choice prompt
+(Appendix C), with the composite image panel resized to 512 × 512 before each model’s standard
+image preprocessing (Appendix H.2). Their choices and attention come from one eager forward
+pass per input, with A/B probabilities from an FP32 projection of the final hidden state (Gemma’s
+output softcap retained) and exact ties counted as half. The original prompt names the label type and
+asks for “visual/sound-symbolic fit,” making it a favorable test of whether the model can express the
+association. Because the cue could inflate agreement, we rerun with a neutral prompt that mirrors the
+participants’ instruction (“Choose the image that better matches this word”) only for Gemma4-26B
+and Qwen3-VL-30B, the two models whose choices track human judgments; the smaller models are
+near chance and side-locked even with the cue.
+For generative VLMs, we read out decision-token attention, attention from the position that predicts
+the A/B answer to the image tokens, averaged over heads and over the last half of full-attention decoder
+layers (Liu et al., 2026) (Gemma: global-attention layers only; Molmo: global and high-resolution
+tokens). For embedding models, we follow Kouwenhoven et al. (2025) and compute Grad-CAM
+maps (Selvaraju et al., 2017), using the fixed caption “The label for this image is {word}” on the
+512 × 512 composed image input, keeping each model’s native spatial cells without upsampling.
+Note that this map explains the label’s similarity to the whole panel, not the choice between the two
+images. We then compare each model’s map with the participant’s gaze from the same trial. We sum
+the participant’s smoothed gaze within each of the model’s cells and compute Spearman 𝜌between
+gaze and model saliency separately for image A and image B; we then average across the two images
+and all trials. Because 𝜌is computed within each image, it does not depend on how attention is split
+between the two images; allocation between images is analyzed separately (Section 5). As a reference,
+we apply the same computation to the center-bias baseline of Section 3.3; because Grad-CAM and
+attention differ in resolution and smoothness, we compare each model with its own center reference
+rather than ranking models by raw 𝜌. Fine-tuning is evaluated with the same computation.
+4.2
+Zero-shot results
+Choice alignment.
+Table 1 shows that embedding models match adjectives well but generalize little
+to pseudo-words. CLIP RN50 and ViT-B/32 reach ICA of 0.75 and 0.76 on adjectives, suggesting
+that CLIP representations encode lexical semantics, but pseudo-word ICA is near chance for most
+models. Only SigLIP-so400m shows a clear signal (ICA = 0.57, Maj. = 0.72, Spearman = 0.56).
+Most generative VLMs are near ceiling on adjectives, but pseudo-word alignment varies with size.
+Gemma4-26B achieves the highest pseudo-word ICA (0.62), followed by Qwen3-VL-30B (0.57).
+Human distribution metrics show that both models partially capture human judgments on pseudo-
+words, rather than merely achieving above-chance ICA: majority match 0.73 and 0.68, Pearson 0.58
+and 0.57, and Spearman 0.58 and 0.56, respectively. Molmo2-8B shows weaker positive signals,
+while Gemma4-E4B, Qwen3-VL-8B, and Molmo2-4B models show limited correlation with human
+judgments despite high adjective ICA. Their zero-shot answers are largely side-locked (on Test,
+Qwen3-VL-8B answers B on 96% of trials; Appendix L), so chance-level ICA in the small models
+reflects a positional default rather than a label-dependent choice.
+Instruction robustness.
+Removing the sound-symbolic framing does not remove the association.
+Correlation with human pseudo-word round-choice rates stays positive (Gemma4-26B: 𝑟= .580 →
+.534; Qwen3-VL-30B: .571 →.535; 95% intervals above zero; paired changes include zero),
+and agreement with the participant’s choice on the same trial does not decrease (57.30→57.74%;
+55.73→57.72%, a gain of +1.99 percentage points (pp) [0.76, 3.22] for Qwen3-VL-30B). Individual
+decisions do depend on the instruction: 33.23% and 20.55% of inputs receive a different choice,
+Gemma4-26B’s ICA falls by 3.99 pp [−5.29, −2.74], and majority match decreases (0.73→0.70;
+0.68→0.57; unadjusted intervals, Appendix G). The graded, human-like pattern is therefore not an
+artifact of the prompt, although individual decisions depend on the instruction.
+Spatial alignment.
+Table 2 compares each model’s spatial 𝜌with its center-bias baseline (Sec-
+tion 3.3), a fixed Gaussian at each image center scored against the same participant’s gaze on the same
+grid. A model with lower 𝜌than this baseline predicts gaze worse than a map that ignores the input.
+5
+
+--- PAGE 6 ---
+Table 1: VLM–human behavioral alignment on the 8,208 cleaned trials. Maj. = majority-choice
+match per label; 𝑟, 𝜌= Pearson and Spearman correlations between human and model label-level
+round-choice rates; ICA = intended-category agreement. Embedding rows pool ten captions per
+trial; generative rows use the joint forward pass of Section 4.1; neutral-prompt rows, Section 4.2. An
+asterisk (*) means that nominal, unadjusted label-level 𝑝< .05; 95% participant-cluster intervals are
+in Appendix G.
+Overall
+Pseudo-word
+Adjective
+Model
+Maj.
+𝑟
+𝜌
+ICA
+Maj.
+𝑟
+𝜌
+ICA
+Maj.
+𝑟
+𝜌
+ICA
+CLIP RN50
+0.62
+0.45∗
+0.42∗
+0.55
+0.58
+0.29∗
+0.27∗
+0.52
+0.95
+0.88∗
+0.72∗
+0.75
+CLIP ViT-B/32
+0.60
+0.38∗
+0.34∗
+0.53
+0.55
+0.12
+0.13
+0.51
+1.00
+0.92∗
+0.75∗
+0.76
+SigLIP-base
+0.61
+0.38∗
+0.37∗
+0.55
+0.57
+0.21∗
+0.20∗
+0.52
+0.95
+0.92∗
+0.85∗
+0.76
+SigLIP-so400m
+0.73
+0.53∗
+0.60∗
+0.57
+0.72
+0.56∗
+0.56∗
+0.57
+0.90
+0.82∗
+0.69∗
+0.66
+SigLIP2-base
+0.50
+0.32∗
+0.16∗
+0.53
+0.44 −0.10 −0.12
+0.50
+0.95
+0.92∗
+0.76∗
+0.79
+SigLIP2-so400m
+0.48
+0.02 −0.04
+0.50
+0.50
+0.01 −0.02
+0.50
+0.35 −0.02 −0.03
+0.50
+Gemma4-E4B
+0.57
+0.45∗
+0.33∗
+0.55
+0.51
+0.15
+0.09
+0.51
+1.00
+0.99∗
+0.85∗
+0.91
+Gemma4-26B
+0.76
+0.70∗
+0.70∗
+0.66
+0.73
+0.58∗
+0.58∗
+0.62
+1.00
+0.99∗
+0.78∗
+0.97
+Qwen3-VL-8B
+0.61
+0.53∗
+0.46∗
+0.57
+0.56
+0.26∗
+0.24∗
+0.52
+1.00
+0.99∗
+0.83∗
+0.94
+Qwen3-VL-30B
+0.72
+0.71∗
+0.69∗
+0.61
+0.68
+0.57∗
+0.56∗
+0.57
+0.95
+0.99∗
+0.91∗
+0.94
+Molmo2-4B
+0.57
+0.42∗
+0.35∗
+0.53
+0.53
+0.13
+0.14
+0.51
+0.95
+0.87∗
+0.82∗
+0.72
+Molmo2-8B
+0.66
+0.62∗
+0.58∗
+0.58
+0.61
+0.41∗
+0.39∗
+0.53
+1.00
+0.99∗
+0.83∗
+0.94
+Neutral prompt
+Gemma4-26B
+0.73
+0.68∗
+0.66∗
+0.63
+0.70
+0.53∗
+0.52∗
+0.58
+0.95
+0.98∗
+0.77∗
+0.95
+Qwen3-VL-30B
+0.62
+0.67∗
+0.64∗
+0.61
+0.57
+0.54∗
+0.52∗
+0.57
+0.95
+0.98∗
+0.87∗
+0.95
+Table 2: Zero-shot choice and spatial alignment on the 7,141 pseudo-word trials. Choice 𝑟=
+pseudo-word Pearson 𝑟(Table 1). Spatial 𝜌= within-image Spearman correlation between model
+saliency and the same participant’s gaze on the model’s native grid; Center = the center-bias baseline
+(Section 3.3) on the same grid, the reference for each model. For grids and denominators, see
+Appendix H.2.
+Embedding (Grad-CAM)
+Generative (decision-token attention)
+CLIP
+RN50
+CLIP
+ViT-B/32
+SigLIP
+base
+SigLIP
+so400m
+SigLIP2
+base
+SigLIP2
+so400m
+Gemma4
+E4B
+Gemma4
+26B
+Qwen3-VL
+8B
+Qwen3-VL
+30B
+Molmo2
+4B
+Molmo2
+8B
+Choice 𝑟
+0.29
+0.12
+0.21
+0.56
+−0.10
+0.01
+0.15
+0.58
+0.26
+0.57
+0.13
+0.41
+Spatial 𝜌
+0.31
+0.59
+−0.05
+−0.09
+−0.06
+−0.07
+0.34
+0.27
+0.02
+0.00
+−0.07
+0.00
+Center
+0.74
+0.74
+0.64
+0.61
+0.64
+0.60
+0.64
+0.64
+0.64
+0.64
+0.60
+0.60
+Every evaluated model falls below its center-bias baseline. Among embedding models, pseudo-word
+Grad-CAM–gaze correlations range from −.091 to .588; even the highest, CLIP ViT-B/32 (𝜌= .588),
+is below its center-bias baseline (.743). Among generative models, Gemma4-E4B and Gemma4-26B
+partly track gaze (𝜌= .340 and .265; center = .637), whereas Qwen3-VL-8B, Qwen3-VL-30B (.022,
+−.003; center .637), Molmo2-4B, and Molmo2-8B (−.074, .004; center = .601) are near zero or
+slightly negative. Because the two families require different saliency methods, this comparison cannot
+distinguish between model-level and readout-level differences. Section 5 therefore holds the model
+and the readout fixed and changes only the training signal.
+5
+Fine-tuning on human choices and gaze
+The zero-shot results leave the link between choices and attention unclear. The small models’
+side-locked answers may hide an association or reflect its absence, the large models’ choices are partly
+human-aligned, and saliency is read out differently for each model family. Fine-tuning helps address
+those gaps: we ask (i) whether the association is learnable from a small set and generalizes to unseen
+words and images, (ii) whether human-aligned choices are then accompanied by attention closer
+to human gaze, and (iii) conversely, whether adding human gaze as a training target for attention
+makes choices more human-aligned. All conditions train LoRA adapters on the Train trials with the
+6
+
+--- PAGE 7 ---
+observed participant choice as the label and select checkpoints by Val choice agreement, using the
+prompt and 512 × 512 input of Appendix C. The decision-token attention readout serves both as the
+gaze-loss target and as the attention measure.
+5.1
+Training conditions
+Choice-only trains on the participant’s A/B choice alone. +Gaze adds, for each training trial, the
+within-image gaze map of the participant who supplied that trial’s choice; this is the main comparison
+against Choice-only, since it changes exactly one thing—one added loss term. +AvgGaze adds the
+same loss with a single fixed target: one average gaze map per image position (left or right), estimated
+only from Train gaze and applied to every training trial. It is the control for +Gaze: whatever
+alignment +AvgGaze reaches is what a target that carries no trial-specific information can produce.
++Gaze+Side additionally supervises how much attention falls on each of the two images through
+a jointly normalized gaze loss (Appendix K.1). It is a robustness condition rather than the main
+comparison: it changes the normalization and image weighting at once, has no matched constant-target
+control, and its side target is coupled to the choice label in 80% of trials (Table 4), so a choice gain
+under it would not isolate gaze information (Appendix K.1).2
+5.2
+Training objective
+All conditions minimize the same per-trial loss: the full-vocabulary cross-entropy of the participant’s
+answer token 𝑦𝑡, plus a gaze term with weight 𝜆that is the only element varied across conditions,
+L𝑡= CE(𝑦𝑡) + 𝜆
+Í
+𝑖∈{ 𝐴,𝐵} 𝑚𝑡,𝑖KL
+
+𝐻𝑡,𝑖∥𝐴𝑡,𝑖
+
+Í
+𝑖𝑚𝑡,𝑖
+,
+(1)
+where 𝑚𝑡,𝑖marks a valid human gaze image 𝑖∈{𝐴, 𝐵} on trial 𝑡, 𝐻𝑡,𝑖is the normalized gaze target
+defined below, and 𝐴𝑡,𝑖is the decision-token attention readout normalized within that image after
+adding 10−6 to model token masses. Choice-only uses 𝜆= 0; +Gaze, +AvgGaze, and +Gaze+Side use
+𝜆= 1, and we do not sweep 𝜆. The gaze term is zero if no image is valid; the choice loss is retained,
+and the training pool has at least one valid image per trial. KL uses natural logarithms during training,
+with zero human bins contributing zero. Because each image is normalized separately, Eq. (1) does
+not supervise the relative total attention mass on 𝐴versus 𝐵. Gaze targets are sample-density maps
+(Gaussian 𝜎= 40 screen pixels) integrated over each model’s image-token regions; for +AvgGaze the
+target is replaced by the fixed Train average for the same image position (Appendix K.1).
+5.3
+Alignment measures
+On Test, we report human-choice agreement and mean human-response NLL, −log2 𝑝(𝑦human)
+averaged over trials (uniform prediction: 1 bit); within-image 𝜌and gaze KL as in Section 4.1, with
+KL in bits summarized as
+Δ KL = KL(𝐻∥𝐻train-mean) −KL(𝐻∥𝐴),
+(2)
+so that positive values indicate lower divergence than the fixed training-mean map; and allocation
+between images, via between-image JS and two side-agreement rates (choice–attention side agreement
+and gaze–attention side agreement) reported as gaps over the agreement expected from their marginal
+A/B rates. We compare within-image 𝜌with the center-bias baseline and population-mean map of
+Section 3.3, which are .637/.637/.603 and .731/.731/.680 on the token grids of Gemma4-E4B/Qwen3-
+VL-8B/Molmo2-8B. Intervals are paired word×pair×participant cluster bootstraps conditional on
+the fitted seed and checkpoints; Holm correction is applied separately to the 18 +Gaze–+AvgGaze
+comparisons and the nine choice-NLL comparisons (Appendix K.1).
+5.4
+Results
+We first assess whether human-choice alignment generalizes to unseen words and image pairs,
+then examine how adding human gaze as a training target for attention changes choices, within-
+image attention, and allocation between images. Table 3 reports all five conditions on the same
+2Because the image receiving more gaze is usually the chosen one, +Gaze+Side partly re-supplies the choice
+label through the gaze channel. A choice gain under it would therefore not isolate gaze information beyond the
+label; the absence of such a gain is the more informative result, and Section 5.4 reports +Gaze+Side in that role.
+7
+
+--- PAGE 8 ---
+Table 3: Matched Test evaluation on 1,030 trials with unseen words and image pairs. Choice alignment.
+ICA: intended category agreement; Human agr.: agreement with the actual participant choice; NLL:
+average negative log-likelihood of the participant’s choice (lower is better, and assigning 50% to each
+image gives 1 bit). Within-image alignment. 𝜌: Spearman correlation between model attention and
+the participant’s gaze inside each image; ΔKL: how much closer attention is to the participant’s gaze
+than the average training gaze map is (Eq. (2)); positive means closer; ∗: +Gaze has a larger ΔKL
+than +AvgGaze after Holm correction (𝑝< .05; Appendix K.3). Allocation between images. Side
+JS: divergence between the shares of attention and of gaze falling on each image; lower is closer to
+humans. Choice–attn: how often the model chooses the side it attends to more. Gaze–attn: how
+often the model attends more to the side the participant looked at more. Gap: observed agreement
+minus that expected if the two were independent, given how often each favors image B; a positive
+Gap indicates association, not that attention causes the choice. Zero-shot rows are the models before
+fine-tuning, with choices read out as for the fine-tuned models.
+Choice alignment
+Within-image alignment
+Allocation between images
+Choice–attn
+Gaze–attn
+Model
+Cond.
+ICA
+Human agr. NLL ↓
+𝜌↑
+ΔKL ↑
+Side JS ↓
+Agr.
+Gap
+Agr.
+Gap
+(%)
+(%)
+(bits)
+(bits)
+(nats)
+(%)
+(pp)
+(%)
+(pp)
+Gemma4-E4B Zero-shot
+53.69
+52.91
+1.310 0.349
+−2.398
+0.0285
+78.54 +17.68 54.37
++2.45
+Choice-only 92.72
+72.72
+0.817 0.308
+−2.655
+0.0325
+93.11 +43.12 64.27 +14.28
++Gaze
+92.04
+72.82
+0.858 0.733
++0.083*
+0.0281
+92.14 +42.11 64.37 +14.20
++AvgGaze
+94.37
+73.01
+0.848 0.733
++0.002
+0.0312
+53.20
++3.83 46.21
++1.32
++Gaze+Side 94.56
+72.62
+0.814 0.730
++0.070
+0.0244
+91.07 +40.87 64.85 +14.31
+Qwen3-VL-8B Zero-shot
+49.90
+48.54
+1.835 0.032
+−3.776
+0.0447
+65.34
++2.45 46.50
+−1.95
+Choice-only 94.08
+72.91
+0.823 0.065
+−3.694
+0.0469
+59.32
++9.59 49.51
++0.77
++Gaze
+92.43
+72.82
+0.813 0.729
++0.078*
+0.0253
+88.64 +38.13 63.40 +12.77
++AvgGaze
+89.61
+71.75
+0.814 0.731
++0.004
+0.0258
+82.82 +32.51 61.36 +12.23
++Gaze+Side 90.97
+71.94
+0.833 0.726
++0.068
+0.0247
+90.49 +40.36 64.37 +14.48
+Molmo2-8B
+Zero-shot
+53.50
+50.00
+1.054 0.010
+−5.548
+0.0667
+80.68
+−1.86 48.93
++0.44
+Choice-only 92.52
+71.94
+0.883 0.062
+−5.457
+0.0703
+47.48
++0.51 48.74
++0.43
++Gaze
+89.03
+73.11
+0.819 0.673
++0.070
+0.0293
+86.41 +35.43 64.37 +14.15
++AvgGaze
+89.71
+72.43
+0.819 0.679
+−0.007
+0.0293
+87.57 +36.49 65.44 +15.18
++Gaze+Side 89.22
+72.72
+0.815 0.672
++0.059
+0.0285
+89.61 +39.19 65.24 +15.14
+Test trials, using selected checkpoints from a single training seed; values below follow the order
+Gemma4-E4B/Qwen3-VL-8B/Molmo2-8B.
+Learning from human choices.
+Training on 1,932 observed human choices raises human-choice
+agreement from 52.91/48.54/50.00% under Zero-shot to 72.72/72.91/71.94% under Choice-only.
+Under Choice-only, ICA is 92.72/94.08/92.52%, indicating that the models choose the intended
+shape category more often than they match the participant’s actual response. Mean human-response
+NLL also decreases, from 1.310/1.835/1.054 to 0.817/0.823/0.883 bits, below the uniform-choice
+reference of 1 bit. Alignment with human responses is thus learnable from this small training set
+and transfers to new words and image pairs, although the comparison does not establish whether the
+association was already present before fine-tuning. The observed human-choice agreement under
+Choice-only is similar to the 72.86% human majority-vote reference (Section 3.3). On the 280
+trials where participants chose against the intended category, Choice-only agrees with them on only
+13.21/11.07/12.14% of trials. The learned choices are also robust to image position, so the model
+chooses the same shape regardless of whether it is shown on the left or right (Appendix L).
+Effects of adding human gaze as a training target for attention.
+Relative to Choice-only, adding
+trial-specific within-image gaze changes human-choice agreement by +0.10 [−3.87, +4.49], −0.10
+[−5.19, +4.84], and +1.17 [−3.98, +6.62] pp (individual 95% intervals), and all nine NLL contrasts
+among Choice-only, +Gaze, and +AvgGaze have intervals containing zero (Holm-adjusted 𝑝= 1.000).
+The probability-based evaluation gives the same qualification. Although gaze accumulates on the
+chosen image in 80.58% of pseudo-word trials (Table 4), supervising allocation between images with
++Gaze+Side improves between-image JS relative to Choice-only for all three models (Appendix K.4)
+without a detectable additional choice gain (72.62/71.94/72.72%; all paired confidence intervals
+against Choice-only and +Gaze include zero).
+8
+
+--- PAGE 9 ---
+Agreement without gaze alignment.
+Despite the increase in human-choice agreement, Choice-
+only reaches within-image gaze correlations of only .308/.065/.062, below the center-bias base-
+line (.637/.637/.603; Section 3.3). The changes from Zero-shot are also inconsistent in direction.
+Correlation decreases for Gemma4-E4B and increases modestly for Qwen3-VL-8B and Molmo2-8B.
+Choice training therefore does not produce large, consistent gaze alignment at the decision-token
+readout used here.
+Average-gaze control.
++Gaze raises within-image gaze correlation to .733/.729/.673, but +AvgGaze
+reaches .733/.731/.679 while using the same fixed training-average gaze target on every trial. High
+within-image correlation therefore does not by itself demonstrate learning of trial-specific gaze
+patterns. The +Gaze−+AvgGaze difference in ΔKL (Table 3) is an estimated KL reduction of
+.074–.081 bits, meeting the Holm-adjusted .05 threshold for Gemma4-E4B and Qwen3-VL-8B, but
+not Molmo2-8B (Appendix K.3).
+Allocation between images.
+Similar choice scores also coexist with different links between
+choice and attention. Under Choice-only, human-choice agreement differs by less than one point
+across models, yet the gap between choice–attention side agreement and its value expected under
+independence is +43.12/+9.59/+0.51 pp (Table 3). A near-zero gap suggests that an agreement
+reflects shared side preferences rather than a link between attention and choice (Appendix K.4). This is
+an association between the attended side and the answer, not evidence that attention causes the choice.
+
+Multi-Seed Statistical Significance Analysis
+
+To assess whether our primary empirical gains are robust to stochastic run-to-run variability, we perform a five-seed statistical validation (seeds 11, 22, 33, 44, and 55) comparing Choice-only fine-tuning against Zero-shot on pseudo-word test set under the primary metric human choice agreement (%) (higher is better). Evaluated on a held-out test set of 1,030 trials with unseen pseudo-words and image pairs, measuring the percentage of model choices matching participant responses for Gemma4-E4B. Both methods are evaluated under matched evaluation protocols and computational budgets, consistent with the primary Table 3 point estimates (72.72 for Choice-only fine-tuning vs. 52.91 for Zero-shot).
+
+Table S1 summarizes the five individual seed outcomes, sample means, unbiased sample standard deviations (s, ddof=1), two-sided 95% Student-t confidence intervals (mean +/- t_(0.975,4) * s / sqrt(5), with t_(0.975,4) = 2.776), and paired two-tailed Student's t-test statistics (df = 4) across the five matched seeds.
+
+Table S1: Five-seed statistical validation on pseudo-word test set (human choice agreement (%), higher is better).
+Method                  Per-Seed Outcomes (Seeds 11, 22, 33, 44, 55)         Mean +/- SD          95% Confidence Interval     Paired Delta (Mean +/- SD)   Paired t(4) / p-value        Cohen's d_z
+Zero-shot               56.23, 44.26, 60.19, 55.25, 48.62            52.91 +/- 6.38        [44.99, 60.83]              --                           --                           --
+Choice-only fine-tuning  79.54, 70.83, 65.63, 77.00, 70.60            72.72 +/- 5.55        [65.83, 79.61]              +19.81 +/- 8.26            t(4) = 5.36, p = 0.0058    2.40
+
+Across the five matched random seeds, Choice-only fine-tuning achieves a mean human choice agreement of 72.72 +/- 5.55 (95% CI: [65.83, 79.61]), compared to 52.91 +/- 6.38 (95% CI: [44.99, 60.83]) for Zero-shot. The mean paired difference is +19.81 (paired difference SD = 8.26), yielding a paired two-tailed t-test statistic of t(4) = 5.36 (p = 0.0058, paired effect size Cohen's d_z = 2.40). These multi-seed results confirm that the performance difference in Table 3 is statistically significant (p < 0.05) across independent random seeds.
+
+6
+Discussion
+Our results show a gap between adjective matching, which most models handle, and pseudo-word
+sound–shape alignment, which emerges mainly in a subset of larger VLMs. Molmo2-8B illustrates the
+distinction: near-perfect adjective ICA (0.94) with near-chance pseudo-word ICA (0.53). Adjective
+performance can rest on learned associations between familiar word forms and their referents; the
+partial success of Gemma4-26B and Qwen3-VL-30B on pseudo-words cannot rest on such associations,
+since the words are novel; it more plausibly reflects statistical regularities linking written form,
+phonology, and visual features in training data. Choice alignment does not imply human-aligned visual
+attention. Gemma4-26B’s pseudo-word choices correlate with human judgments at 𝑟≈.58 while
+its attention correlates with gaze at only .27, and fine-tuning on human choices raises human-choice
+agreement by ∼20 pp while within-image gaze correlation stays below a center-bias baseline. These
+models likely reach human-aligned choices through holistic image representations rather than the local
+shape-informative features on which human fixations concentrate, consistent with findings that vision
+transformers integrate information globally from early layers onward (Raghu et al., 2021). Judged
+by choice agreement alone, our fine-tuned models would appear to match the human majority; spatial
+alignment is the more diagnostic test. Adding human gaze as a training target for attention raises within-
+image attention–gaze correlation from below the center-bias baseline to .67–.73, with no detectable
+change in human-choice agreement or NLL, and a single average gaze map per image position produces
+the same correlation gain (Section 5.4). Prior work reports that gaze regularization improves attention
+alignment (Pani & Yang, 2025; Yu et al., 2017; Sood et al., 2020); our results agree on attention, but
+the gain does not carry over to choices and is matched by a constant average gaze map, echoing VQA
+gains from human-attention supervision that random maps reproduce (Shrestha et al., 2020).
+Limitations.
+Fine-tuning uses three models, one optimization seed, one gaze-loss weight, and the
+original prompt. Attention and Grad-CAM are layer-dependent correlational readouts, not causal
+explanations. Written labels confound phonology and orthography; participants were English-speaking
+members of one institution and shared across splits.
+7
+Conclusion
+We presented a direct human–VLM comparison of sound–shape associations, evaluating both choice
+alignment and spatial alignment on the same stimuli. Many models matched English adjectives to
+corresponding visual shapes, but pseudo-word alignment appears mainly in a subset of generative
+VLMs, and even there, model saliency diverges from human gaze. Fine-tuning closes the choice gap
+on unseen words and images without closing the spatial gap. Choice agreement alone is therefore
+9
+
+--- PAGE 10 ---
+insufficient evidence of human-aligned cross-modal processing; both choices and their visual attention
+must be evaluated.
+AI use statement
+In this work, we used generative AI tools for generating synthetic datasets, as detailed in Section 3.1.
+Additionally, we used generative AI tools to polish writing to improve readability. We have not
+used generative AI tools to help develop theoretical models or conceptual frameworks, formulate
+mathematical claims, provide critical ingredients for proving mathematical claims, assist in the
+writing of proofs, propose or refine hypotheses, design or provide feedback on research methodology
+or experiments, implement methods, assist with translation, clean and reformat datasets, support
+qualitative and thematic data analysis, or interpret results. We take responsibility for the final content
+of this work, including text, claims, or artifacts produced with the aid of generative AI.
+Ethics statement
+This work adheres to the ICLR Code of Ethics. The protocol for human subject research in this work
+was approved by the IRB at our institution. Participants gave informed consent, including consent
+to release de-identified choice and gaze data. Audio and video recordings were used only to verify
+responses and will not be released; released data contain no names, audio, video, or other personal
+identifiable information.
+Reproducibility statement
+We will provide all code after publication. We will release all datasets used, including the stimuli and
+gaze data.
+References
+Morris Alper and Hadar Averbuch-Elor. Kiki or bouba? Sound symbolism in vision-and-language
+models. In Advances in Neural Information Processing Systems (NeurIPS), volume 36, pp.
+78347–78359, 2023. URL https://proceedings.neurips.cc/paper_files/paper/2023/
+hash/f74054328beeb0c21a9b8e99da557f5a-Abstract-Conference.html.
+Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng,
+Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv:2511.21631, 2025.
+URL https://arxiv.org/abs/2511.21631.
+Christopher Clark, Jieyu Zhang, Zixian Ma, Jae Sung Park, Mohammadreza Salehi, Rohun Tripathi,
+Sangho Lee, Zhongzheng Ren, Chris Dongjoo Kim, Yinuo Yang, Vincent Shao, Yue Yang, Weikai
+Huang, Ziqi Gao, Taira Anderson, Jianrui Zhang, Jitesh Jain, George Stoica, Winson Han, Ali
+Farhadi, and Ranjay Krishna. Molmo2: Open weights and data for vision-language models with
+video understanding and grounding. arXiv:2601.10611, 2026. URL https://arxiv.org/abs/
+2601.10611.
+Christine Cuskley, Julia Simner, and Simon Kirby. Phonological and orthographic influences in the
+bouba–kiki effect. Psychological Research, 81(1):119–130, 2017.
+Aleksandra Ćwiek, Susanne Fuchs, Christoph Draxler, Eva Liina Asu, Dan Dediu, Katri Hiovain,
+Shigeto Kawahara, Sofia Koutalidis, Manfred Krifka, Pärtel Lippus, et al. The bouba/kiki effect is
+robust across cultures and writing systems. Philosophical Transactions of the Royal Society B:
+Biological Sciences, 377(1841), 2022. doi:10.1098/rstb.2020.0390.
+Abhishek Das, Harsh Agrawal, Larry Zitnick, Devi Parikh, and Dhruv Batra.
+Human at-
+tention in visual question answering:
+Do humans and deep networks look at the same
+regions?
+Computer Vision and Image Understanding, 163:90–100, 2017.
+ISSN 1077-
+3142. doi:https://doi.org/10.1016/j.cviu.2017.10.001. URL https://www.sciencedirect.com/
+science/article/pii/S1077314217301649. Language in Vision.
+10
+
+--- PAGE 11 ---
+Gemini Team, Rohan Anil, Sebastian Borgeaud, Jean-Baptiste Alayrac, Jiahui Yu, Radu Soricut, Johan
+Schalkwyk, Andrew M Dai, Anja Hauth, Katie Millican, et al. Gemini: a family of highly capable
+multimodal models. arXiv:2312.11805, 2023. URL https://arxiv.org/abs/2312.11805.
+Gemma Team, Sherif El Abd, Vaibhav Aggarwal, Robin Algayres, Alek Andreev, Olivier Bachem,
+Ian Ballantyne, Cormac Brick, Victor Cărbune, Michelle Casbon, et al. Gemma 4 technical report.
+arXiv:2607.02770, 2026. URL https://arxiv.org/abs/2607.02770.
+Joseph H. Greenberg and James J Jenkins. Studies in the psychological correlates of the sound system
+of American English. Word, 22(1-3):207–242, 1966. doi:10.1080/00437956.1966.11435451.
+Hannah Haynie, Claire Bowern, and Hannah LaPalombara. Sound symbolism in the languages of
+Australia. PLoS One, 9(4):e92852, 2014. doi:10.1371/journal.pone.0092852.
+Charles F. Hockett. The origin of speech. Scientific American, 203(3):88–97, 1960. URL https:
+//web.stanford.edu/class/linguist197a/hockett60sciam.pdf.
+Hinano Iida and Hayate Funakura. Investigating iconicity in vision-and-language models: A case study
+of the bouba/kiki effect in Japanese models. In Proceedings of the Annual Meeting of the Cognitive
+Science Society, volume 46, 2024. URL https://escholarship.org/uc/item/0br4n9tn.
+Jinhong Jeong, Sunghyun Lee, Jaeyoung Lee, Seonah Han, and Youngjae Yu. Do language models
+associate sound with meaning?
+A multimodal study of sound symbolism. In Proceedings
+of the AAAI Conference on Artificial Intelligence, volume 40, pp. 31247–31255, 2026. URL
+https://arxiv.org/abs/2511.10045.
+Wolfgang Köhler. Gestalt psychology. Horace Liveright, 1929.
+Wolfgang Köhler. Gestalt psychology. Horace Liveright, 1947.
+Tom Kouwenhoven, Kiana Shahrasbi, and Tessa Verhoef. Cross-modal associations in vision
+and language models: Revisiting the bouba-kiki effect. In Advances in Neural Information
+Processing Systems, 2025. URL https://papers.neurips.cc/paper_files/paper/2025/
+hash/6ebb92aad3a4fe7aae230b0e63c2ef35-Abstract-Conference.html.
+Ian Krajbich, Carrie Armel, and Antonio Rangel. Visual fixations and the computation and comparison
+of value in simple choice. Nature Neuroscience, 13(10):1292–1298, 2010. doi:10.1038/nn.2635.
+Gakuji Kumagai. The pluripotentiality of bilabial consonants: The images of softness and cuteness in
+Japanese and English. Open Linguistics, 6(1):693–707, 2020. doi:10.1515/opli-2020-0040.
+Qiuxia Lai, Salman Khan, Yongwei Nie, Hanqiu Sun, Jianbing Shen, and Ling Shao. Understanding
+more about human and machine attention in deep neural networks.
+IEEE Transactions on
+Multimedia, 23:2086–2099, 2020. URL https://ieeexplore.ieee.org/stamp/stamp.jsp?
+arnumber=9133499.
+Zhining Liu, Ziyi Chen, Hui Liu, Chen Luo, Xianfeng Tang, Suhang Wang, Jingying Zeng, Zhenwei
+Dai, Zhan Shi, Tianxin Wei, Hanqing Lu, Benoit Dumoulin, and Hanghang Tong. Seeing
+but not believing: Probing the disconnect between visual attention and answer correctness in
+VLMs. In The Fourteenth International Conference on Learning Representations, 2026. URL
+https://openreview.net/forum?id=JAI7afWA9e.
+Tyler Loakman, Yucheng Li, and Chenghua Lin.
+With ears to see and eyes to hear: Sound
+symbolism experiments with multimodal large language models. In Proceedings of the 2024
+Conference on Empirical Methods in Natural Language Processing, pp. 2849–2867, 2024. URL
+https://aclanthology.org/2024.emnlp-main.167/.
+Daphne Maurer, Thanujeni Pathman, and Catherine J. Mondloch. The shape of boubas: Sound–
+shape correspondences in toddlers and adults. Developmental Science, 9(3):316–322, 2006.
+doi:10.1111/j.1467-7687.2006.00495.x.
+Kelly McCormick, Jee Young Kim, Sara List, and Lynne C Nygaard. Sound to meaning mappings
+in the bouba-kiki effect. In Proceedings of the Annual Meeting of the Cognitive Science Society,
+volume 37, 2015. URL https://escholarship.org/uc/item/3s632891.
+11
+
+--- PAGE 12 ---
+Alan K.S. Nielsen and Drew Rendall. Parsing the role of consonants versus vowels in the classic
+takete-maluma phenomenon. Canadian Journal of Experimental Psychology/Revue canadienne de
+psychologie expérimentale, 67(2):153, 2013. doi:10.1037/a0030553.
+Ozge Ozturk, Madelaine Krehm, and Athena Vouloumanos. Sound symbolism in infancy: Evidence
+for sound–shape cross-modal correspondences in 4-month-olds. Journal of experimental child
+psychology, 114(2):173–186, 2013. doi:10.1016/j.jecp.2012.05.004.
+Anupam Pani and Yanchao Yang.
+Gaze-VLM: Bridging gaze and VLMs through attention
+regularization for egocentric understanding. In Advances in Neural Information Processing
+Systems (NeurIPS), 2025. URL https://papers.nips.cc/paper_files/paper/2025/hash/
+ef72fa6579401ffff9da246a5014f055-Abstract-Conference.html.
+Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal,
+Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever.
+Learning transferable visual models from natural language supervision. In Proceedings of the
+International Conference on Machine Learning (ICML), pp. 8748–8763, 2021. URL https:
+//proceedings.mlr.press/v139/radford21a/radford21a.pdf.
+Maithra Raghu, Thomas Unterthiner, Simon Kornblith, Chiyuan Zhang, and Alexey Doso-
+vitskiy.
+Do vision transformers see like convolutional neural networks?
+In Ad-
+vances in Neural Information Processing Systems (NeurIPS), volume 34, pp. 12116–
+12128, 2021.
+URL https://proceedings.neurips.cc/paper_files/paper/2021/file/
+652cf38361a209088302ba2b8b7f51e0-Paper.pdf.
+Vilayanur S. Ramachandran and Edward M. Hubbard. Synaesthesia – a window into perception,
+thought and language.
+Journal of Consciousness Studies, 8(12):3–34, 2001.
+URL https:
+//www.ingentaconnect.com/content/imp/jcs/2001/00000008/00000012/1244.
+Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Björn Ommer. High-
+resolution image synthesis with latent diffusion models.
+In Proceedings of the IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR), pp. 10684–10695, 2022.
+doi:10.1109/CVPR52688.2022.01042.
+Maki Sakamoto and Junji Watanabe. Bouba/kiki in touch: Associations between tactile perceptual qual-
+ities and Japanese phonemes. Frontiers in Psychology, 9:295, 2018. doi:10.3389/fpsyg.2018.00295.
+Dario D. Salvucci and Joseph H. Goldberg. Identifying fixations and saccades in eye-tracking
+protocols. In Proceedings of the 2000 Symposium on Eye Tracking Research & Applications
+(ETRA), pp. 71–78, 2000. doi:10.1145/355017.355028.
+Edward Sapir. A study in phonetic symbolism. Journal of Experimental Psychology, 12(3):225, 1929.
+doi:10.1037/h0070931.
+Ramprasaath R. Selvaraju, Michael Cogswell, Abhishek Das, Ramakrishna Vedantam, Devi Parikh,
+and Dhruv Batra.
+Grad-cam: Visual explanations from deep networks via gradient-based
+localization. In 2017 IEEE International Conference on Computer Vision (ICCV), pp. 618–626,
+2017. doi:10.1109/ICCV.2017.74.
+Shinsuke Shimojo, Claudiu Simion, Eiko Shimojo, and Christian Scheier. Gaze bias both reflects and
+influences preference. Nature Neuroscience, 6(12):1317–1322, 2003. doi:10.1038/nn1150.
+Kazuko Shinohara and Shigeto Kawahara. A cross-linguistic study of sound symbolism: The images
+of size. In Proceedings of the Annual Meeting of the Berkeley Linguistics Society, pp. 396–410, 2010.
+URL https://journals.linguisticsociety.org/proceedings/index.php/BLS/article/
+view/3926.
+Robik Shrestha, Kushal Kafle, and Christopher Kanan. A negative case analysis of visual grounding
+methods for VQA. In Dan Jurafsky, Joyce Chai, Natalie Schluter, and Joel Tetreault (eds.),
+Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, pp. 8172–
+8181, Online, July 2020. Association for Computational Linguistics. doi:10.18653/v1/2020.acl-
+main.727. URL https://aclanthology.org/2020.acl-main.727/.
+12
+
+--- PAGE 13 ---
+David M. Sidhu, Gabriella Vigliocco, and Penny M. Pexman. Higher order factors of sound symbolism.
+Journal of Memory and Language, 125:104323, 2022. doi:10.1016/j.jml.2022.104323.
+Ekta Sood, Simon Tannert, Philipp Mueller, and Andreas Bulling. Improving natural language process-
+ing tasks with human gaze-guided neural attention. In Advances in Neural Information Processing
+Systems (NeurIPS), volume 33, pp. 6327–6341, 2020. URL https://proceedings.neurips.cc/
+paper_files/paper/2020/file/460191c72f67e90150a093b4585e7eb4-Paper.pdf.
+Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muhammad Ferjad Naeem, Ibrahim Alabdul-
+mohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, Olivier Hénaff,
+Jeremiah Harmsen, Andreas Steiner, and Xiaohua Zhai. SigLIP 2: Multilingual vision-language en-
+coders with improved semantic understanding, localization, and dense features. arXiv:2502.14786,
+2025. URL https://arxiv.org/abs/2502.14786.
+Wei-Cheng Tseng, Yi-Jen Shih, David Harwath, and Raymond Mooney. Measuring sound symbolism
+in audio-visual models. In IEEE Spoken Language Technology Workshop (SLT), pp. 1165–1172,
+2024. doi:10.1109/SLT61566.2024.108322
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (118674 total chars) ...]
+
+Gaze for JS
+and center-of-mass distance. Human agreement is in percentage points and ΔKL in bits.
+Model
+Measure
+Difference [95% CI]
+𝑝
+𝑝Holm
+Gemma4-E4B
+Human agreement (pp)
+-0.19 [-3.89, +3.50]
+0.9145
+1.0000
+Gaze 𝜌
+-0.0004 [-0.0035, +0.0027]
+0.8012
+1.0000
+Gaze JS
+-0.0147 [-0.0215, -0.0079]
+0.0003
+0.0048
+Histogram intersection
++0.0232 [+0.0128, +0.0335]
+0.0001
+0.0023
+Center-of-mass distance
+-0.0034 [-0.0054, -0.0014]
+0.0020
+0.0286
+ΔKL (bits)
++0.0812 [+0.0298, +0.1326]
+0.0040
+0.0478
+Qwen3-VL-8B
+Human agreement (pp)
++1.07 [-3.41, +5.54]
+0.6063
+1.0000
+Gaze 𝜌
+-0.0022 [-0.0045, +0.0000]
+0.0504
+0.2520
+Gaze JS
+-0.0105 [-0.0171, -0.0039]
+0.0034
+0.0447
+Histogram intersection
++0.0176 [+0.0074, +0.0278]
+0.0014
+0.0211
+Center-of-mass distance
+-0.0028 [-0.0049, -0.0008]
+0.0083
+0.0660
+ΔKL (bits)
++0.0739 [+0.0254, +0.1223]
+0.0048
+0.0497
+Molmo2-8B
+Human agreement (pp)
++0.68 [-2.92, +4.28]
+0.6778
+1.0000
+Gaze 𝜌
+-0.0061 [-0.0089, -0.0034]
+0.0003
+0.0048
+Gaze JS
+-0.0096 [-0.0170, -0.0022]
+0.0133
+0.0801
+Histogram intersection
++0.0158 [+0.0049, +0.0266]
+0.0062
+0.0557
+Center-of-mass distance
+-0.0031 [-0.0052, -0.0011]
+0.0045
+0.0497
+ΔKL (bits)
++0.0767 [+0.0202, +0.1331]
+0.0109
+0.0762
+percentile intervals conditional on the selected checkpoints. They are not included in the 18-test
+Holm family above.
+Table 25: Paired differences in Side JS (nats), with individual 95% intervals. Negative values indicate
+closer alignment with the human two-image mass split under +Gaze+Side. These intervals are
+unadjusted and conditional on a single fitted seed.
+Model
++Gaze+Side minus Choice-only [95% CI]
++Gaze+Side minus +Gaze [95% CI]
+Gemma4-E4B
+-0.00805 [-0.01350, -0.00328]
+-0.00368 [-0.00664, -0.00094]
+Qwen3-VL-8B
+-0.02213 [-0.02997, -0.01477]
+-0.00052 [-0.00237, +0.00127]
+Molmo2-8B
+-0.04174 [-0.05647, -0.02834]
+-0.00078 [-0.00201, +0.00035]
+L
+Position-swap evaluation
+We evaluate the 15 small-model conditions and two additional larger zero-shot models on the same
+1,030 Test trials. For each trial, we exchange the two image panels without mirroring either panel,
+keep the word and the A/B position labels fixed, and match the original and exchanged predictions
+by trial. Both layouts use the same 512 × 512 input size, prompt, and greedy decoding protocol.
+Responses are accepted as a JSON choice, an exact single A/B, or a whole JSON object enclosed in a
+code fence; otherwise, we use the A/B probability fallback. The same response rule is applied to all
+17 conditions and both layouts.
+Swap consistency is the fraction of trials selecting the same shape in both layouts, which requires
+opposite A/B answers after the exchange. An always-A or always-B strategy scores 0%; independent
+uniform random answers have expected consistency of 50%. Position-balanced ICA is the mean of
+original-layout and exchanged-layout ICA, with the intended side reversed in the exchanged layout.
+Each original trial has equal weight, and its two layouts contribute equally; the two layouts are
+not treated as independent trials. These controls assess sensitivity to position: even perfect swap
+31
+
+--- PAGE 32 ---
+consistency does not establish a word-dependent association, and averaging layouts does not remove
+every possible shortcut. The larger models are additional zero-shot references; comparisons with the
+smaller models do not isolate the effect of parameter count.
+Table 26 reports swap consistency and position-balanced ICA for all conditions. Table 27 additionally
+reports position-balanced agreement with the original human choice, together with the model’s
+B-choice rate in each layout. For the exchanged layout, the human reference is the originally selected
+shape moved to its new position; it is not a newly observed human response to the exchanged stimulus.
+We do not evaluate human-gaze alignment in the exchanged layout because no human gaze was
+recorded for that presentation.
+All intervals use 20,000 product-cluster bootstrap resamples over words, image pairs, and participants
+(seed 20260921), with weights shared across conditions and across the two layouts of each trial.
+The reported intervals are individual, unadjusted 95% percentile intervals, conditional on the fixed
+checkpoints; they exclude training-seed and checkpoint-selection uncertainty.
+Under Choice-only, swap consistency rises to 90.10/96.89/88.45% (from 30.97/8.25/19.51% under
+Zero-shot), while position-balanced ICA reaches 92.72/94.56/91.50%. These results show that the
+learned choices largely persist across positions and cannot be explained by always choosing A or
+always choosing B. The two larger zero-shot models, Gemma4-26B and Qwen3-VL-30B, reach
+swap consistency of 57.38/54.56% and position-balanced ICA of 61.99/60.10%, respectively. Swap
+consistency alone does not establish a word-dependent shape association.
+Table 26: Position-swap results for all 17 conditions on Test. Values are percentages with individual
+95% confidence intervals. Balanced ICA averages intended-category agreement across the original
+and exchanged layouts.
+Model
+Condition
+Swap consistency [95% CI]
+Balanced ICA [95% CI]
+Gemma4-E4B
+Zero-shot
+30.97 [20.97, 41.73]
+52.48 [47.34, 57.86]
+Choice-only
+90.10 [82.76, 95.66]
+92.72 [87.39, 96.72]
++Gaze
+93.01 [87.26, 97.20]
+91.84 [85.76, 96.46]
++AvgGaze
+94.95 [89.43, 98.63]
+94.76 [89.70, 98.26]
++Gaze+Side
+94.66 [88.92, 98.43]
+94.42 [89.25, 98.05]
+Qwen3-VL-8B
+Zero-shot
+8.25 [2.65, 15.88]
+51.31 [48.70, 54.61]
+Choice-only
+96.89 [93.06, 99.30]
+94.56 [88.97, 98.32]
++Gaze
+89.22 [81.30, 95.42]
+92.18 [86.79, 96.43]
++AvgGaze
+91.26 [85.09, 95.97]
+90.39 [83.46, 95.70]
++Gaze+Side
+87.38 [79.46, 93.70]
+91.36 [85.92, 95.68]
+Molmo2-8B
+Zero-shot
+19.51 [10.90, 29.37]
+54.22 [49.91, 58.97]
+Choice-only
+88.45 [80.57, 94.58]
+91.50 [85.92, 95.90]
++Gaze
+82.72 [72.77, 91.07]
+87.57 [80.68, 93.35]
++AvgGaze
+82.91 [72.99, 91.34]
+88.35 [81.65, 94.06]
++Gaze+Side
+84.37 [74.69, 92.43]
+88.30 [81.40, 94.16]
+Gemma4-26B-A4B
+Zero-shot
+57.38 [46.33, 67.85]
+61.99 [54.48, 69.33]
+Qwen3-VL-30B-A3B
+Zero-shot
+54.56 [43.74, 65.16]
+60.10 [53.04, 67.10]
+32
+
+--- PAGE 33 ---
+Table 27: Position-balanced human-reference agreement and B-choice rates for all 17 conditions.
+Values are percentages with individual 95% confidence intervals. Human-reference agreement uses
+the participant’s originally selected shape in both layouts; the exchanged-layout reference is not a
+new human observation. Original B and swapped B are the model’s B-choice rates before and after
+exchanging the images.
+Model
+Condition
+Balanced human ref.
+Original B
+Swapped B
+Gemma4-E4B
+Zero-shot
+51.99 [47.39, 56.80] 18.74 [11.42, 27.42]
+13.40 [7.63, 20.42]
+Choice-only
+72.62 [64.52, 80.14] 45.15 [36.67, 53.48] 46.31 [38.11, 54.77]
++Gaze
+72.52 [64.64, 79.89] 49.13 [40.92, 57.24] 49.71 [41.73, 57.90]
++AvgGaze
+72.82 [64.75, 80.26] 49.32 [41.14, 57.20] 49.71 [41.63, 57.99]
++Gaze+Side
+72.48 [64.49, 80.02] 47.96 [39.68, 56.00] 48.25 [40.17, 56.63]
+Qwen3-VL-8B
+Zero-shot
+50.92 [48.65, 53.71] 96.12 [91.59, 99.12] 95.63 [90.66, 98.96]
+Choice-only
+72.91 [64.59, 80.55] 48.83 [40.77, 56.79] 50.00 [42.06, 57.99]
++Gaze
+72.18 [64.28, 79.54] 45.44 [37.19, 53.52] 45.15 [36.80, 53.73]
++AvgGaze
+71.75 [63.79, 79.21] 51.94 [43.76, 59.88] 52.14 [43.96, 60.38]
++Gaze+Side
+72.62 [64.77, 79.89] 56.21 [47.82, 64.26] 56.02 [47.79, 64.29]
+Molmo2-8B
+Zero-shot
+52.28 [48.40, 56.54] 89.81 [83.25, 95.11] 90.10 [83.66, 95.20]
+Choice-only
+71.02 [62.98, 78.63] 46.70 [37.92, 55.48] 47.77 [39.25, 56.45]
++Gaze
+71.55 [64.00, 78.72] 41.84 [33.18, 50.46] 41.84 [33.26, 50.79]
++AvgGaze
+71.46 [63.82, 78.73] 42.14 [33.62, 50.85] 41.55 [32.99, 50.61]
++Gaze+Side
+71.70 [63.92, 79.08] 42.43 [33.69, 51.17] 42.72 [34.20, 51.59]
+Gemma4-26B
+Zero-shot
+56.84 [50.33, 63.36] 29.03 [21.16, 37.44] 30.29 [22.08, 39.27]
+Qwen3-VL-30B Zero-shot
+57.86 [51.65, 64.24] 69.32 [60.21, 77.68] 68.54 [59.95, 76.62]
+33

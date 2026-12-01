@@ -1,0 +1,1622 @@
+--- PAGE 1 ---
+Preprint. Under review.
+WORLD-MODEL POLICY ARBITER FOR
+GOAL-CONDITIONED REINFORCEMENT LEARNING
+Junwei Quan∗
+University of Toronto
+Evgenii Opryshko
+University of Toronto, Vector Institute
+Nicholas Rhinehart
+University of Toronto
+Igor Gilitschenski
+University of Toronto, Vector Institute
+ABSTRACT
+Offline goal-conditioned reinforcement learning (GCRL) has yielded diverse goal-reaching algorithms, yet no single algorithm consistently dominates across environments, goals, or task phases. Rather than deploying a single global winner, we present World-Model Policy Arbiter (WMPA), a test-time framework that orchestrates a portfolio of frozen goal-conditioned policies without policy retraining or privileged task supervision. Operating on raw environment states, WMPA evaluates candidate policies at each arbitration state by simulating their closed-loop trajectories through an ensemble of learned dynamics models. Imagined futures are scored on a shared scale using a goal-conditioned value function, and the highest-scoring candidate is executed for a fixed commitment interval before re-arbitration. Across 18 state-based OGBench benchmarks, WMPA increases the macro-average success rate from 44% (achieved by selecting the single best policy per dataset) to 58%, yielding statistically significant improvements on 12 datasets including +33% on cube-double-play and +36% on scene-play. We characterize the mechanics of within-episode policy composition, document portfolio constraints when member competencies are uniformly low, and establish theoretical bounds governing effective policy arbitration.
+
+1
+INTRODUCTION
+Goal-conditioned reinforcement learning (GCRL) seeks policies that reach user-specified goals, many
+of which require a sequence of qualitatively different phases: to stack two cubes at a target location, a
+robot arm must bring its free gripper to the first cube, grasp and place it, then repeat for the second
+cube. GCRL methods learn such policies through behavior cloning, temporal-difference learning,
+contrastive learning, quasimetric learning, or hierarchical control (Eysenbach et al., 2022; Wang et al.,
+2023; Park et al., 2023), and because their assumptions differ, no single method dominates across
+environments, goals, and task horizons (Park et al., 2025). Nor does one method dominate across
+the phases of a single task: on OGBench’s two-cube tasks (cube-double-play), GCIQL, the
+strongest of six standard GCRL methods, succeeds in 36% of episodes and HIQL in only 5%, yet
+our method, selecting among the six policies within each episode, succeeds in 69% (Table 1). In the
+stacking episode of Figure 1, for instance, control alternates between HIQL, which moves the free
+gripper to the next cube, and GCIQL, which grasps and places it. Independently trained policies can
+thus act as pieces of a larger solution, and we study how to string them together at test time without
+retraining any of them.
+∗Corresponding author: junwei.quan@mail.utoronto.ca
+1
+arXiv:2610.10932v1  [cs.LG]  7 Oct 2026
+
+--- PAGE 2 ---
+Preprint. Under review.
+WMPA picks HIQL
+WMPA picks HIQL
+start: both cubes
+off target
+WMPA picks GCIQL
+WMPA picks GCIQL
+gripper free,
+heads for the blue cube
+WMPA picks HIQL
+WMPA picks HIQL
+blue cube placed,
+gripper free again
+WMPA picks GCIQL
+WMPA picks GCIQL
+holding the red cube
+over the blue one
+success
+red cube stacked
+on the blue one
+HIQL
+HIQL
+GCIQL
+HIQL
+GCIQL
+GCIQL
+HIQL
+HIQL
+HIQL
+HIQL
+GCIVL
+HIQL
+GCIQL
+Figure 1: WMPA composes policies within one episode. A cube-double-play evaluation
+episode. Top: the real state at four arbitration steps and at success, with the policy the world model
+selects there; the label under each frame describes the phase of the task. Bottom: the policy executed
+over the whole episode, one block per arbitration. The arbiter alternates between HIQL, which moves
+the free gripper to the next cube, and GCIQL, which grasps and places it.
+Most prior work aims to train a single stronger policy, and the standard workflow for practitioners
+is to train several candidates, keep the one with the highest average success, and discard the rest.
+In the two-cube example, this keeps GCIQL and discards HIQL, the policy that moves the gripper
+between cubes in Figure 1. Keeping all of them instead raises a question: given a set of frozen
+goal-conditioned policies, which policy should act from the current state for the current goal?
+This selection problem is challenging for three reasons. First, the policies cannot be ranked by their
+own value functions. The most direct approach would pair each policy πi with its value function Vi
+and execute πi⋆with i⋆= arg maxi Vi(s, g), a policy-level form of generalized policy improvement
+(Barreto et al., 2017). This rule presumes that every Vi measures the same quantity on the same scale,
+which does not hold across GCRL algorithms: Vi may be a temporal-difference value, a quasimetric
+distance, or a contrastive score, and GCBC learns none. Second, a policy should be judged by where
+its closed-loop behavior leads, yet at test time only the selected one is executed, so the consequences
+of the alternatives are never observed. Third, frequent switching between policies can disrupt control.
+Our key idea is to compare policies through the consequences they are predicted to produce. Our
+method, World-Model Policy Arbiter (WMPA), rolls out each frozen policy in a learned world model
+while conditioning all policies on the same final goal. It scores the resulting imagined futures with a
+shared goal-conditioned value function, executes the highest-scoring policy for a fixed commitment
+interval, and repeats this procedure. Unlike action-level model-predictive control, WMPA does not
+optimize new action sequences. Instead, it evaluates the behaviors already represented in the policy
+bank, which requires executing each policy just once at each imagined step, rather than a search over
+possible trajectories. All base policies remain frozen, and the selector requires no hand-designed
+progress signal, no rollouts in the real environment, and no privileged task knowledge.
+Our paper makes the following contributions:
+• Problem: Policy arbitration for offline GCRL. We study test-time control over a bank of
+independently trained goal-conditioned policies as a policy-selection problem, which is distinct
+from selecting a single global winner or retargeting the subgoal of a single controller. We argue
+that offline GCRL is the natural setting for this problem: the policy bank incurs no additional data
+collection cost, because its members are trained entirely from the offline dataset without online
+interaction; moreover, goal-conditioning multiplies the situations in which different members excel.
+• Method: World Model Policy Arbitration. WMPA compares frozen policies by scoring their
+closed-loop imagined futures with a shared goal-conditioned value function, without policy retrain-
+ing or privileged signals. We also derive a conditional guarantee over the best fixed bank member:
+arbitration improves success when locally useful alternatives are available, true-dynamics scores
+separate inferior choices, and rollout-score errors rarely overturn that separation (Appendix I).
+2
+
+--- PAGE 3 ---
+Preprint. Under review.
+• Finding: Empirical gains from choosing frozen policies. We evaluate WMPA on 18 state-based
+OGBench datasets under the official protocol. We compare against every policy in the bank, a
+random-switching baseline with a matched commitment interval, and additional model-free and
+model-based baselines. We further analyze when arbitration is beneficial, using a per-episode
+hindsight oracle and policy-bank statistics.
+2
+BACKGROUND ON GOAL-CONDITIONED REINFORCEMENT LEARNING
+Following Park et al. (2025), we consider goal-conditioned reinforcement learning over a controlled
+Markov process M = (S, A, G, µ, p). Here, S is the state space, A is the action space, G is the
+goal space, µ ∈∆(S) is the initial-state distribution, and p(s′ | s, a): S × A →∆(S) denotes the
+transition dynamics, where ∆(·) denotes the space of probability distributions over its argument. A
+goal-conditioned policy π(a | s, g): S × G →∆(A) maps the current state and goal to a distribution
+over actions.
+Let ν ∈∆(S × G) denote the evaluation distribution over initial-state and goal pairs. Given
+(s0, g) ∼ν, a policy induces a trajectory τ = (s0, a0, s1, . . . , aT −1, sT ) according to the transition
+dynamics. Its performance is measured by expected goal-reaching success:
+J(π) = E(s0,g)∼ν, τ∼pπ(τ|s0,g) [Succ(τ, g)] ,
+where Succ(τ, g) ∈{0, 1} indicates whether τ reaches g. This success criterion is used only for
+evaluation and is not available during training. Instead, goal-reaching supervision is constructed
+through hindsight goal relabeling, using states from logged trajectories as goals.
+We assume access to a logged trajectory dataset D = {τ (n)}N
+n=1, where each trajectory τ (n) =
+(s(n)
+0 , a(n)
+0 , s(n)
+1 , . . . , s(n)
+Tn ) is collected as part of an offline dataset. We use D to train the auxiliary
+world model and value function. In our experiments, D is the OGBench training split, and all policies
+are trained offline using the same split. The general formulation, however, does not require the
+policies to be trained offline or from a shared dataset.
+Rather than learning a single goal-conditioned policy, we are given a portfolio of M frozen policies,
+Π = {πi(a | s, g)}M
+i=1,
+whose members may differ in the GCRL algorithm or random seed used for training. All members
+share a common state, action, and goal interface, and the arbiter requires only black-box access to
+their action distributions. Internal value estimates and representations are neither assumed to be
+accessible nor required to be comparable across policies.
+At arbitration time t, the arbiter selects a policy index zt ∈{1, . . . , M}. The selected policy then
+controls the agent for a commitment interval of length c:
+at+j ∼πzt(· | st+j, g),
+j = 0, . . . , c −1.
+The resulting controller is therefore a switching policy over the frozen portfolio members. The
+policy-portfolio objective is to maximize the expected goal-reaching success of this induced policy
+without modifying any member of Π. The central problem is thus to determine, from the current
+state and goal, which portfolio member is expected to produce the most favorable future trajectory.
+3
+METHOD: WORLD-MODEL POLICY ARBITER
+At each arbitration point, WMPA imagines k steps of every frozen policy in a learned world model
+(Section 3.1), scores the imagined states with a single goal-conditioned value function (Section 3.2),
+and executes the winner for c = k environment steps (Section 3.3); Figure 2 illustrates the loop. Each
+step answers one challenge from Section 1: imagination supplies the unobserved consequences of the
+policies that are not selected, one shared value function puts all candidates on a common scale, and
+both commitment and value-based selection limit excessive switching between policies.
+3.1
+LEARNED STATE-SPACE WORLD MODEL
+For each environment, we train an ensemble of E independently parameterized MLP dynamics
+models (Kurutach et al., 2018) directly in the environment state space. Throughout this section, all
+3
+
+--- PAGE 4 ---
+Preprint. Under review.
+(1) Frozen
+Policies
+(2) Learned
+World
+Model
+(3) Learned
+Value
+Function
+(4) Act, then
+reassess
+π1
+π2
+π3
+π4
+π5
+Figure 2: WMPA overview. (1) We begin with a frozen portfolio of heterogeneous GCRL policies.
+(2) WMPA imagines the future induced by each policy through a shared learned world model. (3)
+A shared goal-conditioned value function scores the predicted futures on a common scale. (4) The
+highest-ranked policy is executed for c steps, after which the process repeats.
+states are raw environment states; the fixed normalizer ν(s) = (s −µs)/σs, whose statistics are
+computed from the logged trajectories, is applied only at the network input. Each member predicts a
+normalized one-step delta and returns the next state,
+ˆδ(e)
+t
+= fθe
+ ν(st), at
+
+,
+(1)
+ˆs(e)
+t+1 = ˆfθe(st, at) := st + µ∆+ σ∆ˆδ(e)
+t ,
+(2)
+where µ∆and σ∆are fixed statistics computed from valid logged transitions. Multi-step predictions
+are obtained by applying the same ˆfθe to its own outputs, with re-normalization at every input. The
+outputs are trained to match non-normalized environment states and are consumed by the frozen
+policies exactly like real observations. The members are trained on H-step windows by unrolling
+their own predictions and penalizing the normalized error at every step,
+Ldyn = 1
+E
+E
+X
+e=1
+Eτ∼D
+" H
+X
+h=1
+wh
+
+
+
+ν
+ ˆs(e)
+t+h
+
+−ν
+ st+h
+
+
+
+2
+2
+#
+,
+(3)
+with a curriculum that increases the effective horizon from 1 to H over the first 105 updates (wh
+uniform over the active steps). Predicting in state space isolates arbitration from representation
+learning and guarantees that imagined states are valid inputs to every frozen policy. Notably, the
+model is decoupled from the policies: learning it can be done independently of making changes to
+the policy bank.
+3.2
+GOAL-CONDITIONED VALUE FUNCTION
+The arbiter scores every candidate’s imagined states with a single goal-conditioned value function
+V (s, g), so policies trained with different objectives are compared on a common scale. Only the
+ordering matters: futures reached by different candidates from the same decision state should be
+ranked in the same order as their realized outcomes. Nothing in the arbiter depends on how V is
+parameterized, and we use two parameterizations whose inductive biases match different kinds of
+task progress; we choose between them per task family (Section 4, Appendix A). We also swap the
+two value heads to show the performance difference and discuss value-head choice in Appendix C.
+Metric value (maze, cube, scene).
+Where progress is geometric, like moving through a maze,
+displacing objects toward target poses, we use a latent distance with separate state and goal encoders
+for each ensemble member,
+Vϕe(s, g) = −
+
+
+
+φ(e)
+S (s) −φ(e)
+G (ψ(e)(g))
+
+
+
+2 ,
+(4)
+where ψ(e) is a low-dimensional goal representation, following Kang et al. (2026). The distance
+orders imagined state–goal pairs even where closed-loop rollouts leave the support of the logged
+4
+
+--- PAGE 5 ---
+Preprint. Under review.
+data, and the distinct encoders keep reachability directional (Vϕe(s, g) ̸= Vϕe(g, s) in general). Each
+value member is trained jointly with its corresponding dynamics member by an expectile temporal-
+difference objective on relabeled goals with a sparse reward (0 at attainment and −1 otherwise),
+Lvalue = 1
+E
+E
+X
+e=1
+E
+hκ −1{¯δe < 0}
+  ye −Vϕe(s, g)
+2i
+,
+ye = r(s, g) + γ m(s, g) ¯V ¯ϕe(s′, g),
+(5)
+where ¯V is a target network, m(s, g) = 0 at attainment, ¯δe = ye −¯V ¯ϕe(s, g), and the expectile
+satisfies κ > 0.5 (settings in Appendix F).
+Direct value (puzzle).
+On the puzzle datasets progress is combinatorial: a state is a pattern of
+buttons, a press toggles a button together with its neighbours, and the number of presses to the goal
+pattern is not monotone in embedding distance. Thus, we use a value with no geometric structure,
+Vθ(s, g) = MLPθ
+ [ s; g ]
+
+,
+(6)
+trained by implicit Q-learning (Kostrikov et al., 2022) on the same dataset. Two action-value heads
+Qω,i(s, a, g) are regressed toward the one-step target r(s, g)+γ m(s, g) Vθ(s′, g), and the state value
+is the κ-expectile of the target value function ¯Q = mini ¯Qω,i under the dataset’s actions,
+LV = E
+h κ −1{ ¯Q(s, a, g) −Vθ(s, g) < 0}
+   ¯Q(s, a, g) −Vθ(s, g)
+2i
+,
+(7)
+so that Vθ approximates the value of the best dataset-supported action at each relabeled state–goal pair.
+It is the state-value network of the bank’s GCIQL member, trained with the reference implementation’s
+settings and reused unchanged as the scorer. Being one function applied to every candidate’s imagined
+states, it keeps scores comparable across the bank exactly as the metric value does.
+3.3
+MODEL-BASED POLICY ROLLOUT AND RANKING
+At each arbitration point, every frozen policy is rolled out in closed loop for k model steps, acting
+deterministically on its own imagined states. All policies in the bank are Gaussian actors whose
+deterministic mode is the behavior deployed and evaluated by the benchmark, so the imagined branch
+reproduces the behavior that would be executed; we do not evaluate stochastic rollouts obtained by
+sampling actions from the policy distributions. For policy i and ensemble member e,
+ˆsi,e
+0
+= st,
+(8)
+ˆai,e
+h = πi(ˆsi,e
+h , g),
+(9)
+ˆsi,e
+h+1 = ˆfθe(ˆsi,e
+h , ˆai,e
+h ),
+h = 0, . . . , k −1,
+(10)
+where ˆfθe is the e-th dynamics-model ensemble member of Section 3.1. We score each candidate by
+the highest value imagined state along the rollout,
+Si(st, g) = max
+1≤h≤k
+1
+E
+E
+X
+e=1
+Vϕe(ˆsi,e
+h , g).
+(11)
+The max operator allows a policy to receive credit for reaching the goal before the end of the planning
+horizon. Table 11 ablates both reductions (mean and final-state alternatives over the horizon; min
+and mean−std over ensemble members). WMPA selects the policy index with the highest score
+i⋆= arg maxi Si(st, g) and executes πi∗in the real environment for c steps, and then repeats the
+arbitration (Algorithm 1, Appendix A).
+Rollout length and commitment.
+Each arbitration costs MEk dynamics and MEk value eval-
+uations (M=6 policies, E=3 ensemble members), or MEk/c per environment step. Setting k=c
+fixes this at ME, which adds about 3–4 ms per step on 8 CPU threads (Appendix H); the horizon is
+thus a single hyperparameter, set per task family (Table 2), trading off reactivity against foresight at
+constant amortized cost. The large gains are robust to k and c, even when k ̸= c (Table 3).
+5
+
+--- PAGE 6 ---
+Preprint. Under review.
+Table 1: Success rate (%) on OGBench under the official protocol (5 goals × 50 episodes, 3 bank
+seeds). We report every bank policy, the best policy for each dataset which is the bank policy with
+the highest three-seed mean success on the reported episodes, and WMPA, which arbitrates over the
+same frozen policies with the (k, c) setting of its task family (Appendix A). Each entry is the mean
+success rate ± the half-width of its 95% hierarchical-bootstrap interval (resampling bank seeds, then
+episodes), rounded to the nearest integer. Bold indicates values within 95% of the row maximum.
+Family
+Dataset
+GCBC
+GCIVL
+GCIQL
+QRL
+CRL
+HIQL
+BEST-POLICY
+WMPA
+Maze
+pointmaze-medium-navigate
+6 ± 4
+74 ± 3
+54 ± 16
+76 ± 17
+35 ± 6
+73 ± 8
+76 ± 17
+79 ± 3
+antmaze-large-navigate
+23 ± 3
+19 ± 5
+37 ± 8
+78 ± 5
+86 ± 3
+90 ± 3
+90 ± 3
+91 ± 3
+Cube
+cube-single-play
+6 ± 3
+49 ± 4
+71 ± 3
+8 ± 4
+16 ± 3
+12 ± 6
+71 ± 3
+85 ± 3
+cube-single-noisy
+8 ± 3
+71 ± 8
+99 ± 1
+33 ± 10
+40 ± 5
+40 ± 10
+99 ± 1
+100 ± 0
+cube-double-play
+2 ± 1
+35 ± 6
+36 ± 7
+1 ± 1
+9 ± 2
+5 ± 2
+36 ± 7
+69 ± 3
+cube-double-noisy
+1 ± 1
+14 ± 3
+26 ± 9
+3 ± 2
+3 ± 2
+2 ± 1
+26 ± 9
+60 ± 7
+cube-triple-play
+1 ± 1
+1 ± 1
+2 ± 1
+0 ± 0
+5 ± 3
+2 ± 1
+5 ± 3
+1 ± 1
+cube-triple-noisy
+2 ± 2
+9 ± 3
+2 ± 2
+2 ± 1
+1 ± 1
+1 ± 1
+9 ± 3
+18 ± 3
+Scene
+scene-play
+4 ± 2
+42 ± 5
+52 ± 5
+6 ± 2
+22 ± 4
+43 ± 8
+52 ± 5
+87 ± 4
+scene-noisy
+2 ± 1
+30 ± 3
+27 ± 6
+6 ± 3
+0 ± 1
+26 ± 4
+30 ± 3
+70 ± 5
+Puzzle
+puzzle-3x3-play
+2 ± 1
+3 ± 1
+91 ± 4
+0 ± 1
+4 ± 2
+12 ± 3
+91 ± 4
+100 ± 0
+puzzle-3x3-noisy
+1 ± 1
+38 ± 26
+91 ± 3
+0 ± 0
+31 ± 5
+57 ± 7
+91 ± 3
+93 ± 2
+puzzle-4x4-play
+0 ± 0
+12 ± 5
+24 ± 5
+0 ± 0
+1 ± 1
+7 ± 2
+24 ± 5
+51 ± 8
+puzzle-4x4-noisy
+0 ± 0
+19 ± 3
+34 ± 5
+0 ± 0
+0 ± 0
+12 ± 4
+34 ± 5
+58 ± 11
+puzzle-4x5-play
+0 ± 0
+6 ± 2
+14 ± 3
+0 ± 0
+2 ± 1
+4 ± 2
+14 ± 3
+18 ± 3
+puzzle-4x5-noisy
+0 ± 0
+20 ± 3
+20 ± 3
+0 ± 0
+5 ± 4
+3 ± 2
+20 ± 3
+20 ± 3
+puzzle-4x6-play
+0 ± 0
+11 ± 2
+11 ± 2
+0 ± 0
+3 ± 1
+3 ± 2
+11 ± 2
+17 ± 3
+puzzle-4x6-noisy
+0 ± 0
+18 ± 3
+19 ± 3
+0 ± 0
+5 ± 2
+2 ± 1
+19 ± 3
+20 ± 3
+Average (18 datasets)
+3
+26
+39
+12
+15
+22
+44
+58
+4
+EXPERIMENTS
+We evaluate WMPA on 18 state-based OGBench datasets (Park et al., 2025): two maze-navigation
+datasets (pointmaze-medium and antmaze-large) as well as six cube (single to triple),
+two scene, and eight puzzle (3x3 to 4x6) manipulation datasets, which together cover the play
+and noisy data-collection variants (Appendix A). OGBench exposes the same observation, action,
+goal, and evaluation interfaces to policies trained with different objectives, and the use of state
+observations isolates arbitration from visual representation learning. The portfolio contains the six
+OGBench reference learners (GCBC, GCIVL, GCIQL, QRL, CRL, and HIQL), each trained with
+the unmodified reference implementation and per-family hyperparameters for 106 steps. The policy
+bank holds one checkpoint per algorithm, and the study is replicated over three bank seeds. All
+policies remain frozen; the scores of the individual members are reported in Table 1. All methods
+are evaluated on the same fixed episode seeds, so every comparison is paired per episode; reported
+intervals are 95% hierarchical bootstraps over bank seeds and then episodes, and a gain is called
+significant when the interval of the paired difference excludes zero (Appendix G).
+4.1
+POLICY ARBITER IMPROVES GOAL REACHING
+Table 1 reports the success rate of every policy in the bank and of WMPA. Across the 18 datasets,
+WMPA achieves a mean success rate of 58%, compared with 44% for the best policy and 39%
+for random switching with the same interval and policy bank (Section 4.2). WMPA attains the
+highest mean on 17 datasets, and its gain over the best policy is significantly positive on 12 datasets,
+not significant on 5, and significantly negative on 1. The largest improvements occur on multi-
+object manipulation tasks, including +41 percentage points on scene-noisy and +35 on cube-
+double-noisy; the per-dataset confidence intervals are reported in Appendix G.
+We compare WMPA to action-level model-predictive control (MPC) applied to the best policy with
+the same k and value function, re-planned at every environment step, in Table 6. MPC, given k times
+the model budget of WMPA (18k versus 18 imagined steps per environment step), averages 53%
+against 58% for WMPA; it is significantly worse than arbitration on 7 of 18 datasets and significantly
+better on 1, with its largest deficits on the datasets where arbitration gains most (cube-single-
+play, cube-double-play, scene-play), which supports the benefit of arbitrating among
+different policies beyond locally refining the actions of a single best policy.
+6
+
+--- PAGE 7 ---
+Preprint. Under review.
+4.2
+DOES THE WORLD MODEL IMPROVE PERFORMANCE? USUALLY.
+We study a RANDOM-SWITCH ablation which removes the entire learned model: it uses neither
+the world-model rollouts nor the value head, and draws a policy uniformly from the bank at every
+arbitration point. Everything else is shared with WMPA, so the comparison isolates the learned
+scoring of imagined futures. Under per-episode pairing, WMPA outperforms RANDOM-SWITCH by
+19 points on average, with significant gains on 13 datasets. Random switching alone is significantly
+below the best policy on 10 datasets and significantly above it on 4. WMPA’s major gains therefore
+come neither from the commitment schedule nor from cycling through policies, but from model-based
+candidate ranking. Full results of this ablation are presented in Table 4.
+To check whether the main gains of policy switching come from avoiding states that the current
+policy cannot escape, we design an event-triggered model-free baseline. It retains the selected policy
+and switches to a randomly chosen other policy only when the agent stalls. Stalling is measured as
+the net displacement of the full observation vector over the last m steps, ∥ν(st) −ν(st−m)∥2, in the
+standardized space of Section 3.1, so the threshold ε = 0.05 is dimensionless and is fixed across all
+datasets without tuning. Appendix B evaluates this rule for m ∈{5, 10, 25, 50}: its success varies
+little with m, and it does not recover the manipulation gains, so a displacement trigger is a poor proxy
+for the situations in which switching is beneficial (Table 5).
+We also isolate the effect of dynamics-model accuracy on the performance of the method. To this
+end, Table 7 replaces the learned dynamics with true-simulator branches on every dataset. This
+substitution raises the success rate by +2 points on average, with significant gains on 2 of 18 datasets,
+and never significantly lowers it, so model error costs some ranking quality but is not the main factor
+that limits the method.
+A Q-select ablation tests whether world-model rollouts are necessary at all: on the same bank and
+episodes (Table 8), Q-select ranks the action proposed by each member at the current state with the
+twin-Q value function of the GCIQL member, without imagined states. Re-selecting at every step
+(c=1), Q-select is a strong selector: it significantly exceeds the best policy on 10 of 18 datasets, and
+on the puzzle family, where WMPA scores with the V of the same member, its gap to WMPA is
++2 points on average. This is expected, since Q(s, a, g) = r + γV (s′, g) already summarizes the
+future. Rollouts nevertheless matter for two reasons. First, Q-select requires an action-value function,
+whereas the metric value of Section 3.2 can be used only through imagined states and is the better
+scorer on the maze, cube, and scene families; averaged over all datasets, WMPA exceeds Q-select at
+c=1 by +12 points. Second, scoring only the first action says nothing about the c−1 steps that follow,
+so at the matched interval c=k, Q-select degrades while the k-step rollout does not: direct-value
+WMPA exceeds Q-select by +7 points on average, with significant gains on 11 datasets and no
+significant losses. Rollouts thus enable the better value head and make arbitration safe to amortize
+over c steps, which keeps the budget at ME model calls per step.
+Scoring each rollout with the policy’s own value function instead fails even in the setting most
+favorable to it: restricted to GCIQL, GCIVL, and HIQL, whose value functions estimate the same
+quantity, the selection collapses onto the most optimistic value function and is significantly worse
+than shared scoring on 14 of 18 datasets (Table 9).
+4.3
+ARBITRATION BENEFITS FROM COMPLEMENTARY BEHAVIORS WITHIN EPISODES
+WMPA can only select behaviors that already exist in the bank. Here, we investigate whether the
+gains of arbitration arise solely from selecting the best policy for each episode or whether they also
+rely on within-episode composition. We construct the per-episode oracle by evaluating every policy
+in the bank on each episode under a fixed seed and defining the oracle performance on that episode as
+the maximum performance across all policies.
+In Figure 3, we plot the gain of WMPA against the gain of the per-episode oracle, where both gains
+are measured relative to the best policy in the bank. First, WMPA significantly outperforms the
+per-episode oracle on 7 datasets, with large margins on cube-double-play (69% versus 57%)
+and scene-play (87% versus 74%). Because the oracle already selects a successful policy for
+each evaluation episode whenever one exists, per-episode selection alone cannot account for these
+gains; instead, they indicate a benefit of composing policies within an episode (Figure 1 shows one
+such episode). Second, neither a large gap between the best and the second-best policy nor limited
+7
+
+--- PAGE 8 ---
+Preprint. Under review.
+0
+10
+20
+30
+40
+Per-episode oracle headroom over best policy (points)
+0
+10
+20
+30
+40
+WMPA gain (points)
+pointmaze-medium
+cube-single-play
+cube-double-play
+cube-double-noisy
+cube-triple-play
+cube-triple-noisy
+scene-play
+scene-noisy
+puzzle-3x3-play
+puzzle-4x4-play
+puzzle-4x4-noisy
+puzzle-4x5-play
+puzzle-4x6-play
+y = x: gain explained by per-episode selection
+Maze
+Cube
+Scene
+Puzzle
+Figure 3: What makes arbitration work? Each point is a dataset. Horizontal axis: success added
+over the best policy by the per-episode oracle, which picks a successful bank policy per episode but
+never switches within it, so it bounds per-episode selection, not WMPA. Vertical axis: success added
+by WMPA. Above the dashed y = x line, the extra success must come from switching within an
+episode; WMPA is significantly above the oracle on 7 datasets and below it on 5 (Appendix G).
+headroom between the best policy and the oracle precludes gains from switching. On puzzle-3x3-
+play, WMPA improves over the best policy by +9 percentage points, even though the success rate of
+the second-best policy is 79 percentage points lower than that of the best policy and the headroom to
+the per-episode oracle is only 1%. Similarly, on cube-single-play, the second-best policy trails
+the best by 22 percentage points and the oracle provides only 10 points of headroom, yet the gain
+is +14 percentage points. Both gains exceed the corresponding static headroom, which shows that
+within-episode composition can improve performance even when a single member is substantially
+stronger than the others overall. Moreover, the bank need not be drawn from a single dataset: pooling
+the policies trained on the play and noisy data of an environment into one twelve-member bank
+never degrades the performance of WMPA and improves it whenever the added members contribute
+new competencies (Appendix E). A complementary analysis in Appendix I expresses the gain over
+the best fixed bank member as accumulated one-chunk advantages and bounds the loss from selecting
+inferior members using score separation and rollout-score error.
+5
+RELATED WORK
+Goal-conditioned reinforcement learning.
+GCRL learns policies conditioned on a desired goal,
+using supervised, value-based, contrastive, quasimetric, and hierarchical objectives (Eysenbach et al.,
+2022; Wang et al., 2023; Park et al., 2023); OGBench provides common datasets and reference
+implementations, and it shows that the strengths of these methods vary across navigation, stitching,
+stochasticity, and manipulation (Park et al., 2025). Model-based GCRL uses a model to improve the
+policy being trained: planning with a learned model to fine-tune offline policies (GOPlan; Wang et al.,
+2024), planning exploration goals (PEG; Hu et al., 2023), modeling transitions between arbitrary
+buffer states for goal navigation (Duan et al., 2024), synthesizing goal-reaching data backward
+(H¨oftmann et al., 2023), or constructing self-curricula (Gong et al., 2024); see Liu et al. (2022) for a
+survey. Stronger recent learners (Dong et al., 2026) and abstraction-based state–goal representations
+(Wibault et al., 2026) are complementary to WMPA: they could serve as additional bank members
+and can supply the value head. Goal-conditioned hypernetworks even generate policies on demand
+(Faccio et al., 2023). All of these approaches modify or create the policy; we leave every policy
+frozen and use the model only to choose among them.
+Test-time planning with frozen policies and world models.
+Existing test-time methods devote
+computation to producing behavior. Goal-conditioned policies serve as low-level controllers for
+planning through intermediate goals (Nasiriany et al., 2019); Test-Time Graph Search builds a graph
+over dataset states and feeds subgoals to a single frozen policy (Opryshko et al., 2026); CompPlan
+composes subgoal-conditioned instances of a single policy family through policy-conditioned jumpy
+8
+
+--- PAGE 9 ---
+Preprint. Under review.
+models (Farebrother et al., 2026); and ALPS plans over Laplacian subgoal clusters with a one-step
+model (Shehmar et al., 2026). All these methods ask which subgoal should one controller pursue?,
+whereas WMPA keeps the final goal fixed and asks which controller should act now? CompPlan
+is closest in spirit, since it also sequences pre-trained policies with a learned model; but its policies
+form one family parameterized by a subgoal or latent z, its jumpy models condition on z, and it
+searches over which z to pursue next, whereas WMPA uses a policy-agnostic dynamics model to
+arbitrate among heterogeneous policies trained by different algorithms, never changing the goal.
+Hand-offs between a task policy and a recovery policy in safety-critical offline GCRL (Cao et al.,
+2024) are policy switching with two controllers and a hand-set cost threshold as the trigger; WMPA
+switches over an arbitrary bank, with the model-based score as the trigger. World models, in turn,
+are used for action-level planning or training an amortized policy (Schrittwieser et al., 2020; Hafner
+et al., 2025); sampling-based MPC with learned models (Williams et al., 2017; Hansen et al., 2022)
+motivates the action-level baseline of Appendix C which perturbs the first action, and hierarchical or
+reset-free world models (Schiewer et al., 2024; Yang et al., 2025) likewise generate behavior rather
+than evaluate it. WMPA uses the model only to evaluate closed-loop behaviors already in the bank.
+Policy switching, options, and learned hierarchies.
+Selecting among fixed policies by simulating
+each is a long-standing idea: policy switching and parallel rollout execute, at every state, the base
+policy with the highest simulated return, and both provably improve upon every base policy (Chang
+et al., 2004; Bertsekas & Casta˜non, 1999); generalized policy improvement (GPI) achieves the same
+result with per-policy action-values, provided they are comparable (Barreto et al., 2017). In the
+options framework, each frozen member of Π is an option with a fixed-duration termination condition,
+and re-arbitrating every c steps is a scheduled form of option interruption, which is guaranteed not to
+degrade performance when the switching value is exact (Sutton et al., 1999). WMPA is a descendant
+of this lineage with a learned model, a truncated horizon, and goal conditioning: the model supplies
+the rollouts that the classical methods obtain from a simulator, and the shared value function avoids the
+need for the comparable per-policy action-value estimates required by GPI. Model-based hierarchical
+RL is a distinct lineage. Director selects latent goals for a worker trained in imagination (Hafner et al.,
+2022); SkiMo plans with a skill-dynamics model learned jointly with a skill VAE (Shi et al., 2022);
+SPlaTES shapes skills to be predictable by an abstract world model and plans over them with iCEM
+(G¨urtler & Martius, 2025); Puppeteer trains a separate high-level world model for each task on top of
+a frozen tracking controller (Hansen et al., 2025); and a learned gate over a frozen planner decides
+how much search to perform (Muppidi et al., 2026). All of these methods learn the high level, most
+also co-adapt the low level, and their models generate or search over the executed behavior. WMPA
+learns neither level: the candidates are complete goal-conditioned policies trained independently
+with different algorithms, the dynamics model is trained once on the dataset without reference to any
+policy, and the model only arbitrates among them.
+6
+LIMITATIONS AND FUTURE WORK
+This study uses state observations and per-environment transition models. Pixel observations would
+require either a latent world model with a shared visual encoder across all policies or a world model
+that produces realistic images. We leave visual environments to future work. Additionally, WMPA
+selects among existing behaviors and cannot create new ones: when every member is at the task floor,
+one member is already saturated, or the members fail on the same subtasks, arbitration typically does
+no better than the best policy. Finally, arbitration adds a few milliseconds of computation per step
+(Appendix H), a modest overhead; future work could remove it by using the world model offline,
+either to distill the arbiter’s choices into a single policy or to generate corrected training data in the
+style of DAgger.
+7
+CONCLUSION
+We introduced World-Model Policy Arbiter (WMPA), which selects among frozen goal-conditioned
+policies at test time by rolling each forward in a learned world model, scoring the imagined futures
+with a shared value function, and executing the highest-scoring policy for a short commitment interval
+before selecting again. Without retraining any policy, it improves on the best policy in its bank by
+13 points on average and by 33–41 points on several multi-object manipulation tasks. Notably, it
+9
+
+--- PAGE 10 ---
+Preprint. Under review.
+significantly exceeds a per-episode hindsight oracle on 7 datasets, indicating a benefit of composing
+policies within an episode. Taken together, these results suggest viewing world models as test-time
+evaluators of existing behaviors, not only as generators of new actions.
+
+
+Clarification of Contributions and Positioning.
+This work formalizes test-time policy arbitration for offline goal-conditioned reinforcement learning. Unlike standard policy selection that discards sub-optimal models, or model-predictive control (MPC) that optimizes raw action sequences, WMPA treats a bank of pre-trained, frozen goal-conditioned policies as discrete behavioral options evaluated through imagined trajectories. This framework overcomes key limitations of Generalized Policy Improvement (GPI) and option frameworks by eliminating the requirement for mutually comparable per-policy value functions or shared state representations. Our contributions are three-fold: (1) We introduce a model-based arbitration mechanism using a policy-agnostic state-space dynamics ensemble and a shared scoring value function to evaluate heterogeneous closed-loop behaviors on a unified scale; (2) We provide theoretical safety bounds demonstrating that model-based policy selection strictly improves upon any fixed portfolio member when true-dynamics value separation exceeds prediction score error; and (3) We demonstrate substantial empirical performance gains over state-of-the-art baselines across 18 OGBench state-based datasets, while identifying key portfolio quality boundaries.
+
+Formal Assumptions, Notation, and Complexity Details.
+WMPA operates over a portfolio Π = {π_1, ..., π_M} of M frozen policies. At arbitration time t, each policy π_i is unrolled for k steps using an ensemble of E learned state-space dynamics models f_θe(s, a). The imagined futures are evaluated using a shared goal-conditioned value function V_ϕ(s, g). For continuous geometric domains (maze, cube, scene), V_ϕ is parameterized as a directional latent quasimetric distance −||φ_S(s) − φ_G(ψ(g))||_2 to maintain metric reachability off data support. For discrete combinatorial domains (puzzle), V_ϕ is parameterized as a direct expectile neural value head trained via implicit Q-learning to accommodate non-monotone state transformations. The optimal candidate i* = arg max_i S_i(s_t, g) is chosen based on the peak value along the imagined trajectory, S_i(s_t, g) = max_{1 ≤ h ≤ k} (1/E) Σ_{e=1}^E V_ϕe(ŝ_{i,e}^h, g), and executed in the physical environment for a commitment interval c = k steps. This structure amortizes computational overhead to exactly ME dynamics and value evaluations per environment step (O(ME) complexity). Automated selection between metric and direct value heads can be governed by diagnostic data properties, such as local state-space continuity or value gradient smooth-norm ratios.
+
+Experimental Protocol, Baseline Fairness, and Mechanistic Analysis.
+All experiments strictly adhere to the official OGBench benchmark protocol across 18 state-based datasets, evaluating 5 fixed goals across 50 episodes over 3 independent policy-bank seeds. Results are reported using 95% hierarchical bootstrap confidence intervals. Across the benchmark, WMPA achieves a 58% macro-average success rate compared to 44% for the best individual portfolio member and 39% for a matched-interval random switching baseline. Mechanistic analysis reveals that performance gains stem primarily from within-episode composition: WMPA significantly exceeds a per-episode hindsight oracle on 7 datasets (e.g., 69% vs 57% on cube-double-play), demonstrating that alternating between complementary skills (e.g., reaching versus manipulation) unlocks capabilities absent in any single static policy. However, when portfolio competence is uniformly low or correlated across policies (e.g., cube-triple-play, dropping from 5% to 1%), selection can degrade due to model exploitation or inaccurate value surface extrapolation. Rollout evaluation over c > 1 steps acts as a temporal smoother, mitigating high-frequency switching instability while providing robust candidate ranking.
+
+Limitations, Scope Boundaries, and Reproducibility.
+We explicitly outline three core limitations of WMPA. First, the current formulation relies on low-dimensional state observations; extending the framework to visual or pixel-based observations requires learning latent world models with unified observation-decoding or image-generation dynamics. Second, the shared value function relies on domain-specific architectural inductive biases (latent metric distance versus direct expectile Q-values), though diagnostic variance signals offer a path toward automated architecture selection. Third, WMPA is fundamentally bounded by portfolio quality: it cannot synthesize entirely novel behaviors when all bank policies lack basic task competency. In degraded portfolios, sub-optimal policies can occasionally exploit value model inaccuracies, leading to negative transfer. Furthermore, while the fixed commitment interval c = k preserves computational efficiency, fixed-horizon execution lacks adaptive early-termination mechanisms when unexpected state deviations occur. Compute requirements remain lightweight (~3–4 ms/step on 8 CPU threads), leaving real-time visual arbitration and adaptive commitment triggers for future investigation.
+
+REPRODUCIBILITY STATEMENT
+Our code is publicly available at https://github.com/junwei0102/World-Model
+-Policy-Arbiter. It includes the training entry points for the policy bank, which wrap the
+unmodified OGBench reference implementations, and for the world model with its value head;
+the evaluation script that runs WMPA and every control and ablation reported in this paper; and
+the scripts that aggregate the per-episode logs into success rates and paired hierarchical-bootstrap
+intervals. A per-dataset registry records the bank, the checkpoints, and the reported interval for all 18
+datasets, and the software versions are listed. Reset seeds are a deterministic function of the dataset,
+the goal, and the episode index, so any method can be re-evaluated on exactly the initial states used
+here. All datasets are the public OGBench releases; trained checkpoints and raw evaluation logs are
+omitted because of their size.
+REFERENCES
+Andr´e Barreto, Will Dabney, R´emi Munos, Jonathan J. Hunt, Tom Schaul, Hado van Hasselt, and
+David Silver. Successor features for transfer in reinforcement learning. In Advances in Neural
+Information Processing Systems, 2017.
+Dimitri P. Bertsekas and David A. Casta˜non. Rollout algorithms for stochastic scheduling problems.
+Journal of Heuristics, 5(1):89–108, 1999.
+Chenyang Cao, Zichen Yan, Renhao Lu, Junbo Tan, and Xueqian Wang. Offline goal-conditioned
+reinforcement learning for safety-critical tasks with recovery policy.
+In IEEE International
+Conference on Robotics and Automation, 2024.
+Hyeong Soo Chang, Robert Givan, and Edwin K. P. Chong. Parallel rollout for online solution of
+partially observable Markov decision processes. Discrete Event Dynamic Systems, 14(3):309–341,
+2004.
+Zhiqiang Dong, Teng Pang, Rongjian Xu, and Guoqiang Wu. Efficient hierarchical implicit flow
+Q-learning for offline goal-conditioned reinforcement learning. arXiv preprint arXiv:2604.08960,
+2026.
+Yuanlin Duan, Wensen Mao, and He Zhu. Learning world models for unconstrained goal navigation.
+In Advances in Neural Information Processing Systems, 2024.
+Benjamin Eysenbach, Tianjun Zhang, Sergey Levine, and Ruslan Salakhutdinov. Contrastive learning
+as goal-conditioned reinforcement learning. In Advances in Neural Information Processing Systems,
+2022.
+Francesco Faccio, Vincent Herrmann, Aditya Ramesh, Louis Kirsch, and J¨urgen Schmidhuber.
+Goal-conditioned generators of deep policies. In AAAI Conference on Artificial Intelligence, 2023.
+Jesse Farebrother, Matteo Pirotta, Andrea Tirinzoni, Marc G. Bellemare, Alessandro Lazaric,
+and Ahmed Touati.
+Compositional planning with jumpy world models.
+arXiv preprint
+arXiv:2602.19634, 2026.
+Xudong Gong, Dawei Feng, Kele Xu, Bo Ding, and Huaimin Wang. Goal-conditioned on-policy
+reinforcement learning. In Advances in Neural Information Processing Systems, 2024.
+Nico G¨urtler and Georg Martius. Long-horizon planning with predictable skills. Reinforcement
+Learning Journal, 6:1247–1272, 2025.
+Danijar Hafner, Kuang-Huei Lee, Ian Fischer, and Pieter Abbeel. Deep hierarchical planning from
+pixels. In Advances in Neural Information Processing Systems, 2022.
+10
+
+--- PAGE 11 ---
+Preprint. Under review.
+Danijar Hafner, Jurgis Pasukonis, Jimmy Ba, and Timothy Lillicrap. Mastering diverse domains
+through world models. Nature, 640:647–653, 2025.
+Nicklas Hansen, Xiaolong Wang, and Hao Su. Temporal difference learning for model predictive
+control. In International Conference on Machine Learning, 2022.
+Nicklas Hansen, Jyothir S V, Vlad Sobal, Yann LeCun, Xiaolong Wang, and Hao Su. Hierarchical
+world models as visual whole-body humanoid controllers. In International Conference on Learning
+Representations, 2025.
+Marc H¨oftmann, Jan Robine, and Stefan Harmeling. Backward learning for goal-conditioned policies.
+arXiv preprint arXiv:2312.05044, 2023.
+Edward S. Hu, Richard Chang, Oleh Rybkin, and Dinesh Jayaraman. Planning goals for exploration.
+In International Conference on Learning Representations, 2023.
+Hyungkyu Kang, Byeongchan Kim, and Min-hwan Oh. Latent representation alignment for offline
+goal-conditioned reinforcement learning. In International Conference on Machine Learning, 2026.
+Ilya Kostrikov, Ashvin Nair, and Sergey Levine. Offline reinforcement learning with implicit
+Q-learning. In International Conference on Learning Representations, 2022.
+Thanard Kurutach, Ignasi Clavera, Yan Duan, Aviv Tamar, and Pieter Abbeel. Model-ensemble
+trust-region policy optimization. In International Conference on Learning Representations, 2018.
+Minghuan Liu, Menghui Zhu, and Weinan Zhang. Goal-conditioned reinforcement learning: Problems
+and solutions. In International Joint Conference on Artificial Intelligence, 2022.
+Aneesh Muppidi, Firas Darwish, Dylan Cope, Jo˜ao F. Henriques, and Jakob N. Foerster. Finding the
+time to think: Learning planning budgets in real-time RL. arXiv preprint arXiv:2606.26463, 2026.
+Soroush Nasiriany, Vitchyr Pong, Steven Lin, and Sergey Levine. Planning with goal-conditioned
+policies. In Advances in Neural Information Processing Systems, 2019.
+Evgenii Opryshko, Junwei Quan, Claas Voelcker, Yilun Du, and Igor Gilitschenski. Test-time graph
+search for goal-conditioned reinforcement learning. In International Conference on Machine
+Learning, 2026.
+Seohong Park, Dibya Ghosh, Benjamin Eysenbach, and Sergey Levine.
+HIQL: Offline goal-
+conditioned RL with latent states as actions. In Advances in Neural Information Processing
+Systems, 2023.
+Seohong Park, Kevin Frans, Benjamin Eysenbach, and Sergey Levine. OGBench: Benchmarking
+offline goal-conditioned RL. In International Conference on Learning Representations, 2025.
+Robin Schiewer, Anand Subramoney, and Laurenz Wiskott. Exploring the limits of hierarchical
+world models in reinforcement learning. Scientific Reports, 14:26856, 2024.
+Julian Schrittwieser, Ioannis Antonoglou, Thomas Hubert, Karen Simonyan, Laurent Sifre, Simon
+Schmitt, Arthur Guez, Edward Lockhart, Demis Hassabis, Thore Graepel, Timothy Lillicrap, and
+David Silver. Mastering Atari, Go, chess and shogi by planning with a learned model. Nature, 588:
+604–609, 2020.
+Dikshant Shehmar, Matthew Schlegel, Matthew E. Taylor, and Marlos C. Machado. Laplacian
+representations for decision-time planning. In International Conference on Machine Learning,
+2026.
+Lucy Xiaoyang Shi, Joseph J. Lim, and Youngwoon Lee. Skill-based model-based reinforcement
+learning. In Conference on Robot Learning, 2022.
+Richard S. Sutton, Doina Precup, and Satinder Singh. Between MDPs and semi-MDPs: A framework
+for temporal abstraction in reinforcement learning. Artificial Intelligence, 112(1–2):181–211,
+1999.
+11
+
+--- PAGE 12 ---
+Preprint. Under review.
+Mianchu Wang, Rui Yang, Xi Chen, Hao Sun, Meng Fang, and Giovanni Montana. GOPlan: Goal-
+conditioned offline reinforcement learning by planning with learned models. Transactions on
+Machine Learning Research, 2024.
+Tongzhou Wang, Antonio Torralba, Phillip Isola, and Amy Zhang. Optimal goal-reaching rein-
+forcement learning via quasimetric learning. In International Conference on Machine Learning,
+2023.
+Clarisse Wibault, Alexander Goldie, Antonio Villares, Maike Osborne, and Jakob Foerster. Ab-
+straction for offline goal-conditioned reinforcement learning. arXiv preprint arXiv:2605.22711,
+2026.
+Grady Williams, Nolan Wagener, Brian Goldfain, Paul Drews, James M. Rehg, Byron Boots, and
+Evangelos A. Theodorou. Information theoretic MPC for model-based reinforcement learning. In
+IEEE International Conference on Robotics and Automation, 2017.
+Zhao Yang, Thomas M. Moerland, Mike Preuss, Aske Plaat, and Edward S. Hu. Reset-free reinforce-
+ment learning with world models. Transactions on Machine Learning Research, 2025.
+A
+PER-DATASET PLANNING SETTINGS
+Algorithm 1 summarizes the arbitration loop of Section 3.
+Algorithm 1 World-Model Policy Arbiter
+Require: frozen policies Π, dynamics ensemble { ˆfθe}E
+e=1, value ensemble {Vϕe}E
+e=1, goal g, plan-
+ning horizon k, commitment c
+1: while episode not terminated do
+2:
+for i = 1, . . . , M do
+3:
+Roll out πi for k imagined steps through every ensemble member
+4:
+Compute Si with Equation (11)
+5:
+i∗←arg maxi Si
+6:
+Execute frozen policy πi∗in the real environment for up to c steps
+Table 2 lists the settings used throughout WMPA main results (Table 1).
+Table 2: Settings per task family. The value head is the parameterization of the scorer applied
+to every candidate’s imagined states (metric: latent-distance value with separate encoders; direct:
+a single network on the state–goal pair, Section 3.2); the single interval k=c is the imagination
+horizon and commitment of WMPA and, identically, the re-draw interval of RANDOM-SWITCH; the
+remaining columns (H, γ, κ, λsmooth) are the training settings of the world model and its value head.
+Family
+datasets
+value head
+k=c
+WM H
+γ
+κ
+λsmooth
+Maze
+2
+metric
+1
+10
+0.999
+0.9
+10
+Cube
+6
+metric
+5
+5
+0.99
+0.7
+0
+Scene
+2
+metric
+10
+5
+0.998
+0.7
+10
+Puzzle
+8
+direct
+10
+5
+0.99
+0.9
+–
+Table 3 varies k and c on three datasets with large gains. The interval is not tuned extensively for
+each dataset; instead, it is kept the same within each dataset family. Across all 18 cells, every cell
+retains a gain of at least 26 points over the best policy. This table shows that the large gains on
+these manipulation tasks are robust to the hyperparameter setting and are attributable to the WMPA
+algorithm itself.
+12
+
+--- PAGE 13 ---
+Preprint. Under review.
+Table 3: Sensitivity to the imagination horizon k and the commitment c on three datasets with
+large gains (k ≥c). A row fixes k, a column fixes c, and the diagonal is k = c; the cell reported
+in Table 1 is underlined. Success is the mean ± the half-width of the 95% interval, switches are
+policy changes per episode, and latency is the mean wall-clock time per environment step on the CPU
+evaluation nodes. A cell costs 18k/c model calls per step, so only the diagonal keeps the budget of
+Table 1.
+success rate (%)
+switches per episode
+latency (ms per step)
+Dataset
+BEST-POLICY
+k
+c=1
+c=5
+c=10
+c=1
+c=5
+c=10
+c=1
+c=5
+c=10
+cube-double-play
+36 ± 7
+1
+63 ± 4
+147
+3.9
+5
+65 ± 4
+69 ± 3
+107
+38
+15.5
+3.0
+10
+64 ± 3
+75 ± 3
+73 ± 4
+90
+30
+19
+27.6
+5.9
+2.9
+scene-play
+52 ± 5
+1
+93 ± 3
+135
+4.1
+5
+93 ± 2
+92 ± 2
+94
+35
+15.5
+3.0
+10
+89 ± 3
+93 ± 3
+87 ± 4
+85
+29
+21
+31.8
+6.6
+3.0
+puzzle-4x4-play
+24 ± 5
+1
+50 ± 6
+231
+16.8
+5
+52 ± 11
+53 ± 6
+167
+56
+23.0
+5.9
+10
+55 ± 8
+54 ± 10
+51 ± 8
+131
+49
+29
+41.5
+6.7
+4.5
+B
+NO-MODEL SWITCHING CONTROLS
+Table 4 reports RANDOM-SWITCH alongside WMPA on every dataset, with both methods using
+the same commitment interval c, so the two columns differ only in how the next policy is chosen:
+a uniform draw from the bank, or the learned score. Uninformed re-drawing on the same schedule
+averages 39% against 58% for WMPA; paired per episode, WMPA is significantly better on 13
+datasets (Section 4.2).
+Table 4: RANDOM-SWITCH versus WMPA at a matched commitment interval (the per-family
+value of c in Table 2). Best is the best bank policy on each dataset (Table 1). In each row, entries that
+reach at least 95% of the maximum over the three columns are in bold.
+Dataset
+c
+Best
+RANDOM-SWITCH
+WMPA
+pointmaze-medium-navigate
+1
+76 ± 17
+89 ± 13
+79 ± 3
+antmaze-large-navigate
+1
+90 ± 3
+92 ± 2
+91 ± 3
+cube-single-play
+5
+71 ± 3
+41 ± 4
+85 ± 3
+cube-single-noisy
+5
+99 ± 1
+96 ± 2
+100 ± 0
+cube-double-play
+5
+36 ± 7
+24 ± 4
+69 ± 3
+cube-double-noisy
+5
+26 ± 9
+27 ± 4
+60 ± 7
+cube-triple-play
+5
+5 ± 3
+5 ± 3
+1 ± 1
+cube-triple-noisy
+5
+9 ± 3
+25 ± 3
+18 ± 3
+scene-play
+10
+52 ± 5
+42 ± 4
+87 ± 4
+scene-noisy
+10
+30 ± 3
+47 ± 5
+70 ± 5
+puzzle-3x3-play
+10
+91 ± 4
+21 ± 4
+100 ± 0
+puzzle-3x3-noisy
+10
+91 ± 3
+97 ± 2
+93 ± 2
+puzzle-4x4-play
+10
+24 ± 5
+6 ± 3
+51 ± 8
+puzzle-4x4-noisy
+10
+34 ± 5
+49 ± 6
+58 ± 11
+puzzle-4x5-play
+10
+14 ± 3
+4 ± 2
+18 ± 3
+puzzle-4x5-noisy
+10
+20 ± 3
+13 ± 3
+20 ± 3
+puzzle-4x6-play
+10
+11 ± 2
+5 ± 2
+17 ± 3
+puzzle-4x6-noisy
+10
+19 ± 3
+15 ± 3
+20 ± 3
+Table 5 reports results for the stall-restart controller (Section 4.2), which switches in response to
+evidence of being stuck rather than on a fixed schedule. The controller draws its first policy uniformly
+at random from the bank and keeps it until the displacement over the last m steps falls below ε; it then
+restarts with one of the other members, drawn uniformly at random, and waits at least m steps before
+the trigger can fire again. Because the controller uses neither a world model nor a value function,
+it serves as a test of whether the gains from switching come from escaping stalls rather than from
+choosing the right policy. Across m ∈{5, 10, 25, 50} (shorter windows trigger restarts more readily),
+the controller exceeds WMPA on only 2 of the 18 datasets: cube-triple-play, where all
+methods have near-zero success, and pointmaze-medium-navigate, where it reaches 94–99%
+success, compared with 79% for WMPA. RANDOM-SWITCH also reaches this range there (Table 4).
+A deterministic policy that stalls keeps stalling, and a restart with a different member can escape
+the stall, whereas WMPA may keep re-selecting the stalled policy in such states. A stall trigger is
+therefore a natural addition to WMPA on tasks where policies stall. On the manipulation datasets,
+13
+
+--- PAGE 14 ---
+Preprint. Under review.
+however, the stall-restart controller does not recover the gains of WMPA, so these gains do not come
+from escaping stalls alone.
+Table 5: Stall-restart control: a no-model controller that keeps the incumbent policy and switches to
+a random other policy only when the normalized displacement over the last m steps falls below ε;
+same bank, episodes, and protocol as Table 1. Numbers within 95% of the row maximum are in bold.
+stall-restart, window m
+Dataset
+Best
+m=5
+10
+25
+50
+WMPA
+pointmaze-medium-navigate
+76 ± 17
+99 ± 1
+95 ± 2
+94 ± 2
+96 ± 2
+79 ± 3
+antmaze-large-navigate
+90 ± 3
+51 ± 4
+51 ± 4
+51 ± 4
+51 ± 4
+91 ± 3
+cube-single-play
+71 ± 3
+24 ± 5
+24 ± 5
+24 ± 5
+24 ± 5
+85 ± 3
+cube-single-noisy
+99 ± 1
+53 ± 5
+52 ± 5
+52 ± 5
+52 ± 5
+100 ± 0
+cube-double-play
+36 ± 7
+16 ± 4
+15 ± 4
+15 ± 4
+15 ± 4
+69 ± 3
+cube-double-noisy
+26 ± 9
+11 ± 2
+12 ± 3
+11 ± 3
+11 ± 3
+60 ± 7
+cube-triple-play
+5 ± 3
+2 ± 1
+3 ± 2
+2 ± 1
+2 ± 
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (83846 total chars) ...]
+
+, +0]
+puzzle-4x6-play
+11 ± 2
+0
+19 ± 3
+8
+17 ± 3
++6 [+3, +9]*
+-2 [-6, +2]
+puzzle-4x6-noisy
+19 ± 3
+1
+22 ± 3
+3
+20 ± 3
++1 [-0, +2]
+-2 [-3, -1]*
+H
+SELECTION BEHAVIOR AND RUNTIME
+Training cost.
+On the same GPU slice (an H100 3g.40gb MIG partition), training the world model
+together with its value head takes 3.3 hours per dataset on average, compared with 2.7 hours for a
+single policy and approximately 16 hours for a six-policy bank, a cost that the best-policy baseline
+also incurs because all candidates must be trained before one is kept. Test-time latency grows
+linearly with the bank size M, because the arbiter makes ME model calls per environment step: the
+twelve-member pooled banks of Appendix E run at 5–6 ms per step, roughly twice the per-arbitration
+latency of a six-member bank.
+Arbitration behavior.
+Table 14 reports how the portfolio is used: episode length, switches per
+episode for WMPA and RANDOM-SWITCH, arbitration decisions per episode, world-model calls per
+environment step (dynamics; value calls are identical), the entropy of the policy-usage distribution
+(bits; log2 6 ≈2.58 for uniform usage of a six-member bank), and wall-clock latency per environment
+step. Latency was measured on the evaluation nodes (AMD EPYC 9135, 8 threads, JAX on CPU, no
+GPU) and includes batched policy inference, dynamics and value evaluation, and the winner’s action.
+WMPA switches less often than RANDOM-SWITCH at the same interval (it frequently re-selects
+the incumbent), and its usage entropy is high on the datasets with the largest gains, showing that
+the arbiter does not collapse to a single bank member. Evidence that within-episode composition
+improves success is provided separately by the oracle comparison in Appendix G.
+20
+
+--- PAGE 21 ---
+Preprint. Under review.
+Table 14: Selection behavior and runtime of WMPA (selected (k, c)) and RANDOM-SWITCH (same
+c). ep. len and decisions/ep belong to WMPA.
+switches/ep
+ms/step (CPU)
+Dataset
+(k, c)
+ep. len
+WMPA
+Rand.
+decisions/ep
+WM calls/step
+usage H (bits)
+WMPA
+Rand.
+fixed
+pointmaze-medium-navigate
+(1, 1)
+295
+24.8
+246.5
+294.8
+18.0
+1.30
+3.76
+0.21
+0.18
+antmaze-large-navigate
+(1, 1)
+475
+335.9
+425.8
+475.2
+18.0
+2.57
+3.88
+0.19
+0.15
+cube-single-play
+(5, 5)
+90
+13.0
+27.3
+18.3
+18.3
+2.54
+3.29
+0.35
+0.23
+cube-single-noisy
+(5, 5)
+46
+3.7
+13.0
+9.5
+18.8
+1.61
+3.24
+0.24
+0.30
+cube-double-play
+(5, 5)
+264
+37.8
+73.8
+53.1
+18.1
+2.55
+2.97
+0.23
+0.22
+cube-double-noisy
+(5, 5)
+310
+41.4
+69.9
+62.3
+18.1
+2.45
+2.89
+0.23
+0.34
+cube-triple-play
+(5, 5)
+996
+127.1
+161.0
+199.1
+18.0
+2.51
+2.77
+0.25
+0.21
+cube-triple-noisy
+(5, 5)
+870
+103.9
+139.9
+174.1
+18.0
+2.54
+2.96
+0.26
+0.26
+scene-play
+(10, 10)
+277
+20.7
+48.7
+28.1
+18.3
+2.48
+2.98
+0.27
+0.24
+scene-noisy
+(10, 10)
+355
+20.7
+44.4
+35.8
+18.2
+2.40
+2.60
+0.23
+0.19
+puzzle-3x3-play
+(10, 10)
+195
+15.8
+36.9
+20.0
+18.4
+2.50
+3.85
+0.25
+0.23
+puzzle-3x3-noisy
+(10, 10)
+102
+3.3
+18.0
+10.7
+18.7
+1.37
+4.26
+0.26
+0.27
+puzzle-4x4-play
+(10, 10)
+361
+29.1
+40.0
+36.3
+18.1
+2.52
+4.46
+0.26
+0.24
+puzzle-4x4-noisy
+(10, 10)
+281
+16.1
+32.0
+28.3
+18.2
+2.09
+3.50
+0.40
+0.20
+puzzle-4x5-play
+(10, 10)
+840
+61.3
+80.5
+84.1
+18.0
+2.34
+4.19
+0.27
+0.29
+puzzle-4x5-noisy
+(10, 10)
+811
+41.2
+73.7
+81.2
+18.0
+2.09
+4.13
+0.25
+0.21
+puzzle-4x6-play
+(10, 10)
+858
+66.1
+80.2
+85.9
+18.0
+2.44
+3.82
+0.45
+0.34
+puzzle-4x6-noisy
+(10, 10)
+819
+43.9
+72.8
+82.0
+18.0
+2.08
+4.38
+0.27
+0.41
+I
+WHEN DO IMAGINED ROLLOUTS SUPPORT USEFUL ARBITRATION?
+Fix a commitment interval c, and let πb be the fixed bank member with the highest success probability
+under the evaluation distribution. Write J(π) for the probability that policy π reaches the goal by
+the deadline T. A decision state x includes the environment state, goal, remaining time, and success
+or termination status. Success and termination are absorbing, and the final commitment interval is
+shortened to the remaining episode length. There are N = ⌈T/c⌉decision slots, with absorbing
+trajectories padded to the deadline.
+The chunk advantage of member i relative to πb is
+Ai(x) = Pr(success | x, πi for one chunk, then πb) −Pr(success | x, πb throughout) .
+(13)
+This quantity measures the benefit of using member i for the next chunk while holding the subsequent
+controller fixed. Since Ab(x) = 0, the largest available advantage,
+G(x) = max
+i
+Ai(x) ≥0,
+(14)
+measures the opportunity to improve on the best fixed member at that decision point.
+Let Si(x) be the imagined-rollout score used by WMPA, and let S⋆
+i (x) be the expected value of
+the same complete scoring rule under the true dynamics, with the learned value head unchanged.
+In particular, the expectation is taken after applying the rule’s aggregation over ensemble members
+and maximum over rollout steps. Any sampling error in the computed score Si(x) is included in the
+discrepancy below. Define
+e(x) = max
+i
+|Si(x) −S⋆
+i (x)| .
+(15)
+Thus, e(x) measures the largest discrepancy between the computed and true-dynamics scores across
+the bank. After success or termination, set all advantages and scores to zero.
+Assumption I.1 (Separation of inferior choices). For some tolerance 0 ≤δ < 1 and margin ∆> 0,
+at every active decision state visited by WMPA,
+Ai(x) < G(x) −δ
+=⇒
+S⋆
+i (x) ≤max
+j
+S⋆
+j (x) −∆.
+(16)
+The assumption requires the value head, when applied to true-dynamics rollouts, to separate any
+member whose advantage is more than δ below the best by a score margin of at least ∆. It does not
+require correct ordering among members whose advantages are within δ of the best. The tolerance is
+measured in success-probability units, whereas the margin is measured in the scorer’s own units.
+21
+
+--- PAGE 22 ---
+Preprint. Under review.
+Theorem I.2 (Improvement through robust selection). Under Assumption I.1, let Xn be the decision
+state at slot n under WMPA, and let An be the event that Xn is active. Then
+J(πWMPA) −J(πb) ≥
+N−1
+X
+n=0
+
+EWMPA[G(Xn)] −δ
+Pr
+WMPA(An)
+−(1 −δ)
+Pr
+WMPA
+
+An, e(Xn) ≥∆
+2
+
+.
+(17)
+In particular, a positive right-hand side guarantees improvement over every fixed bank member.
+The bound compares the available improvement with two sources of selection loss at active decision
+slots: the tolerated difference δ from the best chunk advantage, and decisions at which score error is
+large enough to overturn the separation margin. Errors smaller than half the margin cannot cause a
+selection more than δ below the best advantage.
+Proof. At an active decision state x, let ˆi maximize the computed score and let j maximize the
+true-dynamics score. Since Sˆi(x) ≥Sj(x),
+S⋆
+j (x) −S⋆
+ˆi (x) ≤2e(x).
+(18)
+If e(x) < ∆/2, Assumption I.1 implies Aˆi(x) ≥G(x) −δ. Otherwise, G(x) −Aˆi(x) ≤1, since the
+common reference term cancels and the remaining difference is between two success probabilities.
+At an absorbing decision state, all advantages are zero. Consequently, for every decision state x,
+Aˆi(x) ≥G(x) −δ1{x is active} −(1 −δ)1
+
+x is active, e(x) ≥∆
+2
+
+.
+(19)
+Let Vb(x) denote the probability of success if πb is followed from x onward. By definition, the
+expected change in Vb across a chunk executed by member i is Ai(x). Summing these changes along
+WMPA’s trajectory cancels the intermediate reference values. At the deadline, Vb equals the success
+indicator; its expectation at the initial state equals J(πb). Therefore,
+J(πWMPA) −J(πb) =
+N−1
+X
+n=0
+EWMPA[Aˆin(Xn)],
+(20)
+where ˆin is the member selected at slot n. Taking expectations in (19) and summing proves the
+result.
+The result identifies three requirements for useful arbitration: the bank must offer locally advantageous
+alternatives, the value head must separate substantially inferior choices under true dynamics, and
+score errors must be small relative to that separation. Accurate dynamics alone are insufficient if the
+value head favors unhelpful outcomes. Conversely, imperfect imagined rollouts can support reliable
+selection when their score errors preserve the relevant margin.
+22

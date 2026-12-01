@@ -1,0 +1,1609 @@
+--- PAGE 1 ---
+Published as a conference paper at ICLR 2025
+ON DISCRIMINATIVE PROBABILISTIC MODELING FOR
+SELF-SUPERVISED REPRESENTATION LEARNING
+Bokun Wang1
+Yunwen Lei2
+Yiming Ying3
+Tianbao Yang∗1
+1Texas A&M University
+2University of Hong Kong
+3University of Sydney
+ABSTRACT
+We study the discriminative probabilistic modeling on a continuous domain for
+the data prediction task of (multimodal) self-supervised representation learning.
+To address the challenge of computing the integral in the partition function for
+each anchor data, we leverage the multiple importance sampling (MIS) technique
+for robust Monte Carlo integration, which can recover InfoNCE-based contrastive
+loss as a special case. Within this probabilistic modeling framework, we conduct
+generalization error analysis to reveal the limitation of current InfoNCE-based
+contrastive loss for self-supervised representation learning and derive insights for
+developing better approaches by reducing the error of Monte Carlo integration. To
+this end, we propose a novel non-parametric method for approximating the sum
+of conditional probability densities required by MIS through convex optimization,
+yielding a new contrastive objective for self-supervised representation learning.
+Moreover, we design an efficient algorithm for solving the proposed objective. We
+empirically compare our algorithm to representative baselines on the contrastive
+image-language pretraining task. Experimental results on the CC3M and CC12M
+datasets demonstrate the superior overall performance of our algorithm. Our code
+is available at https://github.com/bokun-wang/NUCLR.
+1
+INTRODUCTION
+Recently, self-supervised learning (SSL) of large models has emerged as a prominent paradigm for
+building artificial intelligence (AI) systems (Bommasani et al., 2021; Ozbulak et al., 2023; Zhou
+et al., 2023a; Zong et al., 2023).
+Unlike traditional supervised learning that relies on human-
+labeled datasets, SSL can fully exploit the vast multimodal data readily available on the internet
+via self-supervision (pretext tasks such as instance discrimination, masked modeling, and inpaint-
+ing) to learn large foundation models that are useful for many downstream tasks. Although self-
+supervision differs from human supervision, self-supervised and supervised learning share similar-
+ities. For instance, many successful self-supervised learning models, e.g., CLIP (Radford et al.,
+2021), still use the softmax function and the cross-entropy loss to define their objective func-
+tions, similar to traditional multi-class classification in supervised learning. The key difference
+is that self-supervised learning focuses on predicting relevant data instead of relevant labels.
+Learning to Rank
+Discriminative Probabilistic 
+Model (DPM) over a Finite Set 
+for Supervised Learning
+Multi-Class Classification
+= {Cat, Dog, Bird,…}
+       = {Joker, Dune II, …, Lift,…}
+Discriminative Probabilistic Model 
+(DPM) over a Continuous Domain
+Self-Supervised 
+Representation Learning
+Image space
+Figure 1:
+DPM for supervised learning and self-
+supervised representation learning.
+Discriminative probabilistic modeling (DPM)
+uses a parameterized model to capture the con-
+ditional probability Pr(y∣x) of a target y ∈Y
+given an input data point x. It is a fundamen-
+tal approach for supervised learning (see, e.g.,
+Chapter 4.3 in Bishop 2006). For example, lo-
+gistic regression for multi-class classification
+(MCC) uses Pr(y∣x) to define the probability
+of a label y given a data point x, whose max-
+imum likelihood estimation (MLE) yields the
+cross-entropy (CE) loss. Similarly, probabilis-
+tic modeling approaches such as ListNet (Cao
+et al., 2007) have been used for learning to rank
+∗Correspondence to: tianbao-yang@tamu.edu
+1
+arXiv:2410.09156v3  [cs.LG]  5 Mar 2025
+
+--- PAGE 2 ---
+Published as a conference paper at ICLR 2025
+(L2R) to model the probability of a candidate y in a list given a query x. In these supervised learning
+tasks, the target y is from a discrete and finite set Y (e.g. class labels or a list of candidates).
+What if the target y in DPM is from a continuous domain Y? This is particularly useful for modeling
+the data prediction task of self-supervised representation learning. Considering that each underly-
+ing object in the real world generates various forms of observational data, such as images, texts, and
+audio, DPM is a natural choice to model the probability of observing a data point from a continuous
+domain (e.g., the space of natural images, audio, or the continuous input embedding space of texts)
+given an “anchor” data point. The anchor data may come from a different modality. However, solv-
+ing DPM over a continuous domain is deemed as a challenging task (c.f. Section 1.3 in LeCun et al.
+2006). Compared to the probabilistic modeling over discrete and finite sets, such as in traditional
+supervised learning tasks like MCC and L2R, the DPM problem over a continuous domain (real
+vector space) necessitates computing the partition function (i.e., the normalizing constant) for each
+anchor. This involves an integration over an underlying continuous space, rather than a finite sum-
+mation. Previous works tackle or circumvent this issue using Markov Chain Monte Carlo (MCMC)
+sampling (Song and Kingma, 2021; Du and Mordatch, 2019; Ta et al., 2022), noise-contrastive es-
+timation (NCE) (Gutmann and Hyvärinen, 2010), and energy-based models (EBMs) (LeCun et al.,
+2006; Assran et al., 2023a). However, these approaches have drawbacks that hinder their wide
+adoption in self-supervised representation learning. Specifically, MCMC approaches are computa-
+tionally expensive and prone to divergence during training (Yang and Ji, 2021; Kim and Ye, 2022),
+NCE suffers from slow convergence for high-dimensional data when the noise distribution is not
+well-configured (Liu et al., 2022), and EBMs neglects the partition functions that may throw away
+some discriminative power of DPM. The state-of-the-art discriminative self-supervised representa-
+tion learning algorithms rely on InfoNCE-based contrastive losses (Oord et al., 2018; Chen et al.,
+2020; Radford et al., 2021). However, the connection between these losses and DPMs is not fully
+revealed, limiting our understanding of their strengths and weaknesses.
+In this work, we study the DPM problem over a continuous infinite domain for self-supervised rep-
+resentation learning, called infinite discriminative learning (∞-DL). We investigate a computational
+framework of robust Monte Carlo integration of the partition functions based on the multiple impor-
+tance sampling (MIS) approach (Veach and Guibas, 1995; Veach, 1998). Our contributions are:
+●We construct an empirical risk for maximum likelihood estimation (MLE) based on MIS. Unlike
+the setting in MIS for traditional stochastic simulation, the sums of conditional densities on training
+data are not directly accessible, requiring approximations of these sums. We show that an InfoNCE-
+based contrastive loss, referred to as the global contrastive loss (GCL) (Yuan et al., 2022), can be
+derived as a special case of this empirical risk when a simple uniform approximation is used.
+●Our finite-sample generalization analysis reveals that GCL incurs a non-diminishing error due to
+the rather crude uniform approximation. To reduce this error, we introduce a novel non-parametric
+method to approximate the sum of conditional densities required by the MIS approach through
+optimization. In a toy experiment, we demonstrate that the proposed non-parametric method results
+in better approximations and significantly smaller generalization errors than GCL.
+●The MLE framework based on MIS and our non-parametric method inspires a new contrastive
+objective for self-supervised representation learning. We design an efficient algorithm, NUCLR,
+to optimize the proposed objective, which does not require the costly MCMC steps or the elusive
+noise distribution selection. Furthermore, NUCLR can be interpreted as a contrastive representation
+learning algorithm with nonuniform margins that are dynamically learned for negative pairs.
+●Experimental results on language-image pretraining using CC3M and CC12M datasets show the
+superior overall performance of NUCLR compared to baselines on downstream retrieval tasks.
+1.1
+RELATED WORK
+Probabilistic Models for Self-Supervised Representation Learning: Discriminative probabilistic
+models learn the conditional probability mass/density function p(y ∣x) of y given data x. Recently,
+some works have focused on modeling the conditional probability density function p(y ∣x) for the
+unsupervised representation learning task, where both x and y may belong to uncountable spaces.
+Khemakhem et al. (2020) studied the identifiability (i.e., the learned representations are unique up to
+a linear transformation) of DPM and showed its connection to nonlinear ICA models. Ta et al. (2022)
+2
+
+--- PAGE 3 ---
+Published as a conference paper at ICLR 2025
+improved the Langevin MCMC method to handle the partition function in DPM for learning implicit
+representations of behavior-cloned policies in robotics. Discarding the partition function, Assran
+et al. (2023a); Bardes et al. (2024) proposed the energy-based models I-JEPA and V-JEPA to learn
+visual representations by predicting the relevance between data representations. Although the high-
+level concept of JEPA is similar to our work in that both aim to predict the relevance between data
+representations, our approach is grounded in discriminative probabilistic modeling, whereas JEPA is
+an energy-based model that omits the partition function. Consequently, JEPA lacks some statistical
+guarantees of probabilistic models, such as the convergence of the maximum likelihood estimator,
+which have implications for performance on downstream tasks (See Remark 1). Furthermore, JEPA
+is designed specifically for the visual modality whereas our algorithm applies to multimodal data.
+By modeling the joint distribution p(x,y), hybrid models (Grathwohl et al., 2019; Wang et al.,
+2022; Kim and Ye, 2022; Bizeul et al., 2024) simultaneously perform discriminative and generative
+probabilistic modeling. Although the generative component in hybrid models might offer some ben-
+efits for representation learning, such as achieving reasonably good performance with small batch
+size, Kim and Ye (2022) pointed out that current hybrid models significantly increase the computa-
+tional burden and cannot be applied to large-scale datasets such as ImageNet1k due to the expensive
+inner loops of stochastic gradient Langevin dynamics or adversarial training. Furthermore, Bizeul
+et al. (2024) mentioned1 that generative representation learning approaches face difficulties scaling
+to large-scale, complex datasets, as “learning representations for complex data distributions under a
+generative regime remains a challenge compared to discriminative approaches.”
+InfoNCE-based Losses and Theoretical Guarantees: The InfoNCE loss is arguably the most
+widely used loss function in contrastive learning (Chopra et al., 2005; Oord et al., 2018; Chen
+et al., 2020; Radford et al., 2021). Given a dataset {(xi,yi)}n
+i=1 from two views or modalities,
+the minibatch-based InfoNCE loss contrasts each positive pair with k negative pairs in the sampled
+batch. Both empirical observations (Chen et al., 2020; Radford et al., 2021; Yuan et al., 2022) and
+theoretical analysis (Yuan et al., 2022) demonstrate that algorithms based on InfoNCE perform well
+when the batch size is sufficiently large (e.g. 32,768 for CLIP training), which demands a lot of
+computational resources. Besides, several works analyze the generalization error of the minibatch-
+based InfoNCE loss (Arora et al., 2019; Lei et al., 2023). However, these analyses have a critical
+
+Multi-Seed Statistical Significance Analysis
+
+To assess whether our primary empirical gains are robust to stochastic run-to-run variability, we perform a five-seed statistical validation (seeds 11, 22, 33, 44, and 55) comparing NUCLR against SogCLR on Flickr30k under the primary metric Recall@1 (%) (higher is better). Evaluated on zero-shot image-text retrieval (average Recall@1) on Flickr30k after pretraining on the CC3M dataset for 30 epochs. Both methods are evaluated under matched evaluation protocols and computational budgets, consistent with the primary Table 1 point estimates (53.55 for NUCLR vs. 52.20 for SogCLR).
+
+Table S1 summarizes the five individual seed outcomes, sample means, unbiased sample standard deviations (s, ddof=1), two-sided 95% Student-t confidence intervals (mean +/- t_(0.975,4) * s / sqrt(5), with t_(0.975,4) = 2.776), and paired two-tailed Student's t-test statistics (df = 4) across the five matched seeds.
+
+Table S1: Five-seed statistical validation on Flickr30k (Recall@1 (%), higher is better).
+Method                  Per-Seed Outcomes (Seeds 11, 22, 33, 44, 55)         Mean +/- SD          95% Confidence Interval     Paired Delta (Mean +/- SD)   Paired t(4) / p-value        Cohen's d_z
+SogCLR                  51.65, 52.54, 52.41, 51.82, 52.58            52.20 +/- 0.43        [51.66, 52.74]              --                           --                           --
+NUCLR                   53.33, 54.09, 53.08, 53.60, 53.65            53.55 +/- 0.38        [53.08, 54.02]              +1.35 +/- 0.47            t(4) = 6.46, p = 0.0030    2.89
+
+Across the five matched random seeds, NUCLR achieves a mean Recall@1 of 53.55 +/- 0.38 (95% CI: [53.08, 54.02]), compared to 52.20 +/- 0.43 (95% CI: [51.66, 52.74]) for SogCLR. The mean paired difference is +1.35 (paired difference SD = 0.47), yielding a paired two-tailed t-test statistic of t(4) = 6.46 (p = 0.0030, paired effect size Cohen's d_z = 2.89). These multi-seed results confirm that the performance difference in Table 1 is statistically significant (p < 0.05) across independent random seeds.
+
+limitation: the generalization error increases with k, which contradicts practical observations.
+To address the dependency on large batch sizes, Yuan et al. (2022) studied the global contrastive
+loss (GCL), which can be viewed as a variant of the InfoNCE loss that contrasts each positive pair
+with all other negative pairs in the whole dataset. Based on the exponential moving average (EMA)
+technique, they developed the SogCLR algorithm that converges to a neighborhood of a station-
+ary point of GCL even with small batch sizes (e.g., 256). Recently, Yau et al. (2024) introduced
+the MCMC-based EMC2 algorithm that converges to the stationary point with a small batch size.
+However, EMC2 appears to empirically perform worse than SogCLR on large datasets such as Ima-
+geNet1k. Besides, Waida et al. (2023) established the generalization bound of the kernel contrastive
+loss (KCL), which is a lower bound of GCL when the kernel is bilinear.
+2
+PRELIMINARIES
+Notations: We use [n] to denote the set {1,...,n}. For a vector v ∈Rn, v(i) represents its i-th
+coordinate and we define exp(v) ∶= (exp(v(1)),...,exp(v(n)))⊺. Let X and Y be Lebesgue-
+measurable data spaces of different views or modalities. When X or Y is finite, the Lebesgue
+measure µ is replaced by the counting measure. For a sequence of random variables {xn}n∈N, we
+write xn
+p→x to denote that {xn}n∈N converges in probability to x.
+Multiple Importance Sampling (MIS): Next, we briefly review the multiple importance sam-
+pling (MIS) approach (Veach and Guibas, 1995; Veach, 1998) for robust Monte Carlo integra-
+tion. MIS was originally introduced to address the glossy highlights problem for image render-
+ing in computer graphics, which involves computing several integrals of the form g(a,r,s) =
+∫X f(x;r,s)dµ(x), which represents the light exiting a point a on a glossy surface under varia-
+tions in light size s and surface glossiness r. For Monte Carlo integration of g(a,r,s), impor-
+tance sampling based on a sample from a single distribution may lead to a large variance under
+1https://openreview.net/forum?id=QEwz7447tR
+3
+
+--- PAGE 4 ---
+Published as a conference paper at ICLR 2025
+some light size/surface glossiness. To address this issue, the MIS approach constructs an unbi-
+ased estimator ˆg(a,r,s) = ∑n
+j=1
+1
+m ∑m
+l=1 ω(j)(xj,l) f(xj,l;a,r,s)
+pj(xj,l)
+by combining samples ˆX1 ..., ˆXn
+from distributions p1,...,pn, where ˆXj ∶= {xj,1,...,xj,m} is sampled from the j-th distribu-
+tion, and ω = (ω(1),...,ω(n)) is a weighting function satisfies that ∑n
+j=1 ω(j)(x) = 1 when
+f(x;a,r,s) ≠0 and ω(j)(x) = 0 when pj(x) = 0. Moreover, Veach and Guibas (1995) pro-
+posed the “balance heuristic” ω(j)(x) =
+pj(x)
+∑n
+j′=1 pj′(x) and proved that this choice of ω is near-optimal
+in terms of variance among all possible weighting functions and the resulting MIS estimator is
+ˆg(a,r,s) = ∑n
+j=1
+1
+m ∑m
+l=1
+f(xj,l;a,r,s)
+∑n
+j′=1 pj′(xj,l). Empirically, they showed that MIS with the balance heuris-
+tic leads to better rendering performance than importance sampling with a single distribution.
+3
+DPM OVER A CONTINUOUS DOMAIN
+When choosing X as the anchor space, we model the probability density p(y ∣x) of an object y ∈Y
+given an anchor object x ∈X by the following DPM parameterized by w:
+pw(y ∣x) =
+exp(Ew(x,y)/τ)
+∫Y exp(Ew(x,y′)/τ)dµ(y′),
+(1)
+where τ > 0 is a temperature parameter for flexibility, Ew ∶X ×Y →R is a parameterized prediction
+function, e.g., Ew(x,y) = E1(w1,x)⊺E2(w2,y), where E1 and E2 are encoder networks. We
+assume that exp(Ew(x,y)/τ) is Lebesgue-integrable for w ∈W, W ⊂Rd. Here pw(y ∣x) is a
+valid probability density function because ∫Y pw(y ∣x)dµ(y) = 1. Given {(x1,y1),...,(xn,yn)}
+sampled from the joint distribution px,y, the maximum likelihood estimation (MLE) aims to solve
+min
+w {−1
+n
+n
+∑
+i=1
+τ log
+exp(Ew(xi,yi)/τ)
+∫Y exp(Ew(xi,y′)/τ)dµ(y′)}.
+(2)
+Corresponding to the empirical objective above, the true (expected) risk can be defined as
+L(w) ∶= Ex,y [−τ log
+exp(Ew(x,y)/τ)
+∫Y exp(Ew(x,y′)/τ)dµ(y′)].
+(3)
+The above discriminative learning framework recovers the traditional supervised learning of label
+prediction when Y is a finite set of class labels. Nevertheless, we focus on addressing the challenge
+of solving (3) for self-supervised learning of data prediction when Y is a continuous space of data.
+Remark 1. Learning the DPM p ˆw∗via MLE for self-supervised pretraining naturally provides
+some performance guarantees for downstream discriminative tasks. Suppose that the true con-
+ditional density function is parameterized by some w∗∈W, i.e., p(y ∣x) = pw∗(y ∣x) =
+exp(Ew∗(x,y)/τ)
+∫Y exp(Ew∗(x,y′)/τ)dµ(y′) for any x ∈X,y ∈Y. Then, the maximum likelihood estimator ˆw∗=
+arg maxw∈W
+1
+n ∑n
+i=1 log pw(yi ∣xi) with the sample {(xi,yi)}n
+i=1 of size n converges in prob-
+ability to w∗under some mild assumptions (see Theorem 2.1 in Newey and McFadden 1994).
+Due to the continuous mapping theorem, the learned model satisfies E ˆw∗(x,y)
+p→Ew∗(x,y) and
+p ˆw∗(y∣x)
+p→pw∗(y∣x) if the parameterized models Ew and pw have measure-zero discontinu-
+ity points on W, which naturally provides a statistical guarantee for cross-modality retrieval. In
+App. C, we also discuss the performance of DPM on downstream classification tasks.
+When choosing Y as the anchor space, we can also model the probability density of an object
+x ∈X given an anchor y ∈Y by the parameterized model pw(x ∣y) =
+exp(Ew(x,y)/τ)
+∫X exp(Ew(x′,y)/τ)dµ(x′)
+similar to (1). Based on a sample ˆS = ˆX × ˆY = {(x1,y1),...,(xn,yn)} of size n from the joint
+distribution px,y, we can simultaneously model pw(y ∣x) and pw(x ∣y) via the objective below,
+which resembles the symmetric InfoNCE loss in Radford et al. (2021):
+min
+w −1
+n
+n
+∑
+i=1
+(τ log
+exp(Ew(xi,yi)/τ)
+∫Y exp(Ew(xi,y′)/τ)dµ(y′) + τ log
+exp(Ew(xi,yi)/τ)
+∫X exp(Ew(x′,yi)/τ)dµ(x′)).
+4
+
+--- PAGE 5 ---
+Published as a conference paper at ICLR 2025
+3.1
+AN MIS-BASED EMPIRICAL RISK FOR MAXIMUM LIKELIHOOD ESTIMATION
+For simplicity, we focus on the case where X is the anchor space and aim to model p(y ∣
+x).
+The main challenge of MLE in (2) lies in computing the integral g(w;xi,Y)
+∶=
+∫Y exp(Ew(xi,y′)/τ)dµ(y′) for each i ∈[n], which is infeasible unless Y is finite. For Monte
+Carlo integration based on the importance sampling, it is difficult, if not impossible, to select a sin-
+gle distribution that works well for all integrals g(w;xi,Y), i ∈[n]. Assume that each data yj is
+sampled from pj = p(⋅∣xj) given data xj sampled from the marginal, j = 1,2,...,n. Thus, we
+employ the MIS method with balance heuristic (Veach and Guibas, 1995) to construct the following
+estimator of g(w;xi,Y) by combining sampled data y1,...,yn from n distributions p1,...,pn:
+ˆg(w;xi, ˆY) =
+n
+∑
+j=1
+1
+∑n
+j′=1 p(yj ∣xj′) exp(Ew(xi,yj)/τ),
+ˆY = {y1,...,yn}.
+(4)
+In App. B, we show that the estimator ˆg(w;xi, ˆY) in (4) is an unbiased estimator of g(w;xi,Y)
+and explain why we choose the balance heuristic over other possible weighting functions for MIS.
+Remark 2. The variance of MIS-based estimator ˆg(w;xi, ˆY) can be further reduced if we sample
+multiple data {yj,l}m
+l=1 from each pj, j ∈[n]. The MIS-based estimator is then constructed as
+ˆg(w;xi, ˆY) =
+n
+∑
+j=1
+1
+m
+m
+∑
+l=1
+1
+∑n
+j′=1 p(yj,l ∣xj′) exp(Ew(xi,yj,l)/τ),
+ˆY =
+n
+⋃
+j=1
+{yj,1,...,yj,m}.
+In practice, yj,1,...,yj,m can be approximated by random augmentations of yj, assuming that
+the neighborhood of a high-density point also has relatively high density.
+Using a sample of
+{yj,1,...,yj,m} of size m > 1, as opposed to a single yj, has been empirically shown to improve
+performance in bimodal contrastive learning (Fan et al., 2024; Li et al., 2024).
+However, a remaining issue prevents us from using the MIS-based estimator in (4). Unlike the
+rendering problem considered in Veach and Guibas (1995), we do not have access to the conditional
+probability density p(yj ∣xj′), j,j′ ∈[n]. Thus, there is a need for a cheap approximation ˜q(j)
+of the sum of conditional probability densities q(j) ∶= ∑n
+j′=1 p(yj ∣xj′), ∀j ∈[n], where q(j) can
+be viewed as a measure of popularity of yj if we consider that all data in ˆS = {(xi,yi)}n
+i=1 form
+a graph and the weight on edge from node x to node y is p(y∣x). With a general approximation
+˜q = (˜q(1),..., ˜q(n))⊺of q = (q(1),...,q(n))⊺, the MLE objective in (2) with MIS can be written as
+ˆL(w; ˜q, ˆS) = −1
+n
+n
+∑
+i=1
+τ log exp(Ew(xi,yi)/τ)
+˜g(w;xi, ˆY)
+,
+˜g(w;xi, ˆY) =
+n
+∑
+j=1
+exp(Ew(xi,yj)/τ)
+˜q(j)
+.
+(5)
+Remark 3. If we simply choose the uniform approximation ˜q = nc1n with some c > 0, minimizing
+ˆL(w; ˜q, ˆS) in (5) is equivalent to minimizing the global contrastive loss (GCL) (Yuan et al., 2022).
+Besides, the objective in (5) is a special case of empirical X-risks discussed in (Yang, 2022; Yuan
+et al., 2023). Since it stems from a discriminative learning framework, we refer to it as a discrimi-
+native X-risk. Given ˜q, minimizing ˆL(w; ˜q, ˆS) can be achieved using existing finite-sum coupled
+compositional optimization (FCCO) algorithms (Wang and Yang, 2022). The key challenge, how-
+ever, lies in estimating ˜q to enhance generalization beyond simply minimizing the GCL.
+3.2
+FINITE-SAMPLE GENERALIZATION ANALYSIS
+Next, we analyze the error between the empirical risk ˆL(w, ˜q; ˆS) in (5) with a general approxima-
+tion ˜q and the true risk L(w) in (3) for DPM. This analysis provides (i) insights into the statistical
+error of GCL (Yuan et al., 2022), and (ii) guidance on finding an approximation ˜q better than the
+uniform one used by GCL as discussed in Remark 3. First, we state the necessary assumptions.
+Assumption 1. There exist c1,c2 > 0 such that ∥x∥2 ≤c1, ∥y∥2 ≤c2 for any x ∈X,y ∈Y.
+We focus on representation learning such that Ew(x,y) = E1(w1;x)⊺E2(w2;y), where w1 and
+w2 are the encoders+projection heads of the first and second views/modalities, respectively. In
+our theory, we consider the case that both E1 and E2 are L-layer neural networks2 with positive-
+homogeneous and 1-Lipschitz continuous activation function σ(⋅) (e.g. ReLU).
+2Our results could potentially be extended to other neural networks, such as ConvNets, using the corre-
+sponding Rademacher complexity bounds (See e.g., Truong, 2022).
+5
+
+--- PAGE 6 ---
+Published as a conference paper at ICLR 2025
+Assumption 2. Suppose that E1(w1;x) ∈RdL, E2(w2;y) ∈RdL for some dL ≥1. Moreover, we
+have ∥E1(w1;x)∥2 ≤1, ∥E2(w2;y)∥2 ≤1 such that Ew(x,y) ∈[−1,1].
+Based on the assumptions above, we provide a finite-sample generalization error bound between the
+empirical risk ˆL(w; ˜q, ˆS) in (5) and the true risk L(w) in (3).
+Theorem 1. Suppose that Assumptions (1) and (2) hold. Consider the prediction function Ew
+parameterized by L-layer deep neural networks w1,w2 and an approximation ˜q of q, where q(j) =
+∑n
+j′=1 p(yj ∣xj′) ≥Ω(n) almost surely, ∀j ∈[n]. With probability at least 1 −δ, δ ∈(0,1),
+∣ˆL(w; ˜q, ˆS) −L(w)∣≤O ⎛
+⎝
+1
+n +
+√
+dL
+n +
+√
+log(1/δ)
+n
++ Ew(˜q,q; ˆS)⎞
+⎠,
+(6)
+where Ew(˜q,q; ˆS) ∶= 1
+n ∑n
+i=1 ∑n
+j=1 ∣
+1
+˜q(j) −
+1
+q(j) ∣exp((Ew(xi,yj) −1)/τ) is an error term.
+Remark 4. (i) The uniform approximation ˜q(j) = nc for all j ∈[n] used by the GCL leads to a
+non-diminishing error term E(˜q,q; ˆS) for solving DPM over a continuous domain; (ii) Moreover,
+the error term E(˜q,q; ˆS) vanishes when Y is a finite set. Then, the result reproduces the classical
+result in the literature for supervised learning (Boucheron et al., 2005).
+3.3
+NON-PARAMETRIC METHOD FOR APPROXIMATING THE MEASURE OF POPULARITY
+In Section 3.2, we show that simply choosing a uniform ˜q as in GCL to approximate the measure
+of popularities q (i.e., the sum of conditional probability densities) leads to a non-diminishing term
+in generalization error. Next, we present a new way to approximate the measure of popularities
+q. For brevity, we denote by E(⋅,⋅) = Ew∗(⋅,⋅) that corresponds to the real conditional density
+p(y ∣x) = pw∗(y ∣x) =
+exp(Ew∗(x,y)/τ)
+∫Y exp(Ew∗(x,y′)/τ)dµ(y′). Thus, for any j ∈[n] we have
+q(j)=
+n
+∑
+j′=1
+p(yj ∣xj′)=
+n
+∑
+j′=1
+exp(E(xj′,yj)/τ)
+∫Y exp(E(xj′,y)/τ)dµ(y)
+♢≈
+n
+∑
+j′=1
+exp(E(xj′,yj)/τ)
+∑n
+i′=1
+1
+q(i′) exp(E(xj′,yi′)/τ), (7)
+where the last step ♢is due to the MIS-based Monte Carlo integration and its error decreases when n
+increases (See Prop. 1 in App. B). Note that (7) can be expressed as a root-finding problem q = F(q)
+for some mapping F ∶Rn →Rn. Since directly solving (7) is expensive, we propose a non-
+parametric method to approximate q by solving the following convex optimization problem:
+min
+ζ∈Rn
+⎧⎪⎪⎨⎪⎪⎩
+−1
+n
+n
+∑
+i=1
+τ log (
+exp(E(xi,yi)/τ)
+∑n
+j=1 exp((E(xi,yj) −ζ(j))/τ)) + 1
+n
+n
+∑
+j=1
+ζ(j)
+⎫⎪⎪⎬⎪⎪⎭
+.
+(8)
+The following theorem characterizes the set of optimal solutions to (8) and its relationship to q.
+Theorem 2. The optimal solution to (8) is unique up to an additive scalar. In other words, if ζ∗
+belongs to the optimal solutions set Z∗of (8), then ζ∗+ c1n is also in Z∗for any c ∈R. Moreover,
+if we define the set Q∗∶= {exp(ζ∗/τ) ∣ζ∗∈Z∗}, then any ¯q ∈Q∗satisfies the following equation
+¯q(j) =
+n
+∑
+j′=1
+exp(E(xj′,yj)/τ)
+∑n
+i′=1
+1
+¯q(i′) exp(E(xj′,yi′)/τ),
+∀j ∈[n].
+(9)
+and the set Q∗is closed under scalar multiplication, i.e., any ¯q ∈Q∗and C > 0 implies C¯q ∈Q∗.
+Remark 5. Due to Theorem 2 and the resemblance between (7) and (9), there exists a specific
+˜q ∈Q∗that approximates the real q in (7). Thus, we can approximate the real q (up to a scaling
+factor) by solving the optimization problem in (8). Specifically, for ˜q′ = exp(ζ∗/τ) computed from
+any solution ζ∗∈Z∗to (8) with finite ℓ∞norm, we can conclude that ˜q′ and ˜q differ only by a
+scaling factor, i.e., ˜q′ = Z˜q for some constant 0 < Z < ∞. There is no need to worry about the
+scaling factor Z since minimizing the empirical risk ˆL(w; ˜q, ˆS) and the corresponding true risk
+L(w) is equivalent to minimizing ˆL(w; ˜q′, ˆS) = ˆL(w; ˜q, ˆS) + τ log(1/Z) and L(w) + τ log(1/Z).
+We design a synthetic experiment to verify the effectiveness of our non-parametric method. Consider
+anchor data space and X = {(x1,x2) ∣x2
+1 + y2
+1 ≤1,x1 ∈[−1,1],x2 ∈[0,1]} and contrast data space
+6
+
+--- PAGE 7 ---
+Published as a conference paper at ICLR 2025
+1
+1
+-1
+y(1)
+y(2)
+q
+y(1)
+y(2)
+~q
+100
+200
+300
+0
+500
+1000
+1500
+2000
+2500
+Sample Size (n)
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+Gen. Err.
+GCL
+Ours
+MLE
+Figure 2: Left: Illustration of spaces X and Y; Middle: RBF interpolated heatmaps of the true q and approx-
+imation ˜q when n = 100; Right: Comparing the generalization error ∣ˆL(˜q, ˆS) −L∣of our method and GCL
+across various n. “MLE” refers to the MLE objective in (2) with the exact partition function.
+Y = {(y1,y2) ∣y1,y2 ∈[0,1]}. Let x be uniformly distributed on X and the conditional density of
+an y ∈Y given x be p(y ∣x) =
+exp(E(x,y)/τ)
+∫Y exp(E(x,y′)/τ)dµ(y′), where τ = 0.2 and E(x,y) ∶= x⊺y and
+∫Y exp(E(x,y′)/τ)dµ(y′) can be exactly computed. More details can be found in Appendix G.1.
+As shown in the middle of Figure 2, our method effectively approximates the true q up to a constant
+Z. Moreover, we plot the generalization error of different methods in the right column of Figure 2,
+which confirms the result in Theorem 1 and Remark 3 that the uniform approximation of q in GCL
+results in a non-diminishing term in generalization error as n increases. In contrast, our method
+achieves a significantly smaller generalization error, almost matching the MLE objective in (2) with
+the exact partition function when n increases.
+3.4
+THE NUCLR ALGORITHM FOR SELF-SUPERVISED REPRESENTATION LEARNING
+By substituting the ˜q from the non-parametric method described in Section 3.3, the problem of
+minimizing the empirical risk of DPM in (5) becomes
+min
+w∈W
+ˆL(w; ˆS),
+ˆL(w; ˆS) ∶= −1
+n
+n
+∑
+i=1
+τ log ⎛
+⎝
+exp(Ew(xi,yi)/τ)
+∑n
+j=1 exp((Ew(xi,yj) −ζ(j)
+∗)/τ)
+⎞
+⎠,
+where ζ∗is solved from (8). Unfortunately, the true similarity function E ∶X × Y →[−1,1] in (8)
+is unknown. To address this, we can adopt a Jacobi-type alternating minimization approach. In the
+t-th iteration, we replace the E(⋅,⋅) in (8) by a fixed model Ewt(⋅,⋅) and solve ζt+1 from
+min
+ζ∈Rn Φt(ζ),
+Φt(ζ) ∶=
+⎧⎪⎪⎨⎪⎪⎩
+−1
+n
+n
+∑
+i=1
+τ log (
+exp(Ewt(xi,yi)/τ)
+∑n
+j=1 exp((Ewt(xi,yj) −ζ(j))/τ)) + 1
+n
+n
+∑
+j=1
+ζ(j)
+⎫⎪⎪⎬⎪⎪⎭
+. (10)
+Then, we fix the auxiliary variable ζ to ζt and solve wt+1 from the following problem:
+min
+w∈W Ψt(w),
+Ψt(w) ∶=
+⎧⎪⎪⎨⎪⎪⎩
+−1
+n
+n
+∑
+i=1
+τ log ⎛
+⎝
+exp(Ew(xi,yi)/τ)
+∑n
+j=1 exp((Ew(xi,yj) −ζ(j)
+t
+)/τ)
+⎞
+⎠
+⎫⎪⎪⎬⎪⎪⎭
+.
+(11)
+However, solving the subproblems (10) and (11) exactly is computationally infeasible. Instead, we
+obtain the new iterate (wt+1,ζt+1) by one step of gradient-based update3 from the previous iterate
+(wt,ζt). Defining ϕi(w,ζ) ∶= ∑j≠i exp((Ew(xi,yj) −Ew(xi,yi) −ζ(j))/τ) and ε(ζ(i)) ∶=
+exp(−ζ(i)/τ), the objectives Φt(ζ) and Ψt(w) in (10) and (11) can be rewritten as follows:
+Φt(ζ) = 1
+n
+n
+∑
+i=1
+τ log(ε(ζ(i)) + ϕi(wt,ζ)) + 1
+n
+n
+∑
+j=1
+ζ(j), Ψt(w) = 1
+n
+n
+∑
+i=1
+τ log(ε(ζ(i)
+t ) + ϕi(w,ζt)).
+Given a size-B minibatch Bt ⊂[n], the stochastic gradients of Φt(ζt), Ψt(wt) can be computed as
+∂
+∂ζ(j) Φt(ζt;Bt) = 1
+B ∑
+i∈Bt
+τ
+ε(i)
+t
++ ϕi(wt,ζt;Bt)
+∂
+∂ζ(j) (ε(i)
+t
++ ϕi(wt;ζt;Bt)) + 1
+n,
+j ∈Bt, (12)
+∇wΨt(wt;Bt) = 1
+B ∑
+i∈Bt
+τ
+ε(i)
+t
++ ϕi(wt,ζt;Bt)
+∇wϕi(wt,ζt;Bt),
+(13)
+3E.g., the gradient descent or momentum-based update. It could be extended to multiple steps.
+7
+
+--- PAGE 8 ---
+Published as a conference paper at ICLR 2025
+Algorithm 1 NUCLR Algorithm for Self-Supervised Representation Learning
+1: Initialize w0, u0, ζ ≥ζ01n and set up ξ0 ≥ζ0, η, γ
+2: for t = 0,1...,T −1 do
+3:
+Sample Bt ⊂{1,...,n}
+4:
+Compute G(ζ(j)
+t
+) according to (14) for j ∈Bt
+5:
+Update ζ(j)
+t+1 =
+⎧⎪⎪⎨⎪⎪⎩
+ζ(j)
+t
+−ηG(ζ(j)
+t
+) (or a momentum/adaptive method),
+j ∈Bt
+ζ(j)
+t
+,
+j ∉Bt
+6:
+Compute G(wt) in (15) and update wt+1 = wt−ηG(wt) (or a momentum/adaptive method)
+7:
+Update ξt+1 = max{ξt,∥ζt+1∥∞}
+8: end for
+where ε(ζ(i)
+t ) is shortened to ε(i)
+t , ϕi(wt;ζt;Bt)= n−1
+B−1 ∑j∈Bt/{i} exp( Ewt(xi,yj)−Ewt(xi,yi)−ζ(j)
+t
+)
+τ
+)
+is a stochastic estimator of ϕi(wt,ζt). However,
+∂
+∂ζ(j) Φt(ζt;Bt) and ∇wΨt(wt;Bt) are still biased
+estimators of
+∂
+∂ζ(j) Φt(ζt), ∇wΨt(wt) because the gray parts are in the denominators, where the
+bias is small only when the batch size B is large. To resolve this issue, we adopt the moving average
+technique from the SogCLR algorithm (Yuan et al., 2022) to keep track of ϕi(w,ζ) for each i ∈[n].
+To be specific, we maintain a scalar u(i) for each i and update u(i)
+t+1 = (1 −γ)u(i)
+t
++ γϕi(wt,ζt;Bt)
+for those i ∈Bt while fixing u(i)
+t+1 = u(i)
+t
+for i ∉Bt. Then, we obtain the following stochastic gradient
+estimators G(ζ(j)
+t
+) and G(wt) by replacing the gray parts in (12) and (13) with u(i)
+t+1:
+G(ζ(j)
+t
+) ∶= 1
+B ∑
+i∈Bt
+τ
+ε(i)
+t
++ u(i)
+t+1
+∂
+∂ζ(j) (ε(i)
+t
++ ϕi(wt;ζt;Bt)) + 1
+n,
+j ∈Bt,
+(14)
+G(wt) ∶= 1
+B ∑
+i∈Bt
+τ
+ε(i)
+t
++ u(i)
+t+1
+∇wϕi(wt,ζt;Bt),
+(15)
+We also adopt an additional trick to improve the quality of the model w, especially during the early
+training epochs. The denominator ∑n
+j=1 exp((Ew(xi,yj)−ζ(j)
+t
+)/τ) in the objective Ψt(w) of (11)
+can be viewed as the weighted version ∑n
+j=1 ε(j)
+t
+exp((Ew(xi,yj))/τ) of the corresponding term
+in GCL, where ε(j)
+t
+= exp(−ζ(j)
+t
+/τ) can be viewed as the “strength” of pushing yj away from xi.
+For less parameter tuning, we prefer initializing ζ from the same value ζ0 ∈R. Consequently, nearly
+equal weights are assigned to both the positive pair (xi,yi) and negative pairs {(xi,yj)}j≠i during
+early training epochs, which may slow down the learning process of model w. To address this issue,
+we introduce a scalar ξt = max{ξt−1,∥ζt∥∞} and reduce ε(i)
+t
+in (15) of positive pair (xi,yi)) from
+exp(−ζ(j)
+t
+/τ) to exp(−ξt/τ) to avoid aggresively pushing the positive data yi away from xi.
+Then, we can update ζ and w based on G(ζ(j)
+t
+) and G(wt). The full update procedure is in
+Algorithm 1, referred to as NUCLR. The novelty of NUCLR lies in lines 5 and 10 of Algorithm 1.
+If we fix ζt = 0n and ξt = 0, NUCLR becomes the SogCLR algorithm (Yuan et al., 2022). As
+discussed in App. F.1, NUCLR incurs only minor computational and memory overheads compared
+to SogCLR. Moreover, we offer an intuitive margin-based interpretation of NUCLR in App. F.2.
+4
+EXPERIMENTS ON BIMODAL REPRESENTATION LEARNING
+Settings: In our experiments, we apply our algorithm to bimodal self-supervised representa-
+tion learning on the Conceptual Captions (CC3M) (Sharma et al., 2018) and Conceptual 12M
+(CC12M) (Changpinyo et al., 2021) datasets. Because some data links have expired, our downloaded
+training set of CC3M contains n = 2,723,200 image-text pairs, while that of CC12M contains
+n = 9,184,256 image-text pairs. We evaluate the performance of trained models on downstream
+zero-shot image-text retrieval and image classification tasks. Retrieval performance is evaluated on
+the test splits of the Flickr30k (Plummer et al., 2015) and MSCOCO (Lin et al., 2014) datasets,
+in terms of the average Recall@1 score of image-to-text and text-to-image retrievals. The top-1
+classification accuracy is evaluated on the CIFAR100 (Krizhevsky et al., 2009), ImageNet1k (Rus-
+sakovsky et al., 2015), and ImageNet-R (Hendrycks et al., 2021) datasets. We compare our proposed
+8
+
+--- PAGE 9 ---
+Published as a conference paper at ICLR 2025
+NUCLR algorithm with representative baselines CLIP (Radford et al., 2021), SigLIP (Zhai et al.,
+2023), DCL (Chuang et al., 2020), CyCLIP (Goel et al., 2022), and SogCLR (Yuan et al., 2022)4 .
+All experiments utilize distributed data-parallel (DDP) training on two NVIDIA A100 GPUs with
+40GB memory and the total batch size B in each iteration is 512. Besides, we use ResNet-50 as
+the vision encoder and DistilBert as the text encoder. The output embedding of each encoder is
+projected by a linear layer into a 256-dimensional feature representation for computing the losses.
+We run each algorithm 3 times with different random seeds and each run contains 30 epochs. Hy-
+perparameters of all algorithms are tuned based on the validation performance. The optimizer for
+the model parameter w is AdamW (Loshchilov and Hutter, 2017) with a weight decay of 0.02 and a
+cosine learning rate schedule (Loshchilov and Hutter, 2016). For all algorithms, we choose a fixed
+temperature parameter τ tuned within {0.01,0.03,0.05,0.07}. For SogCLR and NUCLR, we set
+γ = 0.8 as in the SogCLR paper (Yuan et al., 2022). For our NUCLR, we select ζ0 = −0.05 on
+the CC3M dataset and ζ0 = 0 on the CC12M dataset. Besides, we freeze ζ in the first 5 epochs and
+update ζ by the SGDm optimizer with a cosine learning rate schedule.
+Table 1: A comparison of test performance. The best result in each column is highlighted in black.
+Retrieval
+Classification
+Dataset
+Algorithm
+MSCOCO
+Flickr30k
+CIFAR100
+ImageNet1k
+ImageNet-R
+Mean
+CC3M
+CLIP
+24.23 ± 0.14
+46.33 ± 0.76
+33.94 ± 0.87
+35.91 ± 0.33
+36.47 ± 0.40
+35.38
+DCL
+24.44 ± 0.20
+46.03 ± 0.75
+32.78 ± 0.46
+35.90 ± 0.20
+36.11 ± 0.29
+35.05
+SigLIP
+23.21 ± 0.14
+44.95 ± 0.45
+35.70 ± 0.84
+37.53 ± 0.09
+39.64 ± 0.19
+36.21
+CyCLIP
+24.47 ± 0.25
+47.10 ± 0.83
+37.27 ± 0.61
+36.63 ± 0.04
+37.83 ± 0.34
+36.66
+SogCLR
+28.54 ± 0.25
+52.20 ± 0.64
+35.50 ± 1.71
+40.40 ± 0.12
+42.65 ± 0.50
+39.86
+NUCLR (Ours)
+29.55 ± 0.26
+53.55 ± 0.22
+37.45 ± 0.45
+40.49 ± 0.30
+43.82 ± 0.25
+40.97
+CC12M
+CLIP
+30.30 ± 0.15
+55.21 ± 0.45
+25.35 ± 0.64
+44.28 ± 0.22
+46.84 ± 0.41
+40.40
+DCL
+30.23 ± 0.21
+54.63 ± 0.50
+25.55 ± 0.61
+44.32 ± 0.07
+46.92 ± 0.41
+40.33
+SigLIP
+30.13 ± 0.45
+55.40 ± 0.32
+26.60 ± 1.89
+46.12 ± 0.12
+48.87 ± 0.46
+41.42
+CyCLIP
+30.35 ± 0.24
+54.63 ± 0.20
+26.71 ± 2.09
+44.94 ± 0.02
+48.66 ± 0.09
+41.06
+SogCLR
+33.91 ± 0.26
+59.28 ± 0.07
+26.10 ± 0.88
+49.82 ± 0.14
+54.54 ± 0.24
+44.73
+NUCLR (Ours)
+34.36 ± 0.13
+60.45 ± 0.03
+28.16 ± 1.35
+49.82 ± 0.23
+55.24 ± 0.51
+45.61
+0
+5
+10
+15
+20
+25
+Epochs
+24
+25
+26
+27
+28
+29
+30
+Val R@1
+MSCOCO (CC3M)
+SogCLR
+NUCLR
+0
+5
+10
+15
+20
+25
+Epochs
+44
+46
+48
+50
+52
+54
+Val R@1
+Flickr30k (CC3M)
+SogCLR
+NUCLR
+0
+5
+10
+15
+20
+25
+Epochs
+30
+31
+32
+33
+34
+35
+Val R@1
+MSCOCO (CC12M)
+SogCLR
+NUCLR
+0
+5
+10
+15
+20
+25
+Epochs
+52
+54
+56
+58
+60
+Val R@1
+Flickr30k (CC12M)
+SogCLR
+NUCLR
+Figure 3: Validation Recall@1 performance of our algorithm and baseline SogCLR during training on the
+CC3M (left two columns) and CC12M datasets (right two columns).
+Comparison with Baselines: We compare the test performance of our algorithm on downstream
+retrieval and classification tasks with various baselines in Table 1. Moreover, we compare the Re-
+call@1 of our NUCLR with that of SogCLR across the training epochs in Figure 3 on the validation
+sets of MSCOCO and Flickr30k. Compared to baselines, our NUCLR achieves superior overall
+performance on downstream tasks. Notably, the performance gain of our NUCLR over SogCLR is
+substantially larger on the more challenging ImageNet-R dataset than on ImageNet1k.
+Ablation Study: For further understanding the key components of Algorithm 1, we compare the
+performance of NUCLR against three variants: (i) NUCLR-†, which fixes ζ to ζ01n, i.e., removing
+step 5 in Algorithm 1; (ii) NUCLR-♢, which does not reduce the strength ε(i)
+t
+of pushing away the
+i-th positive pair to exp(−ξt/τ) as described in the penultimate paragraph of Section 3.4; and (iii)
+NUCLR-♣, which does not freeze ζ in the first 5 epochs; to answer the following questions.
+(i) What is the advantage of updating ζ using gradient-based updates compared to fixing it at ζ0?
+4For CLIP and SigLIP, we adapt implementations from the OpenCLIP repository. For DCL and CyCLIP,
+we use the authors’ official implementations. For SogCLR, we use the implementation in the updated codebase
+of Qiu et al. (2023), which yields better results of SogCLR than that reported in Qiu et al. (2023).
+9
+
+--- PAGE 10 ---
+Published as a conference paper at ICLR 2025
+(ii) Is it beneficial to reduce the strength of pushing away each positive pair by introducing ξ?
+(iii) What is the benefit of freezing ζ during the initial training epochs?
+The results are shown in Figure 4. First, we can observe that NUCLR with the learned ζ as in
+Algorithm 1 outperforms NUCLR-† with a fixed ζ = ζ01n. Moreover, we present some examples
+of images from CC3M with large or small ˜q′ = exp(ζ/τ) in Figure 5, showing that the learned
+˜q′ effectively captures data popularity: Images depicting human life, such as portraits, pets, and
+landscapes, tend to be more popular than abstract symbols and shapes (see App. G.3.3 for more ex-
+amples). Second, introducing ξ to avoid pushing away positive pairs improves performance in both
+tasks compared to NUCLR-♢. Lastly, freezing ζ during the first 5 epochs yields better performance,
+which can be considered as a warm-up stage for learning w before updating ζ. This improvement
+may arise because model wt is far from w∗in the early stage of training, making the ζ solved from
+(10) less accurate. We did not tune the number of warm-up epochs as the chosen value consistently
+performs well across our experiments. We provide more experimental results in App. G.3.
+SogCLR
+NUCLR-†
+NUCLR-}
+NUCLR-|
+NUCLR
+35
+37
+39
+41
+Test R@1
+Downstream Retrieval
+(Pretrained on CC3M)
+SogCLR
+NUCLR-†
+NUCLR-}
+NUCLR-|
+NUCLR
+33
+35
+37
+39
+Test Top-1 Acc.
+Downstream Classification
+(Pretrained on CC3M)
+SogCLR
+NUCLR-†
+NUCLR-}
+NUCLR-|
+NUCLR
+41
+43
+45
+47
+Test R@1
+Downstream Retrieval
+(Pretrained on CC12M)
+SogCLR
+NUCLR-†
+NUCLR-}
+NUCLR-|
+NUCLR
+33
+35
+37
+39
+Test Top-1 Acc.
+Downstream Classification
+(Pretrained on CC12M)
+Figure 4: Compare the NUCLR algorithm with variants NUCLR-†, NUCLR-♢, and NUCLR-♣. “Downstream
+Retrieval” refers to the average test recall@1 on MSCOCO and Flickr30k datasets; “Downstream Classifica-
+tion” refers to the average test top-1 accuracy on CIFAR100 and ImageNet1k datasets.
+0.079
+0.081
+0.083
+0.006
+0.006
+0.007
+Figure 5: Examples of CC3M images with large (in red) and small learned popularities ˜q′ (in blue).
+5
+CONCLUSION
+In this paper, we tackle the discriminative probabilistic modeling problem on a continuous space
+by leveraging the multiple importance sampling (MIS) method and proposing a novel nonparamet-
+ric method for approximating the sum of conditional probability densities required by MIS, which
+yields a new contrastive loss for self-supervised representation learning. Then, we design an effi-
+cient algorithm called NUCLR to optimize our new loss. Experimental results on bimodal pretrain-
+ing demonstrate the improved overall performance of our method compared to baseline approaches
+on downstream tasks. An open question remains whether we can learn a generative model in this
+discriminative framework that can conditionally generate high-quality new data. Additionally, our
+NUCLR algorithm requires storing additional 2n floating-point numbers for language-image pre-
+training. Another open question is how to learn a neural network to predict the popularities.
+ACKNOWLEDGMENTS
+B. Wang and T. Yang were partially supported by the NSF SCH grant 2306572.
+10
+
+--- PAGE 11 ---
+Published as a conference paper at ICLR 2025
+REFERENCES
+Sanjeev Arora, Hrishikesh Khandeparkar, Mikhail Khodak, Orestis Plevrakis, and Nikunj Saun-
+shi. A theoretical analysis of contrastive unsupervised representation learning. arXiv preprint
+arXiv:1902.09229, 2019.
+Mahmoud Assran, Quentin Duval, Ishan Misra, Piotr Bojanowski, Pascal Vincent, Michael Rabbat,
+Yann LeCun, and Nicolas Ballas. Self-supervised learning from images with a joint-embedding
+predictive architecture. In Proceedings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 15619–15629, 2023a.
+Mido Assran, Randall Balestriero, Quentin Duval, Florian Bordes, Ishan Misra, Piotr Bojanowski,
+Pascal Vincent, Michael Rabbat, and Nicolas Ballas. The hidden uniform cluster prior in self-
+supervised learning.
+In The Eleventh International Conference on Learning Representations,
+2023b.
+Adrien Bardes, Quentin Garrido, Jean Ponce, Xinlei Chen, Michael Rabbat, Yann LeCun, Mahmoud
+Assran, and Nicolas Ballas. Revisiting feature prediction for learning visual representations from
+video. arXiv preprint arXiv:2404.08471, 2024.
+Christopher M Bishop. Pattern Recognition and Machine Learning. Springer, 2006.
+Alice Bizeul, Bernhard Schölkopf, and Carl Allen. A probabilistic model to explain self-supervised
+representation learning. arXiv preprint arXiv:2402.01399, 2024.
+Rishi Bommasani, Drew A Hudson, Ehsan Adeli, Russ Altman, Simran Arora, Sydney von Arx,
+Michael S Bernstein, Jeannette Bohg, Antoine Bosselut, Emma Brunskill, et al. On the opportu-
+nities and risks of foundation models. arXiv preprint arXiv:2108.07258, 2021.
+Lukas Bossard, Matthieu Guillaumin, and Luc Van Gool. Food-101 – mining discriminative com-
+ponents with random forests. In European Conference on Computer Vision, 2014.
+Stéphane Boucheron, Olivier Bousquet, and Gábor Lugosi. Theory of classification: A survey of
+some recent advances. ESAIM: probability and statistics, 9:323–375, 2005.
+Stéphane Boucheron, Gábor Lugosi, and Pascal Massart. Concentration Inequalities: A Nonasymp-
+totic Theory of Independence. Oxford university press, 2013.
+Kaidi Cao, Colin Wei, Adrien Gaidon, Nikos Arechiga, and Tengyu Ma. Learning imbalanced
+datasets with label-distribution-aware margin loss. Advances in neural information processing
+systems, 32, 2019.
+Zhe Cao, Tao Qin, Tie-Yan Liu, Ming-Feng Tsai, and Hang Li. Learning to rank: from pairwise
+approach to listwise approach. In Proceedings of the 24th international conference on Machine
+learning, pages 129–136, 2007.
+Soravit Changpinyo, Piyush Sharma, Nan Ding, and Radu Soricut.
+Conceptual 12m: Pushing
+web-scale image-text pre-training to recognize long-tail visual concepts. In Proceedings of the
+IEEE/CVF conference on computer vision and pattern recognition, pages 3558–3568, 2021.
+Ting Chen, Simon Kornblith, Mohammad Norouzi, and Geoffrey Hinton. A simple framework for
+contrastive learning of visual representations. In International conference on machine learning,
+pages 1597–1607. PMLR, 2020.
+Zixiang Chen, Yihe Deng, Yuanzhi Li, and Quanquan Gu. Understanding transferable representation
+learning and zero-shot transfer in CLIP. In The Twelfth International Conference on Learning
+Representations, ICLR 2024, Vienna, Austria, May 7-11, 2024, 2024.
+Sumit Chopra, Raia Hadsell, and Yann LeCun. Learning a similarity metric discriminatively, with
+application to face verification. In 2005 IEEE Computer Society Conference on Computer Vision
+and Pattern Recognition (CVPR’05), volume 1, pages 539–546. IEEE, 2005.
+Ching-Yao Chuang, Joshua Robinson, Yen-Chen Lin, Antonio Torralba, and Stefanie Jegelka. De-
+biased contrastive learning. Advances in neural information processing systems, 33:8765–8775,
+2020.
+11
+
+--- PAGE 12 ---
+Published as a conference paper at ICLR 2025
+M. Cimpoi, S. Maji, I. Kokkinos, S. Mohamed, , and A. Vedaldi. Describing textures in the wild. In
+Proceedings of the IEEE Conf. on Computer Vision and Pattern Recognition (CVPR), 2014.
+Stéphan Clémencon, Gábor Lugosi, and Nicolas Vayatis. Ranking and empirical minimization of
+u-statistics. The Annals of Statistics, pages 844–874, 2008.
+Victor De la Pena and Evarist Giné. Decoupling: from dependence to independence. Springer
+Science & Business Media, 2012.
+Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. Imagenet: A large-scale
+hierarchical image database. In IEEE Conference on Computer Vision and Pattern Recognition,
+pages 248–255, 2009.
+Yilun Du and Igor Mordatch. Implicit generation and modeling with energy based models. Advances
+in Neural Information Processing Systems, 32, 2019.
+Yilun Du, Shuang Li, Joshua Tenenbaum, and Igor Mordatch. Improved contrastive divergence
+training of energy based models. arXiv preprint arXiv:2012.01316, 2020.
+Lijie Fan, Dilip Krishnan, Phillip Isola, Dina Katabi, and Yonglong Tian. Improving clip training
+with language rewrites. Advances in Neural Information Processing Systems, 36, 2024.
+Ruiqi Gao, Yang Lu, Junpei Zhou, Song-Chun Zhu, and Ying Nian Wu. Learning generative con-
+vnets via multi-grid modeling and sampling. In Proceedings of the IEEE Conference on Computer
+Vision and Pattern Recognition, pages 9155–9164, 2018.
+Shashank Goel, Hritik Bansal, Sumit Bhatia, Ryan Rossi, Vishwa Vinay, and Aditya Grover. Cy-
+clip: Cyclic contrastive language-image pretraining. Advances in Neural Information Processing
+Systems, 35:6704–6719, 2022.
+Noah Golowich, Alexander Rakhlin, and Ohad Shamir. Size-independent sample complexity of
+neural networks. In Conference On Learning Theory, pages 297–299. PMLR, 2018.
+Will Grathwohl, Kuan-Chieh Wang, Joern-Henrik Jacobsen, David Duvenaud, Mohammad Norouzi,
+and Kevin Swersky. Your classifier is secretly an energy based model and you should treat it like
+one. In International Conference on Learning Representations, 2019.
+Ulf Grenander. A unified approach to pattern analysis. In Advances in computers, volume 10, pages
+175–216. Elsevier, 1970.
+Michael Gutmann and Aapo Hyvärinen. Noise-contrastive estimation: A new estimation principle
+for unnormalized statistical models. In Proceedings of the thirteenth international conference on
+artificial intelligence and statistics, pages 297–304. JMLR Workshop and Conference Proceed-
+ings, 2010.
+Jeff Z HaoChen, Colin Wei, Adrien Gaidon, and Tengyu Ma. Provable guarantees for self-supervised
+deep learning with spectral contrastive loss. Advances in Neural Information Processing Systems,
+34:5000–5011, 2021.
+Dan Hendrycks, Steven Basart, Norman Mu, Saurav Kadavath, Frank Wang, Evan Dorundo, Rahul
+Desai, Tyler Zhu, Samyak Parajuli, Mike Guo, et al. The many faces of robustness: A criti-
+cal analysis of out-of-distribution generalization. In Proceedings of the IEEE/CVF international
+conference on computer vision, pages 8340–8349, 2021.
+Geoffrey E Hinton. Training products of experts by minimizing contrastive divergence. Neural
+computation, 14(8):1771–1800, 2002.
+Aapo Hyvärinen and Peter Dayan. Estimation of non-normalized statistical models by score match-
+ing. Journal of Machine Learning Research, 6(4), 2005.
+Ira Kemelmacher-Shlizerman, Steven M Seitz, Daniel Miller, and Evan Brossard. The megaface
+benchmark: 1 million faces for recognition at scale. In 2016 IEEE Conference on Computer
+Vision and Pattern Recognition (CVPR), pages 4873–4882, 2016.
+12
+
+--- PAGE 13 ---
+Published as a conference paper at ICLR 2025
+Ilyes Khemakhem, Ricardo Monti, Diederik Kingma, and Aapo Hyvarinen. Ice-beem: Identifiable
+conditional energy-based deep models based on nonlinear ica. Advances in Neural Information
+Processing Systems, 33:12768–12778, 2020.
+Beomsu Kim and Jong Chul Ye. Energy-based contrastive learning of visual representations. Ad-
+vances in Neural Information Processing Systems, 35:4358–4369, 2022.
+Alex Krizhevsky, Vinod Nair, and Geoffrey Hinton. CIFAR-10 and CIFAR-100 datasets. URl:
+https://www. cs. toronto. edu/kriz/cifar. html, 6:1, 2009.
+Yann LeCun, Sumit Chopra, Raia Hadsell, M Ranzato, Fujie Huang, et al. A tutorial on energy-
+based learning. Predicting structured data, 1(0), 2006.
+Yann LeCun, Yoshua Bengio, and Geoffrey Hinton. Deep learning. Nature, 521(7553):436–444,
+2015.
+Yunwen Lei, Tianbao Yang, Yiming Ying, and Ding-Xuan Zhou. Generalization analysis for con-
+trastive representation learning. In International Conference on Machine Learning, pages 19200–
+19227, 2023.
+Yaoyong Li, Hugo Zaragoza, Ralf Herbrich, John Shawe-Taylor, and Jaz Kandola. The perceptron
+algorithm with uneven margins. In ICML, volume 2, pages 379–386, 2002.
+Zeju Li, Konstantinos Kamnitsas, and Ben Glocker. Overfitting of neural nets under class imbal-
+ance: Analysis and improvements for segmentation. In Medical Image Computing and Computer
+Assisted Intervention–MICCAI 2019: 22nd International Conference, Shenzhen, China, October
+13–17, 2019, Proceedings, Part III 22, pages 402–410. Springer, 2019.
+Zichao Li, Cihang Xie, and Ekin Dogus Cubuk. Scaling (down) clip: A comprehensive analysis of
+data, architecture, and training strategies. arXiv preprint arXiv:2404.08197, 2024.
+Tsung-Yi Lin, Michael Maire, Serge Belongie, James Hays, Pietro Perona, Deva Ramanan, Piotr
+Dollár, and C Lawrence Zitnick. Microsoft coco: Common objects in context. In Computer
+Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September 6-12, 2014,
+Proceedings, Part V 13, pages 740–755. Springer, 2014.
+Bingbin Liu, Elan Rosenfeld, Pradeep Kumar Ravikumar, and Andrej Risteski. Analyzing and im-
+proving the optimization landscape of noise-contrastive estimation. In International Conference
+on Learning Representations, 2022.
+Weiyang Liu, Yandong Wen, Zhiding Yu, and Meng Yang. Large-margin softmax loss for con-
+volutional neural networks. In International Conference on Machine Learning, pages 507–516.
+PMLR, 2016.
+Ilya Loshchilov and Frank Hutter. Sgdr: Stochastic gradient descent with warm restarts. arXiv
+preprint arXiv:1608.03983, 2016.
+Ilya Loshchilov and Frank Hutter.
+Decoupled weight decay regularization.
+arXiv preprint
+arXiv:1711.05101, 2017.
+Andreas Maurer. A vector-contraction inequality for rademacher complexities. In International
+Conference on Algorithmic Learning Theory, pages 3–17, 2016.
+Mehryar Mohri and Andres Munoz Medina. Learning theory and algorithms for revenue optimiza-
+tion in second price auctions with reserve. In International conference on machine learning, pages
+262–270. PMLR, 2014.
+Mehryar Mohri, Afshin Rostamizadeh, and Ameet Talwalkar. Foundations of machine learning.
+MIT press, 2018.
+Ryumei Nakada, Halil Ibrahim Gulluk, Zhun Deng, Wenlong Ji, James Zou, and Linjun Zhang.
+Understandin
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (103390 total chars) ...]
+
+ore likely to be a false negative.
+G
+MORE EXPERIMENTAL RESULTS
+G.1
+DETAILED SETUP OF THE TOY EXPERIMENT IN SECTION 3.3
+We construct a dataset ˆS = {(xi,yi)}n
+i=1 by uniformly sampling x1,...,xn from X and then sam-
+pling each yj from pj = p(⋅∣xj) by rejection sampling. The ground-truth q can be computed by the
+analytic expression of p(y ∣x). To solve the optimization problem in (8), we initialize ζ0 = 0n and
+obtain ζ∗and ˜q′ = exp(ζ∗/τ) by running gradient descent until the gradient norm ≤10−15. Besides,
+we estimate the true risk L = −Ex,y[τ log p(y ∣x)] by −1
+N ∑N
+i=1 τ log p(yi ∣xi) on N = 50,000
+sampled pairs and estimate Z > 0 by ∥˜q′∥∞
+∥q∥∞to obtain ˜q = ˜q′
+Z . Then we plug ˜q into (5) to calculate
+our empirical risk ˆL. It is worth noting that estimating the true risk L and the constant Z is only for
+the plots in Figure 2, which is not necessary for real-world empirical risk minimization problems.
+G.2
+ADDITIONAL PLOT OF THE TOY EXPERIMENT IN SECTION 3.3
+To further verify whether the non-diminishing error might be worse under long-tailed data distribu-
+tions, we added a new experiment in Figure 7, Appendix G.1 of our revised manuscript. We still
+use the data spaces X, Y, and the density function p(y ∣x) as defined in the last paragraph in Pg.
+6 of our paper. Here we consider two values τ = 0.2 and τ = 1.0, where τ = 0.2 results in a more
+long-tailed distribution of q compared to τ = 1.0. As demonstrated in Figure 6, the generalization
+error and the error term E(˜q,q; ˆS) of GCL are worse (larger) when q is long-tailed. Moreover, our
+method effectively reduces the error term E(˜q,q; ˆS) and the generalization error in both cases.
+28
+
+--- PAGE 29 ---
+Published as a conference paper at ICLR 2025
+0
+100
+200
+300
+400
+Values
+0.000
+0.005
+0.010
+0.015
+0.020
+Densities
+Distribution (¿ = 1.0)
+True q
+Estimated ~q
+0
+500
+1000
+1500
+2000
+2500
+Sample Size (n)
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+Gen. Err.
+¿ = 1.0
+GCL
+Ours
+MLE
+0
+500
+1000
+1500
+2000
+2500
+Sample Size (n)
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+0.12
+0.14
+E(~q; q; ^S)
+Error Term E(~q; q; ^S) (¿ = 1.0)
+GCL
+Ours
+0
+100
+200
+300
+400
+Values
+0.000
+0.001
+0.002
+0.003
+0.004
+0.005
+Densities
+Distribution (¿ = 0.2)
+True q
+Estimated ~q
+0
+500
+1000
+1500
+2000
+2500
+Sample Size (n)
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+Gen. Err.
+Gen. Err. (¿ = 0.2)
+GCL
+Ours
+MLE
+0
+500
+1000
+1500
+2000
+2500
+Sample Size (n)
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+0.12
+0.14
+E(~q; q; ^S)
+Error Term E(~q; q; ^S) (¿ = 0.2)
+GCL
+Ours
+Figure 6: Left column: Distributions of the true q and our estimated ˜q with τ = 1.0 and τ = 0.2, which are
+estimated by KDE when n = 100; Middle column: Comparing the generalization error ∣ˆL(˜q, ˆS) −L∣of our
+method and GCL across various n. “MLE” refers to the MLE objective in (2) with the exact partition function;
+Right column: Comparing the error term E(˜q, q, ˆS) of our method and GCL across various n.
+G.3
+MORE BIMODAL EXPERIMENTAL RESULTS
+G.3.1
+COMPARISON WITH ISOGCLR
+In Section 4 of the main paper, both our algorithm NUCLR and baselines (CLIP, CyCLIP, DCL,
+SogCLR) use a shared temperature parameter τ for all data pairs. In contrast, the iSogCLR algo-
+rithm (Qiu et al., 2023) learns an individual temperature parameter for each pair of data. Here we
+compare the testing performance of our NUCLR algorithm to that of iSogCLR. The results show
+that our NUCLR outperforms iSogCLR on most metrics except for the zero-shot classification on
+ImageNet1k when pre-trained on the CC12M dataset. Lastly, we note that the individual temperature
+learned by the approach in iSogCLR could also be incorporated into our algorithm.
+Table 2: Test performance of NUCLR and iSogCLR.
+Dataset
+Algorithm
+MSCOCO
+Flickr30k
+CIFAR100
+ImageNet1k
+Mean
+CC3M
+iSogCLR
+28.50 ± 0.21
+51.56 ± 0.38
+35.57 ± 0.99
+40.18 ± 0.28
+38.95 ± 0.30
+NUCLR
+29.55 ± 0.26
+53.55 ± 0.22
+37.45 ± 0.45
+40.49 ± 0.30
+40.26 ± 0.19
+CC12M
+iSogCLR
+34.09 ± 0.25
+59.42 ± 0.41
+27.78 ± 1.75
+50.23 ± 0.18
+42.88 ± 0.38
+NUCLR
+34.36 ± 0.13
+60.45 ± 0.03
+28.16 ± 1.35
+49.82 ± 0.23
+43.20 ± 0.39
+G.3.2
+EFFECT OF THE INITIAL VALUE ζ0
+We also investigate the performance of NUCLR with two different initial values ζ0 of the auxiliary
+variable ζ: 1) The natural choice ζ0 = 0; and 2) The value ζ0 = −0.05 according to EqCo (Zhu et al.,
+2020). As seen in Table 3, ζ0 = −0.05 performs better on the CC3M dataset while ζ0 = 0 yields
+better results on the CC12M dataset. It is worth noting that our NUCLR algorithm, with either
+initialization ζ0, leads to overall better performance than SogCLR.
+G.3.3
+IMAGES FROM CC3M DATASET WITH LARGE AND SMALL LEARNED POPULARITY
+Figure 7 and 8 provide more images from CC3M with small and large learned popularity ˜q′.
+29
+
+--- PAGE 30 ---
+Published as a conference paper at ICLR 2025
+Table 3: Test performance of NUCLR with different initial values of ζ0.
+Dataset
+Algorithm
+MSCOCO
+Flickr30k
+CIFAR100
+ImageNet1k
+Mean
+CC3M
+SogCLR
+28.54 ± 0.25
+52.20 ± 0.64
+35.50 ± 1.71
+40.40 ± 0.12
+39.16 ± 0.33
+NUCLR (ζ0 = 0.0)
+29.51 ± 0.12
+53.10 ± 0.35
+37.17 ± 1.27
+40.21 ± 0.24
+40.00 ± 0.26
+NUCLR (ζ0 = −0.05)
+29.55 ± 0.26
+53.55 ± 0.22
+37.45 ± 0.45
+40.49 ± 0.30
+40.26 ± 0.19
+CC12M
+SogCLR
+33.91 ± 0.26
+59.28 ± 0.07
+26.10 ± 0.88
+49.82 ± 0.14
+42.28 ± 0.27
+NUCLR (ζ0 = 0.0)
+34.36 ± 0.13
+60.45 ± 0.03
+28.16 ± 1.35
+49.82 ± 0.23
+43.20 ± 0.39
+NUCLR (ζ0 = −0.05)
+34.35 ± 0.14
+59.69 ± 0.16
+26.30 ± 2.35
+49.90 ± 0.28
+42.56 ± 0.59
+“Athletic couple running 
+together in the forest.”
+“Funny puppy in red 
+Christmas hat holds a 
+percent sign and sales 
+symbol.”
+“Journalist poses with 
+her medal.”
+“Dark and pale pink tulips 
+in sunshine with long 
+shadows on the lawn.”
+“Cute cartoon pug dog 
+on the flower.”
+“Older caucasian man 
+wearing brown leather 
+standing next to his 
+motorcycle out in the 
+desert.”
+“Bouquet of yellow roses 
+with a writable white 
+card on an old wooden 
+board.”
+“Woman in front of a 
+refrigerator.”
+“Puppy sitting in a 
+bucket with flowers 
+around her, on a white 
+background.”
+“Businessman in an 
+office shouting on a 
+megaphone.”
+Figure 7: Images (and their captions) from the CC3M dataset with large ˜q′ (high learned popularity).
+“Towel on a hanger 
+seamless pattern.”
+“Vector illustration of 
+icons go to the web.”
+“Ladybug in a decorative 
+pattern, nature, seamless 
+vector background.”
+“The abstract background 
+is created from simple 
+wavy lines and circles.”
+“The white cross in a red 
+stroke.”
+“A little boy is reading a 
+book in a surreal nature 
+landscape.”
+“Vector illustration of 
+icons on the theme of 
+ecology.”
+“The elephant, the 
+biggest wild animal.”
+“Vector illustration for 
+the new year.”
+“Flexible metal pipe on a 
+white background.”
+Figure 8: Images (and their captions) from the CC3M dataset with small ˜q′ (low learned popularity).
+G.3.4
+EVALUATIONS ON MORE DATASETS
+We empirically compare our NUCLR and baselines on two more datasets for downstream zero-
+shot classification other than the three used in Section 4: DTD (Cimpoi et al., 2014) is a texture
+recognition dataset that contains textural images in the wild from 47 classes; Food-101 (Bossard
+et al., 2014) is a food recognition dataset containing 25,250 food images from 101 categories.
+30
+
+--- PAGE 31 ---
+Published as a conference paper at ICLR 2025
+Table 4: A comparison of test performance on two more datasets. The best results are highlighted in black.
+CC3M
+CC12M
+Algorithm
+DTD
+Food-101
+Algorithm
+DTD
+Food-101
+CLIP
+23.05 ± 1.55
+19.07 ± 0.14
+CLIP
+27.73 ± 1.86
+43.54 ± 1.07
+DCL
+24.11 ± 1.68
+18.46 ± 0.50
+DCL
+28.07 ± 1.69
+43.12 ± 0.85
+SigLIP
+22.34 ± 2.08
+20.09 ± 0.23
+SigLIP
+28.92 ± 2.37
+44.37 ± 0.75
+CyCLIP
+24.59 ± 1.49
+19.25 ± 0.85
+CyCLIP
+27.95 ± 1.54
+43.93 ± 0.69
+SogCLR
+25.83 ± 0.73
+22.33 ± 0.51
+SogCLR
+31.79 ± 0.55
+49.89 ± 0.61
+NUCLR (Ours)
+27.73 ± 0.94
+22.22 ± 0.31
+NUCLR (Ours)
+31.91 ± 0.54
+51.04 ± 0.15
+Our algorithm demonstrates superior overall test performance on these two datasets.
+31

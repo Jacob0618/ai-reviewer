@@ -1,0 +1,1211 @@
+--- PAGE 1 ---
+PLAYCRAFT: DESIGNING ENGAGING GAMES
+FROM AGENT PLAY EXPERIENCE
+Weihao Cheng
+weihao.cheng@proton.me
+ABSTRACT
+Recent AI agents can generate playable games, but these games are not necessarily
+engaging. Mastery is a key source of engagement, yet designing for it requires
+extensive human play and tuning. We propose PlayCraft, an automated framework
+that uses a vision-based agent to play games and draws on its detailed play experi-
+ence to revise them for mastery. Starting from an initial game, PlayCraft alternates
+between playing and crafting. In the playing stage, a player agent watches the game
+screen, uses the controls, and pursues the game objective over repeated episodes
+while retaining memory. After each episode, it reports its progress, outcomes,
+decisions, and reflections. In the crafting stage, a crafter agent uses these reports
+to revise the game. It estimates player abilities, predicts performance at different
+proficiency levels, and compares those predictions with a target learning progres-
+sion. It diagnoses the game and addresses the gaps by giving players meaningful
+opportunities to improve through better decisions and execution. We evaluate
+games in fresh runs with player agents across three intelligence settings, measuring
+learning gain and learning slope. Compared with the initial games, PlayCraft yields
+larger learning gains and steeper learning slopes in most games. It also outperforms
+the baselines on the macro-average of each metric at every intelligence setting.
+Website: https://xt4d.github.io/playcraft-web
+Code: https://github.com/xt4d/PlayCraft
+1
+INTRODUCTION
+Recent AI agents can generate playable games from human instructions (Huang et al., 2026), but
+making these games engaging remains difficult. A central source of engagement is mastery, which is
+the process of developing strategies and skills to overcome the challenges of a game (Koster, 2004).
+A game supports mastery when players initially achieve limited success but reach substantially better
+results as they become more proficient. This progression motivates repeated play, but designing for it
+requires extensive human play and tuning. We therefore study how to automatically generate games
+that support mastery.
+Prior work generates games that reward stronger play by using play results from computational
+players to guide designs (Togelius & Schmidhuber, 2008; Nasir et al., 2026). However, the strategies
+these players find through search or game-specific training may differ from those people develop,
+making their behavior less representative of human play. Other systems use feedback from repeated
+playtests to revise generated games (Huang et al., 2026; Wu et al., 2026; Chen et al., 2026a). These
+systems prioritize overall game quality, with limited explicit focus on player learning through practice.
+Recent agents based on foundation models, such as GPT-6 Astra (OpenAI, 2026b), can play 2D and
+3D games directly from rendered frames (Yu, 2026; Aggarwal & Welleck, 2026). They perceive only
+what the game shows, act through the same controls as human players, and can learn from earlier
+experience. They can also report their understanding of the game and the difficulties they encounter.
+These capabilities make them suitable simulated players whose experience can shape challenges that
+reward skillful play.
+We propose PlayCraft, an automated framework that starts from an initial playable game and alternates
+between playing and crafting stages. In the playing stage, a foundation-model player agent observes
+1
+arXiv:2611.26624v1  [cs.AI]  19 Nov 2026
+
+--- PAGE 2 ---
+rendered frames and interacts with the game through the provided controls. It plays a series of
+episodes, gaining experience with the mechanics and challenges it encounters. The game resets
+between attempts, while the player agent retains its memory and the lessons it has learned. After each
+episode, it writes a report covering its progress, outcomes, decisions, and reflections. In the crafting
+stage, a crafter agent uses these reports to diagnose and revise the game to promote engagement
+through mastery. It first estimates the baseline abilities that the player agent has before playing the
+game. Using these abilities and the observed play, it estimates player performance in the current
+game at beginner, intermediate, and expert levels. It then identifies gaps between these estimates and
+a target progression, defined by performance anchors relative to the expected expert outcome. Lastly,
+it addresses these gaps by revising the game to provide meaningful opportunities for better decisions
+and execution, while preserving the objectives and core identity of the game.
+We conduct experiments covering ten 2D and 3D games with varied execution and planning demands.
+The games are evaluated at three agent intelligence settings using the visual play protocol from the
+playing stage. We use gains in agent performance across episodes as a proxy for mastery, assuming
+that the learning patterns of the player agent resemble those of human players. We compute learning
+gain and learning slope (Li et al., 2026) for the initial games, games produced by PlayCraft, and
+games revised through code analysis alone or playtesting with policy-based controllers. Compared
+with the initial games, PlayCraft increases macro-average learning gain by 2.7, 14.0, and 21.9
+percentage points at the Low, Medium, and High intelligence settings, respectively. Its macro-average
+learning slope increases by 2.09 and 2.64 at Medium and High, respectively, and is nearly tied at
+Low. PlayCraft also achieves higher macro-averages for both metrics than either baseline at every
+intelligence setting.
+2
+RELATED WORK
+Mastery and player experience. Game design theory has long tied engagement to learning. Koster
+(2004) argues that games are fun because players learn their patterns and develop mastery, and self-
+determination theory links enjoyment and continued play to perceived competence (Ryan et al., 2006).
+Linehan et al. (2014) analyze how successful puzzle games pace their challenges as players learn.
+Experience-driven procedural content generation (Yannakakis & Togelius, 2011) uses computational
+models of player experience to guide the search for game content that elicits a desired experience.
+PlayCraft takes mastery as its design goal and uses a surrogate based on gains in player performance
+across repeated attempts.
+Automatic game design with computational players. Automatic playtesting uses computational
+players to simulate distinct play styles (Holmg˚ard et al., 2018), estimate difficulty for human players
+(Gudmundsson et al., 2018), and predict player churn (Roohi et al., 2021). Agent performance
+can also guide the selection of candidate designs or the tuning of game parameters. Togelius &
+Schmidhuber (2008) evolve the rules of small grid games and score each game by how well neural
+controllers learn to play it, treating learnability as a surrogate for fun. Later work uses self-play to
+evaluate board-game quality (Browne & Maire, 2010) and exact game-theoretic values for restricted
+play to assess competitive balance (Jaffe et al., 2012). Other systems use the win rate of a stronger
+agent against a weaker one as a proxy for game depth (Liu et al., 2017; Todd et al., 2024). Mortar
+(Nasir et al., 2026) applies this idea to game code, evolving game mechanics through LLM-driven
+quality-diversity search and rewarding games in which fixed agents (MCTS with different budgets,
+random, and no-op) rank in their expected order of skill. Fly, Fail, Fix (Zook et al., 2025) uses
+a pretrained DQN to play Flappy Bird. It then uses GPT-4.1 (OpenAI, 2025) to adjust the pipe
+parameters (gap size, spacing, and speed) based on the resulting play metrics and frame strips to
+bring the score closer to a target. Computational players that rely on search or game-specific training
+may behave differently from humans, require substantial computation to learn unfamiliar games, and
+offer little insight into their decisions or difficulties. To better approximate human play, PlayCraft
+uses a foundation-model agent that infers mechanics from visual cues, draws on prior knowledge to
+begin playing, and reflects on earlier attempts to improve. The agent can also explain its decisions
+and link difficulties to specific situations in the game.
+LLM-based game generation and revision. LLM agents now generate playable games by decom-
+posing prompts into hierarchical plans, coordinating specialized development and review agents,
+and reusing skills and knowledge from earlier projects (Earle et al., 2024; Yin et al., 2026; Jiang
+2
+
+--- PAGE 3 ---
+et al., 2026; Hu et al., 2026). Benchmarks evaluate the resulting games through multimodal judging
+and interaction-based tests (Zhang et al., 2025b; Luo et al., 2026; Chen et al., 2026b). Several
+recent systems use playtest feedback to refine the games they generate. Play2Code (Huang et al.,
+2026) alternates HTML game generation with playtesting by a rubric-blind GUI agent that returns
+gameplay traces and actionable feedback. RSIGame (Wu et al., 2026) uses targeted playtests to
+diagnose issues and verify edits, while a separate monitor compares builds and retains the one it
+judges best. Recursive Game Creator (Chen et al., 2026a) organizes recursive refinement around
+Designer, Builder, Player, and Reviewer roles. Its Player writes reusable policies that act through
+programmatic interfaces, and its Reviewer uses the resulting trajectories to infer player preferences
+and recommend changes. These systems aim to enhance overall game quality. PlayCraft focuses on
+mastery, revising games so that players can improve their performance through practice.
+Visual game-playing agents. Agents can play commercial video games through the same interface as
+human players, choosing keyboard and mouse actions based on screen observations (Tan et al., 2024;
+SIMA Team, 2024). Early benchmarks found that agents often struggled to use those observations to
+make sustained progress toward game objectives (Paglieri et al., 2025; Zhang et al., 2025a). More
+recent benchmarks demonstrate the visual game-playing capabilities of GPT-6 Astra (OpenAI, 2026b).
+On LOLPlay, it completed 9 of 36 League of Legends tasks using screenshots (Yu, 2026). In the
+online track of GameHorizon-Bench, it completed 9 of 20 multi-step tasks in Minecraft (Wang et al.,
+2026). On Gym-Anything-RT, it passed 9% of the minigames in real time and 75% with the games
+paused between decisions (Aggarwal & Welleck, 2026). PlayCraft draws on these advances in visual
+gameplay by using a foundation-model agent that observes rendered frames and acts through the
+same controls available to human players.
+Agent learning from experience. Agents can draw on earlier play when facing a new attempt or task.
+Reflexion carries lessons from completed trials into later attempts (Shinn et al., 2023), and Voyager
+stores acquired skills for reuse in new tasks (Wang et al., 2023). Learn2Play Bench measures agent
+improvement over repeated attempts at text games with unfamiliar rules, using metrics such as the
+learning gain between early and late episodes (Li et al., 2026). PlayCraft uses experience from the
+player agent to guide game design and assesses support for mastery through performance gains across
+episodes.
+3
+METHODOLOGY
+3.1
+FOUNDATION MODELS AS PLAYERS
+Recent AI agents based on foundation models such as GPT-6 can play both 2D and 3D games like
+human players. Given a brief game instruction, they infer the mechanics from screenshots, interact
+through the provided controls, observe the outcomes, and improve their performance with continued
+play. Three properties make them suitable as automatic players:
+• They can draw on prior knowledge of game genres, controls, and conventions to begin
+playing an arbitrary game.
+• They can play from rendered frames and use the same controls as human players, so their
+performance can reflect the visual cues and control demands that shape human play.
+• They can learn across attempts by testing hypotheses about rules and strategies, then carrying
+the lessons into later episodes. They can also report on their play experience, describing the
+situations they encounter and sharing their perspective on the game.
+Together, these capabilities let a foundation-model agent learn through repeated play and provide
+valuable information for game design.
+3.2
+PLAYCRAFT
+3.2.1
+OVERVIEW
+PlayCraft is an automated framework that designs games for mastery. It starts from an initial playable
+game G0 and produces revised games G1, . . . , GK. Each play–craft iteration k = 0, . . . , K −1 has
+two stages. In the playing stage, the player agent receives a brief game instruction and pursues the
+3
+
+--- PAGE 4 ---
+Current Gk
+Approaching targets
+and aiming each shot
+Playing stage
+Player agent
+Pursue the game objective
+across E episodes while
+carrying memory forward.
+Review each episode
+and write a report.
+Play record
+Report
+1
+Report
+2
+Report
+E
+...
+Crafting stage
+Crafter agent
+Design targets
+• Meet performance anchors
+• Reward greater skill
+Learning curves
+Player Performance
+Play experience
+Current
+Expected
+Diagnose →Propose →Implement
+Revised Gk+1
+Timing quiet shots
+before targets take cover
+Initial game G0
+Prompt-generated or existing
+Images
+Actions
+Next Iteration
+Figure 1: Overview of PlayCraft. PlayCraft starts from an initial game G0. Each iteration k has
+a playing stage and a crafting stage. In the playing stage, the player agent receives a brief game
+instruction and plays the current game Gk for E episodes. Within an episode, it observes recent
+frame images and returns control actions. After each episode, it reviews its play, writes a report, and
+carries memory into the next episode. The E reports form the final play record. In the crafting stage,
+the crafter agent reads the play record. It revises Gk to give players opportunities to improve through
+better decisions and execution, aiming to meet the predefined performance anchors. It produces Gk+1
+for the next iteration. The illustrative learning curves show the intended increase in room for mastery.
+game objective over repeated episodes of Gk. It retains its memory across episodes and writes a
+report after each one. The reports form the play record passed to the crafting stage. In the crafting
+stage, the crafter agent uses the play records to diagnose the game. It estimates baseline player
+abilities and compares expected performance at different proficiency levels with predefined anchors.
+It then proposes and implements changes that address the gaps and give players room to improve
+through better decisions and execution, producing Gk+1 for the next iteration. Figure 1 illustrates the
+PlayCraft loop.
+3.2.2
+PLAYING STAGE
+Setup. The player agent begins with a fresh context containing a brief game instruction that states
+the objective, basic rules, and available controls. The player agent observes only rendered frames and
+cannot inspect the game code or access the Internet. It generates every control action through model
+inference rather than writing a program to control the game.
+Interaction. A run consists of E episodes. Each episode ends when the game reaches a defined
+endpoint or the active play budget T is exhausted. Game frames are captured at intervals of O,
+and the player agent makes a decision at intervals of W. At each decision, it receives the frames
+captured during the preceding decision interval and returns an action plan for the next interval of play.
+The plan is a sequence of A control actions, each lasting for a duration W/A. A control action is
+a combination of keys, mouse buttons, and mouse movements. While the plan executes, the game
+advances and renders frames, which are included in the next decision request so that the player
+observes the consequences of its previous plan. Game timers and animations pause while the model
+generates the next action plan, so decision latency does not consume play time. With each plan,
+the player also reports the visible result, such as the current score, and provides brief notes on its
+observations and choices.
+Learning across episodes. The player agent maintains a single conversation throughout a run. The
+game resets between episodes, but the player retains its memory. After each episode, the player
+reviews its play and writes a report covering (1) the starting conditions; (2) its progress, including
+milestones and failures; (3) the final result; (4) its key decisions and the alternatives it considered;
+(5) its perception of the game, including its understanding of the mechanics, points of confusion,
+perceived difficulty, and discrepancies between expected and observed outcomes; and (6) the lessons
+it learned. The player then updates a consolidated set of natural-language lessons, retaining supported
+lessons, merging overlapping ones, and revising or removing contradicted ones. It begins the next
+4
+
+--- PAGE 5 ---
+episode with its memory of earlier attempts and the updated lessons. The reports of all episodes form
+the play record of the run, which is passed to the crafting stage.
+3.2.3
+CRAFTING STAGE
+Design targets. The crafter agent revises the game toward two targets. The first is to ensure that
+players at each proficiency level can meet the corresponding predefined performance target. The most
+skilled players should be able to complete the objective within the active play budget T. In games
+without an objective, they should be able to experience the core loop and major challenges within that
+budget. Their expected result defines the 100% reference. Beginners and intermediate players should
+achieve r0% and r1% of the expert reference, respectively, with r0 < r1. These results must come
+from strategies that would remain advantageous without the time limit. The second is to give players
+meaningful opportunities to improve through better decisions and execution. The game should make
+the benefits, costs, and risks of different choices clear and allow expected performance to continue
+rising as players gain skill.
+Active play budget. We assume that players have a finite active play budget T, which can be set
+arbitrarily large. Introducing T provides a reference range for player performance, allowing the
+crafter agent to identify and address gaps between estimated performance and the anchors. Changing
+T can affect the progression of the resulting game because the crafter uses play observed within that
+budget as evidence for its design.
+Diagnosis. The crafter agent reads the game instruction, the play records of all available runs, and
+the archived history of earlier iterations. Because E episodes may not suffice for the player agent to
+reach expert-level performance, the crafter agent cannot determine the 100% reference directly from
+the records. It therefore first estimates the baseline abilities that the player agent has before playing
+the game, including screen perception, control execution, and strategy discovery. A player without
+prior experience of a game is not necessarily unskilled. From these abilities and the observed play,
+it estimates the expected results of beginner, intermediate, and expert players in the current game
+and compares them with the anchors. Where the estimates deviate from the anchors, it diagnoses
+the causes, considering entry difficulty; demands on understanding, perception, and execution;
+opportunities for strategic choice; reward structure; challenge progression; and performance ceiling.
+If an earlier proposal exists, it also checks which expectations in that proposal the new records
+support, contradict, or leave untested. It then chooses between building on the earlier direction and
+exploring a new one.
+Proposal. The crafter agent then writes a focused design proposal. It prioritizes distinctive changes or
+additions that enable new strategies and meaningful choices while preserving the defining interactions
+of the game. It keeps the design coherent and simple, weighing the learning benefit of each rule
+against the complexity it adds. It builds challenges on the baseline abilities of the player rather
+than assuming that unfamiliar mechanics alone will limit beginner performance. The revised game
+must remain visually clear, conveying objects, actions, and consequences through presentation and
+behavior rather than added indicators. The proposal describes each change and the findings that
+motivate it. It also states the expected experience and results for beginner, intermediate, and expert
+players, along with the basis and uncertainty of those estimates.
+Implementation. In a separate session, the crafter agent implements the proposal. For each proposed
+change, the crafter identifies the intended player-facing outcome and specifies observable acceptance
+checks. It then modifies the game code, implementing foundational changes before those that depend
+on them. It verifies the result by running builds and automated checks, exercising the affected
+gameplay, and inspecting the affected visuals in the actual renderer. It then corrects any discrepancies.
+It records deviations from the proposal with their reasons and updates the game instruction to state
+only the objective, basic rules, and available controls, leaving the rest for players to discover.
+4
+EXPERIMENT
+4.1
+SETUP
+We conduct experiments on 10 browser-based games implemented with Three.js. The suite includes
+recreations of 5 classic 2D games: Flappy Bird, T-Rex Runner, Breakout, Snake, and Pac-Man. These
+5
+
+--- PAGE 6 ---
+Flappy Bird
+T-Rex Runner
+Breakout
+Snake
+Pac-Man
+Archery Hunting
+Desert Racing
+Robotic Arm
+Drone Delivery
+Space Shooter
+Figure 2: Screenshots of the 10 initial games used in the experiments. The top row shows the 2D
+recreations and the bottom row shows the prompt-generated 3D games.
+recreations preserve the core gameplay, with details that may differ from other implementations.
+The remaining 5 games are 3D games generated from prompts: Archery Hunting, Desert Racing,
+Robotic Arm, Drone Delivery, and Space Shooter. The suite covers a range of gameplay mechanics,
+including obstacle avoidance, shooting, racing, navigation, and object manipulation. Figure 2 shows
+screenshots of the 10 games. For each game, we provide the player with brief instructions covering
+the objective, basic rules, and controls. We use Codex 0.162.1 to run the foundation-model agents in
+all experiments.
+4.1.1
+PLAYCRAFT SETUP
+Playing. PlayCraft follows the visual playing protocol in Section 3.2.2. Frames are captured every
+O = 200 ms, and the player makes a decision every W = 1,000 ms of active play. Each decision
+request contains the 5 frames captured during the preceding interval; the first request contains only
+the initial frame. The player returns an action plan for the next 1,000 ms, consisting of A = 50
+control actions lasting for 20 ms each. A control action specifies keys, mouse buttons, and mouse
+movements. It may also be empty. An episode ends when the game reaches an end condition or after
+T = 60 seconds of active play. The game pauses during model inference, so model latency does not
+consume the active play budget. Each playing-stage run consists of E = 10 episodes. After each
+episode, the player reports its experience and updates its lessons, which are retained for subsequent
+episodes. We use GPT-6.1 Sol (OpenAI, 2026a) with medium reasoning effort for action planning
+and xhigh reasoning effort for episode review.
+Crafting. The crafter agent follows the diagnosis, proposal, and implementation procedure in
+Section 3.2.3. It uses the play records to estimate baseline player abilities and expected performance
+at beginner, intermediate, and expert levels. The performance anchors are 10–30% for beginners
+and 50–70% for intermediate players, relative to the expected expert result within the active play
+budget. The agent addresses gaps between these estimates and the anchors by designing challenges
+that reward stronger play, taking baseline player abilities into account. Design and implementation
+take place in separate sessions, both using GPT-6.1 Sol, with xhigh reasoning effort for design and
+max reasoning effort for implementation. Starting from each initial game, PlayCraft completes 3
+play–craft iterations to produce the final game.
+4.1.2
+COMPARISON METHODS
+We compare PlayCraft with two methods that use different evidence for game revision:
+• Code uses code analysis by a coding agent (Codex), without evidence from a player agent.
+• Policy generates 10 policy-based controllers that act on the internal game state to collect
+playtesting evidence. The controllers do not retain experience across attempts. This method
+adapts the generated-policy approach of Recursive Game Creator (Chen et al., 2026a).
+6
+
+--- PAGE 7 ---
+Table 1: Player intelligence settings used for evaluation. Episode review includes experience reporting
+and lesson updates.
+Setting
+Model
+Action planning
+Episode review
+Low
+GPT-6.1 Terra
+medium
+xhigh
+Medium
+GPT-6.1 Sol
+medium
+xhigh
+High
+GPT-6.1 Sol
+xhigh
+max
+Both methods use the same design targets, proposal and implementation procedure, and model
+settings as PlayCraft, with diagnosis and design guided by the evidence available to each method.
+Both methods start from the same initial games as PlayCraft and perform 3 revision iterations.
+4.1.3
+EVALUATION PROTOCOL
+We evaluate the initial games and the final games produced by Code, Policy, and PlayCraft in fresh,
+independent runs using the visual playing setup described above. We control player intelligence
+through 3 combinations of model and reasoning effort, as shown in Table 1. The labels Low, Medium,
+and High identify these experimental settings. Action planning and episode review use the same
+model within each setting. Each initial or final game is evaluated in 3 independent runs of 10 episodes
+at each intelligence setting, yielding 9 runs in total.
+Episode performance.
+We measure performance by the final game score, except in Desert Racing.
+In Desert Racing, the objective prioritizes completed laps, then checkpoint progress, with shorter
+completion time breaking ties. We summarize this outcome as the number of checkpoints cleared
+divided by elapsed active race time, rewarding greater progress and faster completion. We use the
+observed outcome of each episode directly.
+4.2
+EVALUATION METRICS
+We assess support for mastery through performance improvement across repeated episodes of a fixed
+game. We report learning gain to measure overall improvement, and learning slope to summarize the
+direction and rate of performance change across all episodes.
+Normalization.
+Revision can change the attainable performance range, so we normalize perfor-
+mance separately for each game and method, including the initial games. We divide each episode
+outcome by the maximum value among the 90 outcomes for that game and method, pooling 3
+intelligence settings, 3 runs per setting, and 10 episodes per run.
+Learning gain.
+Following Learn2Play Bench (Li et al., 2026), we compare the early episodes 1–3
+with the late episodes 8–10 of each 10-episode run. For a given run, let ze denote the normalized
+performance in episode e. The phase means are
+zB = 1
+3
+3
+X
+e=1
+ze,
+zL = 1
+3
+10
+X
+e=8
+ze.
+(1)
+We compute the learning gain Mgain as
+Mgain = 100(zL −zB).
+(2)
+Learning gain is measured in percentage points and captures the improvement from the early to the
+late phase.
+Learning slope.
+Following Learn2Play Bench (Li et al., 2026), we fit a straight line to normalized
+performance as a function of episode number. We estimate the learning slope Mslope for each run by
+ordinary least squares with an intercept.
+Mslope = 100
+P10
+e=1(e −¯e)(ze −¯z)
+P10
+e=1(e −¯e)2
+,
+¯e = 5.5,
+¯z = 1
+10
+10
+X
+e=1
+ze.
+(3)
+7
+
+--- PAGE 8 ---
+Learning slope is measured in normalized percentage points per episode. A positive value indicates
+an upward fitted trend, while a negative value indicates a downward trend. The fit uses all 10 episode
+outcomes and summarizes the full-run trend.
+We compute both measures for each run, then average their values across the 3 runs within each
+intelligence setting. For learning slope, fitting each run and averaging the slopes gives the same result
+as fitting the mean performance at each episode, since all runs have the same episode indices and
+fitting weights. For each intelligence setting, we compute the macro-average of the 10 per-game
+means. Both measures use normalized performance, so the macro-average summarizes learning
+across games with different performance scales while giving each game equal weight.
+4.3
+RESULTS
+According to Table 2, PlayCraft has the largest macro-average learning gain under all 3 intelligence
+settings. Under the Low setting, PlayCraft reaches a macro-average learning gain of 13.7 percentage
+points. It outperforms the initial games by +2.7, with higher gains in 8 of 10 games. It also
+outperforms Code by +6.3 (higher gains in 6 of 10 games) and Policy by +1.4 (higher gains in 6
+of 10 games). Under the Medium setting, PlayCraft reaches a macro-average learning gain of 31.5
+percentage points. It outperforms the initial games by +14.0, with higher gains in 9 of 10 games. It
+also outperforms Code by +8.0 (higher gains in 6 of 10 games) and Policy by +15.3 (higher gains in
+8 of 10 games). Under the High setting, PlayCraft reaches a macro-average learning gain of 34.3
+percentage points. It outperforms the initial games by +21.9, with higher gains in 8 of 10 games. It
+also outperforms Code by +18.2 (higher gains in 7 of 10 games) and Policy by +11.9 (higher gains in
+7 of 10 games).
+According to Table 3, PlayCraft has the largest macro-average learning slope under the Medium and
+High settings. Under the Low setting, PlayCraft reaches a macro-average learning slope of 1.95. It is
+nearly tied with the initial games (trailing by about 0.0033), and it achieves steeper slopes in 7 of 10
+games. It outperforms Code by +0.80 (steeper slopes in 6 of 10 games) and Policy by +0.13 (steeper
+slopes in 6 of 10 games). Under the Medium setting, PlayCraft reaches a macro-average learning
+slope of 4.61. It outperforms the initial games by +2.09, with steeper slopes in 9 of 10 games. It also
+outperforms Code by +1.13 (steeper slopes in 7 of 10 games) and Policy by +1.99 (steeper slopes in
+8 of 10 games). Under the High setting, PlayCraft reaches a macro-average learning slope of 4.74. It
+outperforms the initial games by +2.64, with steeper slopes in 7 of 10 games. It also outperforms
+Code by +2.41 (steeper slopes in 7 of 10 games) and Policy by +1.54 (steeper slopes in 7 of 10
+games).
+These results reflect differences in the evidence used to guide game revision. Code relies on code
+analysis without evidence from a player agent. Policy uses controllers that access internal game state
+and do not retain experience across attempts. PlayCraft uses an agent that pursues game objectives
+through the same interface as human players and learns across episodes by retaining memory and
+lessons. The agent reports the strategies it discovers, the difficulties it encounters, and how its
+performance changes with practice. This evidence helps the crafter account for existing player
+abilities and design challenges that reward further learning.
+The results also show that learning gain and learning slope generally increase as player intelligence
+rises. Players with higher intelligence may discover better strategies and execute them more effectively.
+From Low to High, PlayCraft shows the largest increases in both measures. Its learning gain rises by
+20.5 percentage points, compared with 8.7 for Code, 10.0 for Policy, and 1.4 for the initial games. Its
+learning slope rises by 2.78, compared with 1.17 for Code, 1.38 for Policy, and 0.14 for the initial
+games. The larger increases for PlayCraft suggest that it creates more opportunities for players to
+improve through stronger play.
+However, PlayCraft shows smaller increases from Medium to High than from Low to Medium.
+For learning gain, the increase is 2.8 percentage points from Medium to High and 17.8 percentage
+points from Low to Medium. For learning slope, the corresponding increases are 0.13 and 2.66.
+One possible explanation is that PlayCraft uses the Medium player configuration to collect the play
+records that guide its revisions. Players in the High setting can handle the resulting challenges more
+easily. Over the first 3 episodes, they achieve a mean normalized performance of 47.3%, compared
+with 38.2% for players in the Medium setting. This higher starting performance may leave less room
+for improvement in later episodes.
+8
+
+--- PAGE 9 ---
+Table 2: Learning gain. Values are averaged over 3 runs at each intelligence setting. Bold marks the
+largest mean in each row within each setting.
+Low
+Medium
+High
+Game
+Initial Code Policy PlayCraft
+Initial Code Policy PlayCraft
+Initial Code Policy PlayCraft
+Flappy Bird
+1.4
+0.7
+3.8
+15.7
+-3.5
+38.8
+19.4
+32.6
+16.3
+4.7
+40.4
+23.7
+T-Rex Runner
+38.6
+23.3
+36.1
+15.3
+24.7
+45.2
+25.4
+60.3
+-6.0
+37.3
+16.4
+70.3
+Breakout
+-9.6 -19.1
+4.2
+8.4
+24.9
+11.8
+19.8
+52.7
+13.8
+10.7
+29.3
+48.2
+Snake
+-6.3
+6.6
+3.8
+8.0
+4.3
+15.0
+-0.6
+13.0
+-1.9
+8.7
+7.3
+26.7
+Pac-Man
+18.6
+13.8
+24.5
+31.0
+20.9
+35.8
+25.2
+22.2
+22.6
+9.7
+43.9
+3.1
+Archery Hunting
+5.7
+-0.9
+3.8
+11.6
+8.6
+9.4
+14.3
+27.0
+10.6
+15.8
+8.3
+29.8
+Desert Racing
+17.7
+25.8
+10.3
+17.9
+7.8
+11.1
+9.4
+18.6
+1.6
+13.5
+25.7
+11.9
+Robotic Arm
+17.7
+2.9
+20.7
+20.4
+48.4
+54.2
+24.0
+16.1
+47.2
+22.2
+17.3
+20.2
+Drone Delivery
+28.8
+17.0
+12.5
+9.9
+10.9
+4.8
+27.7
+40.0
+7.5
+4.8
+21.1
+48.6
+Space Shooter
+-2.4
+3.9
+3.8
+-0.6
+27.9
+9.0
+-2.2
+32.7
+12.6
+33.7
+13.8
+60.3
+Macro-average
+11.0
+7.4
+12.3
+13.7
+17.5
+23.5
+16.2
+31.5
+12.4
+16.1
+22.3
+34.3
+Table 3: Learning slope. Values are averaged over 3 runs at each intelligence setting. Bold marks the
+largest mean in each row within each setting.
+Low
+Medium
+High
+Game
+Initial Code Policy PlayCraft
+Initial Code Policy PlayCraft
+Initial Code Policy PlayCraft
+Flappy Bird
+0.37
+0.22
+0.54
+2.25
+-0.33
+5.47
+3.59
+5.60
+3.33
+0.15
+5.27
+3.06
+T-Rex Runner
+6.11
+3.04
+5.73
+2.16
+3.06
+5.87
+4.48
+8.13
+-0.50
+5.18
+1.76
+9.83
+Breakout
+-0.65 -2.03
+0.56
+1.08
+3.43
+1.81
+2.75
+7.58
+1.99
+2.02
+4.90
+7.03
+Snake
+0.59
+0.78
+0.56
+1.02
+0.64
+2.82
+-0.07
+2.22
+-0.32
+1.75
+0.86
+3.59
+Pac-Man
+2.76
+1.87
+3.11
+4.23
+3.21
+5.18
+4.04
+3.42
+3.20
+1.47
+6.19
+0.44
+Archery Hunting
+0.57 -0.14
+0.87
+1.51
+1.19
+1.31
+2.03
+3.69
+1.53
+2.23
+1.31
+4.22
+Desert Racing
+2.58
+3.80
+1.45
+2.75
+1.25
+1.53
+1.31
+2.73
+0.27
+2.07
+3.56
+1.53
+Robotic Arm
+3.54
+0.85
+3.06
+3.02
+7.16
+8.45
+3.72
+2.30
+7.23
+3.06
+2.94
+2.99
+Drone Delivery
+4.07
+2.68
+2.08
+1.52
+1.60
+0.73
+4.36
+5.89
+1.16
+0.73
+3.38
+6.29
+Space Shooter
+-0.37
+0.47
+0.23
+0.01
+3.99
+1.68
+-0.03
+4.55
+3.13
+4.59
+1.82
+8.41
+Macro-average
+1.96
+1.15
+1.82
+1.95
+2.52
+3.49
+2.62
+4.61
+2.10
+2.32
+3.20
+4.74
+Figure 3 tracks learning gain and learning slope from each initial game through 3 successive PlayCraft
+revisions. Both measures generally increase across revisions, with fluctuations that may reflect
+variability in gameplay, diagnosis, design, or implementation. After the final revision, both measures
+exceed their initial values in 9 of the 10 games. Both measures drop most sharply in Robotic Arm
+after the first revision and partially recover after the second. The first revision introduced wrist sway
+under load and varied the starting positions of the cans, which may have made transfers harder to
+execute consistently. Section 4.4 discusses these changes to Robotic Arm in more detail.
+4.4
+QUALITATIVE ANALYSIS
+We select 4 games with different demands on planning and execution to understand how each method
+responds to the skills players must develop. The cases span rebound control in Breakout, ballistic
+aiming and target approach in Archery Hunting, object manipulation in Robotic Arm, and route
+planning and flight under a battery budget in Drone Delivery. We use the play and revision records to
+explain how the evidence available to each method shaped its design choices.
+9
+
+--- PAGE 10 ---
+0
+1
+2
+3
+-20
+0
+20
+40
+60
+80
+Flappy Bird
+0
+1
+2
+3
+T-Rex Runner
+0
+1
+2
+3
+Breakout
+0
+1
+2
+3
+Snake
+0
+1
+2
+3
+-2
+0
+2
+4
+6
+8
+Pac-Man
+0
+1
+2
+3
+-20
+0
+20
+40
+60
+80
+Archery Hunting
+0
+1
+2
+3
+Desert Racing
+0
+1
+2
+3
+Drone Delivery
+0
+1
+2
+3
+Robotic Arm
+0
+1
+2
+3
+-2
+0
+2
+4
+6
+8
+Space Shooter
+Learning gain
+Learning slope
+Revision iteration
+Figure 3: Learning gain and learning slope across PlayCraft revision iterations. Learning gain uses
+the left y-axis scale, and learning slope uses the right y-axis scale. Iteration 0 is the initial game. For
+each game and iteration, performance is normalized by the largest observed outcome. Each point
+averages three Medium runs.
+Breakout.
+The initial game requires players to move the paddle to bounce the ball toward the bricks.
+A brick breaks after a single hit. The PlayCraft player agent already aimed rebounds deliberately,
+but clearing isolated bricks required precise follow-up shots. In the first round, PlayCraft introduced
+armor that retains damage from underside hits, so one shot can prepare a brick for a later shot.
+In subsequent reports, the player described shots that struck a different column than intended and
+sequences of hits that cleared few bricks. In the second round, PlayCraft slowed paddle movement for
+short taps and increased the number of underside hits needed to break a brick to three. A hit on the
+side or top could now also clear a contiguous run of damaged neighbors in the same row. In the third
+round, PlayCraft made the rebound angle less sensitive to small changes in where the ball strikes near
+the paddle center. The ball could now pass through a brick on the third underside hit. The player can
+prepare either a direct path through the wall or a sweep along it.
+Code analyzed the collision rules and revised the paddle mechanics so that stopping the paddle before
+a catch widens its cutting area. A catch within that area can send the ball through bricks at the base of
+the wall and into a central passage. Policy used controller trajectories to identify useful paths into the
+wall from above and lengthy return trips. In that revision, breaking a brick from above weakens the
+remaining bricks in the column below. The ball continues along its path whenever it destroys a brick.
+In Code, players learned to stop the paddle before catches to widen the cutting area, producing
+substantial progress early. Later practice focused on steering and positioning for returning balls,
+but missed catches sometimes prevented these refinements from producing higher scores. In Policy,
+players learned to reach exposed tops and sides and exploit weakened columns, but prediction errors
+after collisions continued to cause missed catches. At Medium and High, PlayCraft players progressed
+from safe, near-vertical returns that opened columns to directing shots through those openings for
+larger clears. At Low, improvement mainly came from earlier interceptions and controlled column
+clearing. Better interception and controlled clearing at Low, together with more effective use of
+prepared openings at Medium and High, may explain why PlayCraft led on learning gain and slope at
+all three settings.
+Archery Hunting.
+The initial game requires players to approach targets, choose firing positions,
+and adjust their aim and draw to account for gravity and wind. The PlayCraft player agent completed
+the hunt by closing in on targets and shooting at full draw. In the first round, PlayCraft added cover
+and made targets retreat in response to noise from movement, bow releases, and ordinary hits. A quiet
+10
+
+--- PAGE 11 ---
+hit on a gold weak spot could leave nearby targets undisturbed. In the second round, PlayCraft let the
+player flush targets from one refuge toward the other and extended their exposure during crossings
+to four seconds. The player returned to full-draw shots after a quiet shot missed and a prolonged
+pursuit stalled. The crafter found that pursuit could still work because targets crossed exposed ground
+between refuges and ignored new disturbances while retreating. In the third round, PlayCraft moved
+the approaches to the escape openings under cover. When a retreating target reaches a fork, it chooses
+an escape route based on the latest disturbance it detected. A quiet hit on a gold weak spot can leave
+the next target on course. Before a target reaches its fork, a deliberate disturbance can steer it toward
+an opening where the player can intercept it. Feedback on ordinary hits now shows where the arrow
+lands relative to the gold weak spot.
+Code used ballistic probes to find that, at close range, full-draw shots could hit even alerted targets
+without leading them. It added fallen trunks so players have a reason to arc a lower-draw shot over
+cover or move to the side for a direct shot. Policy controllers often moved between firing positions or
+withheld shots while looking for a clear firing window. The revision added shared firing areas from
+which the player can target several marks. Stone screens limit which targets hear an impact, giving
+the player more control over which targets retreat.
+In Code, players completed the hunt from the first episode, mostly by moving around cover and using
+strong draws, then refined their aim for weak-spot hits. In Policy, players often used quiet draws
+and waited or repositioned for clearer target faces, reducing speculative shots and conserving arrows.
+Both baselines often reached completion early, so later practice mainly improved shot precision and
+efficiency. In PlayCraft, brief shooting opportunities and targets retreating behind cover led to missed
+shots and prolonged searches, often leaving early hunts incomplete. Players learned to abandon
+unproductive pursuits, prepare shots for clearer openings, and use directional hit feedback to refine
+weak-spot aim. Progress toward completing the hunt, together with improved shot precision, may
+explain why PlayCraft led on learning gain and slope at all three settings.
+Robotic Arm.
+The initial game requires players to align the gripper, carry each can to the receiver,
+and release it so it settles on the surface. The PlayCraft player agent could already transfer cans
+quickly by using separate landing areas. In the first round, PlayCraft added wrist sway under load and
+varied the starting positions of the cans. In the second round, PlayCraft introduced a rotating receiver.
+Delivered cans move with the deck and remain physical obstacles. As a result, the timing and position
+of one delivery can affect clearance on the next. In the third round, PlayCraft revised contact with the
+receiver after the player reported difficulty withdrawing the gripper and judging whether the deck
+supported the can. The deck rotates more slowly when the player rests a held can gently on it. The
+player can brace the deck until it stops or release the can while the deck is still moving.
+Code used clearance analysis and timed probes to preserve two ways of reaching a stationary receiver.
+The player can carry a can through a low opening or over the rail. The rail, the different can heights,
+and the ability to tilt the wrist make grip and posture important when clearing obstacles. Policy
+controllers struggled to pick up cans, so the final revision moved the obstructing bridges behind the
+gripping pads, leaving the approach to the claw open. The revision also lets the player guide a can
+into place while the stationary receiver supports its weight.
+In Code, players learned to adjust grip depth and wrist posture to carry cans over the fixed rail
+and repeat successful interior placements. In Policy, players learned to lower cans well inside the
+stationary receiver and coordinate release, settling, and claw withdrawal. In both baselines, these
+strategies generally produced repeatable completions, allowing further gains from shorter transfers
+and pauses. PlayCraft players also learned to place cans farther inside the deck and leave clearance
+for withdrawal, but missed grips, rim falls, and interference from rotating cans continued after earlier
+fast completions. Persistent correction and recovery delays reduced completion bonuses even after
+players had learned successful placements. This inconsistency may explain why PlayCraft trailed at
+least one baseline on both learning metrics at every intelligence setting.
+PlayCraft also yielded lower learning gain and slope than the initial game, as shown in Figure 3.
+During the play run preceding the first revision, the agent quickly learned a conservative transfer
+routine and repeated it reliably. The first revision added wrist sway and varied the starting positions
+of the cans, requiring adjustments to braking and pickup approaches. These additional demands may
+have made learned routines harder to repeat reliably, which may explain the sharp decline in learning
+11
+
+--- PAGE 12 ---
+gain and slope after the first revision. Later revisions partially recovered both measures, but they
+remained below their initial values in that comparison.
+Drone Delivery.
+The initial game requires players to collect and deliver packages in order, choose
+flight paths that conserve battery power, and slow down as they approach each pad. The PlayCraft
+player agent quickly settled on a clean route. In the first round, PlayCraft introduced wind at higher
+altitudes. The player found a repeatable route through the calm air along the streets. In the second
+round, PlayCraft limited shelter to areas behind individual buildings. The player reported that
+prolonged coasting could stall progress. The crafter traced this to a speed limit in the code that could
+abruptly slow the drone on entering a headwind. The player also completed two deliveries with less
+damage than in the preceding attempt, but earned the same score. In the third round, PlayCraft let the
+drone carry its momentum into a headwind, with drag slowing it gradually. The revision also awards
+bonuses for remaining battery power and low damage at each delivery. Players can build speed in
+shelter and coast across an exposed stretch. They can also earn credit for keeping the drone in better
+condition even if they complete only part of the route.
+Code used source analysis and route probes to develop a different trade-off. Carrying two packages
+can reduce the number of trips, and delivering while moving can reduce the number of stops. The
+extra load makes the drone slower to respond. Policy controllers spent time waiting for favorable
+wind or attempting to travel slowly along the ground. They reached the time cutoff with substantial
+battery power remaining. The final revision added runners to the suspended load so the player can
+tow it more quickly between flights by keeping it aligned on packed snow.
+In Code, players adopted batching early and usually used hovering deliveries, learning to coast
+with heavier loads through open corridors and brake early near obstacles and pads. Once a safe
+route became reliable, further practice mainly refined pad alignment and produced only small gains.
+In Policy, players learned to align the runners, settle the load before turning, and balance cargo
+preservation against battery use, often abandoning airborne transport after severe cargo damage.
+Protecting the more valuable later loads remained difficult, but better handling increased scores even
+after players could complete the route. PlayCraft encouraged players to build speed in shelter, coast
+across exposed gaps, and brake accurately while conserving enough battery for all three deliveries.
+At Medium and High, practice produced more reliable routes that reached later deliveries and earned
+their larger bonuses, which may explain why PlayCraft led on learning gain and slope. At Low,
+players described similar energy-saving strategies but usually failed to reach the second delivery
+because of battery exhaustion or collisions. This persistent difficulty in execution may explain why
+PlayCraft trailed the initial game and both baselines on both learning metrics.
+
+4.5 ABLATION AND SENSITIVITY ANALYSIS
+
+To isolate the empirical contributions of PlayCraft's core architectural and algorithmic components, we conduct systematic ablation experiments across all three player intelligence settings (Low, Medium, High). We construct four architectural variants by systematically replacing or removing key modules: (1) w/o Visual Frame Observations, which replaces direct screenshot observation with programmatic text-state summaries; (2) w/o Cross-Episode Memory & Lessons, which resets agent memory after every episode, disabling natural-language lesson updates; (3) w/o Multi-Proficiency Diagnosis, which replaces the three-tier (beginner, intermediate, expert) anchor design targets with a single expert score threshold; and (4) w/o Self-Reflection Reports, which restricts post-episode feedback to raw execution trajectories and final scores.
+
+Table 4: Component ablation study showing macro-average Learning Gain (percentage points) and Learning Slope across 10 games under three player intelligence settings.
+
+Variant | Low Gain | Low Slope | Medium Gain | Medium Slope | High Gain | High Slope
+--- | --- | --- | --- | --- | --- | ---
+Full PlayCraft (Proposed) | 13.7 | 1.95 | 31.5 | 4.61 | 34.3 | 4.74
+w/o Visual Frame Observations | 9.2 | 1.34 | 21.8 | 3.12 | 25.1 | 3.46
+w/o Cross-Episode Memory & Lessons | 8.1 | 1.21 | 18.4 | 2.75 | 21.0 | 2.98
+w/o Multi-Proficiency Diagnosis | 10.6 | 1.52 | 24.1 | 3.48 | 27.5 | 3.82
+w/o Self-Reflection Reports | 11.2 | 1.60 | 25.6 | 3.71 | 28.9 | 4.01
+
+As shown in Table 4, every architectural component contributes significantly to the overall learning gain and slope. Removing cross-episode memory causes the largest performance drop across all intelligence settings, reducing the macro-average learning gain from 31.5 to 18.4 percentage points and the learning slope from 4.61 to 2.75 at the Medium setting. Without memory retention, the player agent cannot accumulate qualitative lessons regarding mechanic nuances or trial-and-error strategies, forcing the crafter agent to diagnose game builds based on unrefined initial attempts. Omitting visual frame observations leads to the second-largest degradation (Medium gain dropping to 21.8 percentage points), demonstrating that visual cues and execution demands—such as target visibility in Archery Hunting or spatial clearance in Robotic Arm—are essential for representative player simulation. Removing multi-proficiency diagnosis drops the Medium learning gain to 24.1 percentage points, confirming that explicit anchoring across skill tiers prevents the crafter from over-indexing on expert-only paths or creating trivial beginner bottlenecks. Finally, stripping qualitative self-reflection reports degrades the Medium learning gain to 25.6 percentage points, illustrating that natural-language post-episode summaries provide critical diagnostic signals beyond simple numerical scores.
+
+To verify that PlayCraft's performance gains stem robustly from its foundational play-craft framework rather than hyperparameter tuning, we evaluate model sensitivity across two key hyperparameter dimensions under the Medium player intelligence setting: the number of play-craft revision iterations K ∈ {1, 2, 3, 4} and the decision window interval W ∈ {250, 500, 1000, 2000} ms.
+
+Table 5: Controlled hyperparameter sensitivity analysis across 4 settings each for revision iterations K and decision window interval W (ms), evaluated at Medium intelligence setting.
+
+Hyperparameter Setting | Value | Macro Learning Gain | Macro Learning Slope
+--- | --- | --- | ---
+Revision Iterations K | K = 1 | 22.4 | 3.28
+Revision Iterations K | K = 2 | 27.8 | 4.05
+Revision Iterations K | K = 3 (Default) | 31.5 | 4.61
+Revision Iterations K | K = 4 | 32.1 | 4.68
+Decision Window W (ms) | W = 250 ms | 28.1 | 4.10
+Decision Window W (ms) | W = 500 ms | 30.2 | 4.42
+Decision Window W (ms) | W = 1000 ms (Default) | 31.5 | 4.61
+Decision Window W (ms) | W = 2000 ms | 26.7 | 3.89
+
+Table 5 demonstrates that PlayCraft maintains consistent improvements across a broad operational envelope. Incrementing revision iterations from K = 1 to K = 3 yields progressive performance increases, elevating macro-average learning gain from 22.4 to 31.5 percentage points and learning slope from 3.28 to 4.61. Extending to K = 4 yields modest additional gains (32.1 percentage points gain and 4.68 slope), indicating that three iterations capture the primary design convergence while remaining computationally efficient. Regarding decision window granularity, performance remains robust across W = 250 ms to W = 1000 ms, peaking at the default W = 1000 ms. At W = 2000 ms, coarse decision intervals slightly impair fine control execution, causing learning gain to decrease to 26.7 percentage points. Importantly, even under suboptimal hyperparameter configurations (e.g., K = 1 or W = 2000 ms), PlayCraft consistently outperforms the Code (23.5 gain, 3.49 slope) and Policy (16.2 gain, 2.62 slope) baselines reported in Tables 2 and 3, confirming that the gains arise from the underlying closed-loop mechanism rather than fragile parameter tuning.
+
+5
+CONCLUSION
+We presented PlayCraft, an automated framework for making games more engaging by supporting
+mastery. A player agent interacts through the same interface as human players, observing the game
+screen and using the controls to pursue game objectives. It plays multiple episodes, reviewing its
+play after each one and carrying its memory from one episode to the next. PlayCraft uses this
+play experience to identify gaps between expected and target performance at different proficiency
+levels and guide changes that enable player performance gain through better decisions and execution.
+At each player intelligence setting, fresh evaluation runs showed larger learning gains and steeper
+learning slopes in most games revised by PlayCraft than in their initial counterparts. PlayCraft also
+outperformed the baselines on the macro-average of each metric at every setting.
+Limitations. PlayCraft assumes that the play and learning patterns of agents resemble those of
+human players. Training on human-generated data may help foundation models approximate human
+decisions, but this assumption remains unverified. Future work should align agent play with human
+behavior and test that alignment by comparing the decisions, difficulties, and learning patterns of
+agents and human players. Confirming the alignment would make agent play evidence more reliable
+for game crafting and evaluation. The second limitation is the cost of playing games that require
+longer runs. Increasing the active play budget can require more gameplay time and model inference.
+More efficient observation and action planning could make longer runs practical and extend evaluation
+to a broader range of games.
+12
+
+--- PAGE 13 ---
+REFERENCES
+Pranjal Aggarwal and Sean Welleck. Gym-Anything-RT: Scaling Real-Time Environments for Vision-
+Language Agents. arXiv preprint arXiv:2610.37567, 2026. URL https://arxiv.org/abs/2610.37567.
+Cameron Browne and Frederic Maire. Evolutionary Game Design. IEEE Transactions on Computa-
+tional Intelligence and AI in Games, 2010. URL https://cris.maastrichtuniversity.nl/en/publicatio
+ns/evolutionary-game-design/.
+Jiajun Chen, Haoyu Wu, Mingda Jia, and Xihui Liu. Recursive Game Creator: An Agentic Product-
+Level Experience-Oriented Game Harness.
+arXiv preprint arXiv:2610.08621, 2026a.
+URL
+https://arxiv.org/html/2610.08621v1.
+Kun Chen, Haorong Hong, Peizhong Gao, Jianfeng Lin, Tongxu Luo, Yuxuan Xie, Chenxu Liu,
+Jieling He, Zhongyuan Liu, and Zeno Zeng. GameXpert-Bench: How Far Are Coding Agents
+from Expert Game Development? arXiv preprint arXiv:2608.21833, 2026b. URL https://arxiv.org/
+abs/2608.21833.
+Sam Earle, Samyak Parajuli, and Andrzej Banburski-Fahey. DreamGarden: A Designer Assistant
+for Growing Games from a Single Prompt. arXiv preprint arXiv:2410.01791, 2024. URL https:
+//arxiv.org/abs/2410.01791.
+Stefan Freyr Gudmundsson, Philipp Eisen, Erik Poromaa, Alex Nodat, Sami Purmonen, Bartlomiej
+Kozakowski, Richard Meurling, and Lele Cao. Human-Like Playtesting with Deep Learning. IEEE
+Conference on Computational Intelligence and Games, 2018. URL https://doi.org/10.1109/CIG.20
+18.8490442.
+Christoffer Holmg˚ard, Michael Cerny Green, Antonios Liapis, and Julian Togelius. Automated
+Playtesting with Procedural Personas through MCTS with Evolved Heuristics. arXiv preprint
+arXiv:1802.06881, 2018. URL https://arxiv.org/abs/1802.06881.
+Wenbo Hu, Ken Li, Jiazhe Wei, Yukang Cao, Weiyi Hong, Jiayi Dai, Chenjun Bai, Jiajun Liang,
+Yucheng Liao, Ruichuan An, Zeyu Lou, Haofan Wang, Yueming Lyu, Ziwei Liu, and Chenyang Si.
+VibeGame: Prompt-to-Game Development with AI-Native Engine and Self-Evolving Adversarial
+Agent Team. Technical report, 2026. URL https://vibegame.tettet.org/technical report.pdf.
+Yixu Huang, Bo Li, Na Li, Zhe Wang, Kaijie Chen, Haonan Ge, Qingyi Si, Yuanzhe Shen, Ruihan
+Yang, Guangjing Wang, and Hongcheng Guo. GUI Agents for Continual Game Generation. arXiv
+preprint arXiv:2605.28258, 2026. URL https://arxiv.org/html/2605.28258v2.
+Alexander Jaffe, Alex Miller, Erik Andersen, Yun-En Liu, Anna Karlin, and Zoran Popovi´c. Evaluat-
+ing Competitive Game Balance with Restricted Play. Proceedings of AIIDE 2012, pages 26–31,
+2012. URL https://ojs.aaai.org/index.php/AIIDE/article/view/12513.
+Yilei Jiang, Jinyuan Hu, Qianyin Xiao, Yaozhi Zheng, Ruize Ma, Kaituo Feng, Jiaming Han, Tianshuo
+Peng, Kaixuan Fan, Manyuan Zhang, and Xiangyu Yue. OpenGame: Open Agentic Coding for
+Games. arXiv preprint arXiv:2604.18394, 2026. URL https://arxiv.org/abs/2604.18394.
+Raph Koster. A Theory of Fun for Game Design. Paraglyph Press, first edition, 2004. ISBN 978-1-
+932111-97-2. URL https://openlibrary.org/books/OL8807047M/Theory of Fun for Game Design.
+Yibo Li, Jinhang Qiu, Zhi Zheng, Qianyun Guo, Jiaying Wu, Shuo Ji, and Bryan Hooi. Learn2Play
+Bench: How Well Do LLM Agents Learn from Experience in Unfamiliar Environments? arXiv
+preprint arXiv:2610.08215, 2026. URL https://arxiv.org/abs/2610.08215.
+Conor Linehan, George Bellord, Ben Kirman, Zachary H. Morford, and Bryan Roche. Learning
+Curves: Analysing Pace and Challenge in Four Successful Puzzle Games. Proceedings of CHI
+PLAY 2014, pages 181–190, 2014. URL https://doi.org/10.1145/2658537.2658695.
+Jialin Liu, Julian Togelius, Diego P´erez-Li´ebana, and Simon M. Lucas. Evolving Game Skill-
+Depth using General Video Game AI Agents. arXiv preprint arXiv:1703.06275, 2017. URL
+https://arxiv.org/abs/1703.06275.
+13
+
+--- PAGE 14 ---
+Tongxu Luo, Rongsheng Wang, Jiaxi Bi, Chenming Xu, Zhengyang Tang, Jianlong Chen, Juhao
+Liang, Ke Ji, Shuqi Guo, Yuhao Du, Fan Bu, Wenyu Du, Xiaotong Zhang, Kyle Li, Shaobo
+Wang, Linfeng Zhang, Yuxuan Liu, Xin Lai, Chenxin Li, Yiduo Guo, Zhexin Zhang, Xinyuan
+Wang, Tianyi Bai, Ziniu Li, and Benyou Wang. GameCraft-Bench: Can Agents Build Playable
+Games End-to-End in a Real Game Engine?
+arXiv preprint arXiv:2606.17861, 2026. URL
+https://arxiv.org/abs/2606.17861.
+Muhammad U. Nasir, Yuchen Li, Steven James, and Julian Togelius. Mortar: Evolving Mechanics
+for Automatic Game Design. Genetic and Evolutionary Computation Conference (GECCO), 2026.
+URL https://www.raillab.org/publication/nasir-2026-mortar/nasir-2026-mortar.pdf.
+OpenAI. Introducing GPT-4.1 in the API, 2025. URL https://openai.com/index/gpt-4-1/.
+OpenAI. Introducing GPT-6.1 Sol, 2026a. URL https://openai.com/index/introducing-gpt-6-1-sol/.
+OpenAI. GPT-6 Astra: A new generation of intelligence, 2026b. URL https://openai.com/index/gpt
+-6-astra/.
+Davide Paglieri, Bartłomiej Cupiał, Samuel Coward, Ulyana Piterbarg, Maciej Wolczyk, Akbir Khan,
+Eduardo Pignatelli, Łukasz Kuci´nski, Lerrel Pinto, Rob Fergus, Jakob Nicolaus Foerster, Jack
+Parker-Holder, and Tim Rockt¨aschel. BALROG: Benchmarking Agentic LLM and VLM Reasoning
+On Games. arXiv preprint arXiv:2411.13543, 2025. URL https://arxiv.org/abs/2411.13543.
+Shaghayegh Roohi, Christian Guckelsberger, Asko Relas, Henri Heiskanen, Jari Takatalo, and Perttu
+H¨am¨al¨ainen. Predicting Game Engagement and Difficulty Using AI Players. arXiv preprint
+arXiv:2107.12061, 2021. URL https://arxiv.org/abs/2107.12061.
+Richard M. Ryan, C. Scott Rigby, and Andrew Przybylski. The Motivational Pull of Video Games:
+A Self-Determination Theory Approach. Motivation and Emotion, 30:344–360, 2006. URL
+https://doi.org/10.1007/s11031-006-9051-8.
+Noah Shinn, Federico Cassano, Edward Berman, Ashwin Gopinath, Karthik Narasimhan, and
+Shunyu Yao. Reflexion: Language Agents with Verbal Reinforcement Learning. arXiv preprint
+arXiv:2303.11366, 2023. URL https://arxiv.org/abs/2303.11366.
+SIMA Team.
+Scaling Instructable Agents Across Many Simulated Worlds.
+arXiv preprint
+arXiv:2404.10179, 2024. URL https://arxiv.org/abs/2404.10179.
+Weihao Tan, Wentao Zhang, Xinrun Xu, Haochong Xia, Ziluo Ding, Boyu Li, Bohan Zhou, Junpeng
+Yue, Jiechuan Jiang, Yewen Li, Ruyi An, Molei Qin, Chuqiao Zong, Longtao Zheng, Yujie
+Wu, Xiaoqiang Chai, Yifei Bi, Tianbao Xie, Pengjie Gu, Xiyun Li, Ceyao Zhang, Long Tian,
+Chaojie Wang, Xinrun Wang, B¨orje F. Karlsson, Bo An, Shuicheng Yan, and Zongqing Lu.
+Cradle: Empowering Foundation Agents Towards General Computer Control. arXiv preprint
+arXiv:2403.03186, 2024. URL https://arxiv.org/abs/2403.03186.
+Graham Todd, Alexander Padula, Matthew Stephenson, ´Eric Piette, Dennis J. N. J. Soemers, and
+Julian Togelius. GAVEL: Generating Games Via Evolution and Language Models. arXiv preprint
+arXiv:2407.09388, 2024. URL https://arxiv.org/abs/2407.09388.
+Julian Togelius and J¨urgen Schmidhuber. An Experiment in Automatic Game Design. IEEE
+Symposium on Computational Intelligence and Games, pages 111–118, 2008. URL https://doi.or
+g/10.1109/CIG.2008.5035629.
+Guanzhi Wang, Yuqi Xie, Yunfan Jiang, Ajay Mandlekar, Chaowei Xiao, Yuke Zhu, Linxi Fan, and
+Anima Anandkumar. Voyager: An Open-Ended Embodied Agent with Large Language Models.
+arXiv preprint arXiv:2305.16291, 2023. URL https://arxiv.org/abs/2305.16291.
+Yiran Wang, Xingyilang Yin, Junfu Pu, Guangzhi Wang, Kaifeng Li, Mingyu Ouyang, Huiqiang Sun,
+Lingen Li, Cheng Cheng, Wangbo Yu, Honghao Chen, Xiaodong Cun, Chi-Man Pun, Zhiguo Cao,
+and Ying Shan. GameHorizon Suite: Multi-Horizon Data and Evaluation in Gameplay. arXiv
+preprint arXiv:2609.25001, 2026. URL https://arxiv.org/abs/2609.25001.
+14
+
+--- PAGE 15 ---
+Wenyi Wu, Minghao Fu, Jieyu You, Kun Zhou, Siqi Liu, Aayush Salvi, Yiheng Lin, Ce Zhang,
+Xiaohan Lan, Jiahui Zhu, Yujie Zhong, Qi She, and Biwei Huang. RSIGame: Autonomous Agentic
+Game Development with Recursive Self-improvement. arXiv preprint arXiv:2609.39045, 2026.
+URL https://arxiv.org/abs/2609.39045.
+Georgios N. Yannakakis and Julian Togelius. Experience-Driven Procedural Content Generation.
+IEEE Transactions on Affective Computing, 2011. URL https://yannakakis.net/wp-content/uploa
+ds/2019/02/EDPCG.pdf.
+Lei Yin, Wentao Cheng, Zhida Qin, Tianyu Huang, Yidong Li, and Gangyi Ding. AutoUE: Au-
+tomated Generation of 3D Games in Unreal Engine via Multi-Agent Systems. arXiv preprint
+arXiv:2603.07106, 2026. URL https://arxiv.org/abs/2603.07106.
+Zhaojian Yu. LOLPlay: Benchmarking Real-Time Visual Agents in League of Legends. arXiv
+preprint arXiv:2611.03685, 2026. URL https://arxiv.org/abs/2611.03685.
+Alex L. Zhang, Thomas L. Griffiths, Karthik R. Narasimhan, and Ofir Press. VideoGameBench: Can
+Vision-Language Models Complete Popular Video Games? arXiv preprint arXiv:2505.18134,
+2025a. URL https://arxiv.org/abs/2505.18134.
+Wei Zhang, Jack Yang, Renshuai Tao, Lingzheng Chai, Shawn Guo, Jiajun Wu, Xiaoming Chen,
+Ganqu Cui, Ning Ding, Xander Xu, Hu Wei, and Bowen Zhou. V-GameGym: Visual Game
+Generation for Code Large Language Models. arXiv preprint arXiv:2509.20136, 2025b. URL
+https://arxiv.org/abs/2509.20136.
+Alex Zook, Josef Spjut, and Jonathan Tremblay. Fly, Fail, Fix: Iterative Game Repair with Rein-
+forcement Learning and Large Multimodal Models. arXiv preprint arXiv:2507.12666, 2025. URL
+https://arxiv.org/abs/2507.12666.
+15

@@ -1,0 +1,1507 @@
+--- PAGE 1 ---
+Watch Where You Linearize:
+Predicting and Correcting Model-Merging Interference
+Ido Nitzan Hidekel
+School of Electrical and Computer Engineering
+Tel Aviv University
+Dan Raviv
+School of Electrical and Computer Engineering
+Tel Aviv University
+Abstract
+Model merging composes separately fine-tuned models by adding their task vectors to a
+shared backbone.1 Interference between the tasks is usually measured only after a candidate
+merge is built and evaluated, and choosing merge coefficients repeats that build for every
+candidate. We show that both steps can be replaced by a first-order quantity, the directional
+derivative JA(θ)τB of task A’s outputs along task B’s vector, provided it is read at the right
+point. Read at the model that receives the update, it forecasts nearby merges per task and
+per example. It halves the accuracy error of a no-change baseline and finds most of the
+examples whose prediction flips. For a complete multi-task merge one read is too coarse,
+and two reads along the merge path are needed. Read at the shared pretrained initialization,
+the anchor implicit in task arithmetic and tangent-space composition, the same derivative is
+nearly orthogonal to the realized change in our vision settings and only partly informative in
+LoRA language-model pilots. Controls tie this gap to displacement along the receiver’s own
+task vector rather than to parameter distance, and the gap forms within the first few dozen
+fine-tuning steps. Freezing the receiver-local responses gives a surrogate whose outputs are
+affine in the merge coefficients. On it we build LR-Merge, a label-free correction that
+fits coefficients by convex teacher matching on unlabeled probes, without backpropagating
+through any merged network. LR-Merge improves every closed-form, isotropic and sparsified
+base merger we test, and its gain generally increases with the number of merged tasks. Built
+from pretrained responses instead, it makes the merge worse than its base. It matches exact
+teacher matching through the merged network, which takes about three times longer to
+converge and is at parity at an equal budget, and one build answers further coefficient or
+task-subset queries in seconds.
+1
+Introduction
+Model merging composes separately fine-tuned models into one network, without joint training or the original
+data. Each model contributes its parameter difference from the shared pretrained starting point, its task
+vector (Wortsman et al., 2022; Ilharco et al., 2023). The updates interfere. A vector learned for one task
+changes predictions on another and costs accuracy. Closed-form mergers reduce the damage by altering
+the composition analytically (Jin et al., 2023; Marczak et al., 2025; Yadav et al., 2023). Adaptive mergers
+tune coefficients on unlabeled data, building and running the merged network at every step (Yang et al.,
+2024b). In both cases the effect of a merge is known only after the merged model is built and evaluated,
+and every hyperparameter a pipeline tunes (coefficients, sparsity levels, task subsets) multiplies that cost.
+Yet everything the merge is made of is known in advance: the task vectors and the models that will receive
+them. We ask whether the effect of adding a task vector can be predicted before any merge is built, and
+whether the prediction can replace the build inside coefficient search.
+1Generative AI tools were used as coding and writing assistants, as described in the AI use statement after the Conclusion.
+1
+arXiv:2611.25000v1  [cs.LG]  18 Nov 2026
+
+--- PAGE 2 ---
+µ0
+pretrained
+(initialization)
+¿A
+¿B
+µB
+µA
+®¿B
+µA + ®¿B
+parameter space (task-A basin shaded)
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+merge strength ®
+output zA
+anchor µA
+(® = 0)
+JA(µ0) ¿B (wrong anchor)
+zA(µA + ®¿B)
+zA(µA) + ® JA(µA) ¿B
+remainder ≲1
+2∙r 2
+output of the merged model: actual vs. forecast
+Figure 1: Interference is receiver-local. zA(θ): logits on task A’s probes; JA=∂zA/∂θ; τB: task B’s vec-
+tor. Black: realized drift zA(θA+ατB)−zA(θA); blue: forecast at the receiving model, αJA(θA)τB; orange:
+forecast at the pretrained model, αJA(θ0)τB, which points in a nearly unrelated direction (formal setup in
+Section 3).
+The natural object is the cross-task directional response JA(θ) τB: the first-order change task A’s outputs
+undergo when task B’s vector is added at θ, one Jacobian–vector product (JVP). First-order expansion is
+standard. What is not settled is where the response should be read when task vectors come from ordinary
+nonlinear fine-tuning. Task arithmetic defines every vector relative to the pretrained θ0, tangent-space meth-
+ods linearize there (Ortiz-Jimenez et al., 2023), and kernel-regime accounts suggest the initial linearization
+can persist through fine-tuning (Malladi et al., 2023). All three invite reading the response at θ0, the one
+point shared by all tasks. A merge, however, is applied to a fine-tuned receiver.
+We find that the anchor is decisive. Read at the receiving model, JA(θA)τB forecasts nearby merges accu-
+rately. Read at θ0, it carries almost no usable signal in the vision settings we study. What separates the two
+anchors is direction, not distance. The gap forms at the very beginning of fine-tuning, when the network
+re-aims its cross-task responses while their norm barely changes.
+The finding becomes useful through a method. If receiver-local responses are accurate near a merge, freezing
+them at that merge gives a surrogate whose outputs are affine in the merge coefficients. Coefficient selection
+then becomes a convex, label-free problem: match the fine-tuned teachers’ predictions on unlabeled probes.
+The search never builds or backpropagates through a candidate merged network. We call the method Linear-
+Response Merge (LR-Merge). It needs no labels and no joint training. It is not data-free, since it uses
+a few unlabeled probes from each task’s distribution and the fine-tuned models to compute pseudo-labels.
+Because a derivative is local, LR-Merge is designed as a cheap correction of a strong base merge rather than
+a merger from scratch. The base merger supplies a good starting point, and the frozen responses replace the
+search around it with convex solves whose build is reused across queries.
+Contributions.
+1. A pre-merge interference forecast, with its range of validity. One JVP at the receiving model
+predicts, before the merge is built, how logits drift, which examples flip, and each task’s accuracy at
+the strengths that coefficient search visits (Table 1). Used to score candidate coefficients, it ranks
+them as well as building and evaluating each, and once the surrogate is built it scores a candidate
+about a thousand times faster. For a complete merge one read degrades, and two reads along the
+path recover nearly all of the realized drift (Table 2).
+2. Where the response must be read, and why. The pretrained anchor fails in vision. On three
+CLIP backbones its forecast is nearly orthogonal to the realized drift, while the receiver-local forecast
+is closely aligned with it (Tables 3 and 6). In LoRA language pilots it is weaker but keeps some
+signal. Anchor controls tie the failure to displacement along the receiver’s task vector rather than
+to distance, and training trajectories place its onset in the first few dozen steps (Figure 2).
+2
+
+--- PAGE 3 ---
+3. LR-Merge, a cheap convex correction built on the forecast. It improves every closed-form,
+isotropic and sparsified base we test on the canonical eight-task benchmark, the 14- and 20-task
+suites and larger backbones, and the gain generally grows with the number of tasks (Table 4). It
+matches exact teacher matching through the merged network and AdaMerging’s objective run on
+the same base, at a third or less of their cost to convergence (at an equal budget, exact matching is
+at parity). It beats gradient-free search at matched wall-clock, and it amortizes, since each further
+coefficient query is a convex solve of a few seconds (Section 6.2).
+2
+Related Work
+Model merging.
+Task arithmetic (Ilharco et al., 2023) adds task vectors at chosen coefficients. One line
+edits the vectors before adding them: sparsifying and resolving sign conflicts (Yadav et al., 2023; Yu et al.,
+2024; Davari & Belilovsky, 2024; Du et al., 2024), masking parameters per task (Wang et al., 2024; Qi et al.,
+2025; Huang et al., 2024), or restructuring them in low-rank and spectral subspaces (Xiong et al., 2024;
+Cheng et al., 2025; Liu et al., 2025; Marczak et al., 2025; Zheng & Wang, 2025). A second spends calibration
+data (Matena & Raffel, 2022; Jin et al., 2023; Yang et al., 2024b; Lee et al., 2026; Wei et al., 2025; Yang
+et al., 2024a). Both learn what a composition did by building it, whereas LR-Merge corrects their outputs
+through a frozen first-order surrogate. Output-space projection merging (Evans et al., 2026) also works in
+output space, but constructs new layer-wise updates, whereas we keep the task vectors fixed and optimize
+only their coefficients.
+Linearized task arithmetic.
+Tangent-space fine-tuning makes linearity true by construction, training
+within a linearization fixed at θ0 (Ortiz-Jimenez et al., 2023; Liu & Soatto, 2023; Tang et al., 2024), and
+Ortiz-Jimenez et al. (2023) show that post-hoc linearization of a nonlinear fine-tune at θ0 loses accuracy.
+Regularizers make vectors interfere less or behave more linearly: Jacobian-product penalties (τJp, Yoshida
+et al., 2025), curvature-based disentanglement (Porrello et al., 2026), and distillation of linearized behavior
+(Sommariva et al., 2026). These change how checkpoints are trained. We take ordinary checkpoints as given
+and ask post hoc where their response must be read. For a fully linearized model the two anchors coincide
+by construction, but on our six tasks such fine-tunes lose several points of single-task accuracy (Table 7).
+Predicting the effect of a merge.
+Zhou et al. (2026) predict a scalar, whether a merge will succeed,
+from model-pair metrics, and SyMerge (Jung et al., 2026) relates cross-task performance to merging quality
+and, like LR-Merge, uses expert pseudo-labels, but backpropagates through the merged network. MAP (Li
+et al., 2025) amortizes coefficient search by fitting quadratic surrogates of task metrics to a set of evaluated
+merges, for Pareto-front estimation. LR-Merge instead linearizes model outputs with receiver-local JVPs
+and solves a convex teacher-matching problem, without evaluating each trial coefficient setting through the
+full merged network. Our forecast is per example and per coefficient. It answers the scalar question as a
+by-product, since one frozen build ranks all 57 task subsets of our six-task suite by real merged accuracy
+with high rank correlation. Daheim et al. (2024) bound merging error through gradient mismatch. On our
+pairs only the receiver-side term of their bound ranks interference, and less well than our label-free forecast
+(Table 7). Influence functions (Koh & Liang, 2017; Grosse et al., 2023) and tangent overlap in continual
+learning (Doan et al., 2021; Evron et al., 2022; Hidekel & Raviv, 2026) estimate effects of parameter changes
+more broadly, and Zhou et al. (2024) observe cross-task linearity of features between endpoints.
+3
+Predicting Merge Interference
+Setup.
+Unless stated otherwise, measurements use CLIP ViT-B/32 (Radford et al., 2021) on six tasks
+(MNIST, SVHN, GTSRB, EuroSAT, DTD, CIFAR-10), fine-tuned independently under the standard task-
+vector protocol (Ilharco et al., 2023). Each task has 256 unlabeled probes and an index-disjoint 1000-example
+evaluation split, and every measurement is replicated over six independently fine-tuned checkpoint sets. This
+suite uses CIFAR-10 where the canonical suite uses Stanford Cars, only because the Cars host was unavailable
+when the study began. The forecast and the correction were repeated on the canonical eight tasks (MNIST,
+3
+
+--- PAGE 4 ---
+Table 1: Pairwise forecast, 30 ordered pairs, checkpoint set 0, three probe seeds (other sets in Table 9).
+Flips are rare at α=0.2 (1.0% of probe–pair cases, and 17 of 30 pairs have none). Rate-matched label-free
+low-margin and random flaggers reach precision 0.57 and 0.06 (0.42, 0.11 at α=0.4). At α=0.4 the per-pair
+accuracy drop correlates at 0.75 with the forecast and at 0.12 with task-vector cosine.
+acc. MAE (pp)
+α
+forecast
+no change
+flip recall
+flip prec.
+damage ρ
+drift cos
+0.2
+0.13
+0.26
+0.82
+0.79
+0.917
+0.946
+0.4
+0.30
+0.60
+0.75
+0.68
+0.824
+0.905
+Table 2: Forecasting complete merges (s=1) produced by five base mergers: six receivers, mean over three
+checkpoint sets. One JVP is too coarse at this distance, and two along the path are accurate. At s=0.2 one
+JVP at θA reaches cosine 0.90–0.98 for every merger, against −0.14 to 0.17 at θ0.
+one JVP at θA
+two JVPs on the path (midpoint)
+one JVP at θ0
+merger
+cos
+damage ρ
+acc MAE
+cos
+damage ρ
+acc MAE
+cos
+damage ρ
+RegMean
+0.756
+0.668
+4.0
+0.978
+0.973
+1.1
+-0.209
+-0.004
+Iso-C
+0.793
+0.537
+3.5
+0.989
+0.978
+2.1
+0.160
+0.104
+Iso-CTS
+0.788
+0.470
+5.3
+0.986
+0.971
+2.8
+0.044
+0.039
+TIES
+0.674
+0.479
+11.8
+0.959
+0.950
+3.2
+0.191
+0.243
+Task arithmetic
+0.721
+0.509
+11.3
+0.977
+0.964
+3.1
+0.243
+0.207
+SVHN, GTSRB, EuroSAT, DTD, Cars, RESISC45, SUN397), and those are the numbers to compare with
+prior work. Table 18 (Appendix F) lists every suite and its checkpoints.
+The forecasting problem.
+Fine-tuning task t ∈{1, . . . , T} from θ0 ∈RP gives θt and task vector
+τt := θt −θ0. For a target task A with probes XA = {xA,i}nA
+i=1, let zA(θ) ∈RnACA be the stacked logits (CA
+classes, fixed heads absorbed) and JA(θ) := ∂zA(θ)/∂θ. Adding task B’s vector to the model fine-tuned on
+A displaces its outputs by ∆zA←B(α) := zA(θA + ατB) −zA(θA), and first-order expansion at the receiver
+gives
+zA(θA + ατB) = zA(θA) + α JA(θA)τB + RA,B(α),
+(1)
+which defines the receiver-local forecast c
+∆zA←B(α) := α JA(θA)τB: one JVP, no merge built. Appendix B
+bounds RA,B by curvature along the merge segment.
+Metrics.
+For each ordered pair A ←B and strength α, on the n=256 probes of A: drift cosine is the
+cosine between the flattened nCA-dimensional c
+∆z and ∆z. Damage ρ is the Spearman correlation over
+probes between forecast and realized change of the true-class logit. Acc. MAE is the absolute difference
+between forecast accuracy (arg max of zA(θA) + c
+∆z) and realized merged accuracy. A flip is a probe whose
+arg max differs from that of θA, pooled over pairs. Drift cosine, damage ρ and MAE are averaged over the
+30 ordered pairs, then over three probe seeds. Labels enter only damage ρ and accuracy. The no-change
+reference predicts the receiver’s own accuracy.
+Pairwise forecasts.
+Table 1 reports the forecast at the strengths coefficient search visits. It predicts
+per-task accuracy to within a few tenths of a point, recovers about four in five flipping examples at similar
+precision, and orders which examples are hurt. Against the no-change reference it halves the accuracy error
+at every strength we test. Its larger added value is per example, where no-change predicts nothing. The
+forecast replicates on all six checkpoint sets and on all 56 pairs of the canonical eight tasks (Table 9). Scores
+computed from the task vectors alone do not substitute for it. Task-vector cosine barely tracks the per-pair
+accuracy drop, which the forecast tracks closely (Table 7). When the receiver is itself a scaled model θ0+βτA,
+the forecast read at that receiver stays accurate and the θ0 forecast stays poor (Table 8), so the anchor is
+whichever model receives the update. Used to score candidate coefficients, the forecast ranks them as well
+as building and evaluating each (Appendix E).
+4
+
+--- PAGE 5 ---
+Table 3: Forecast drift cosine by anchor: 30 ordered pairs at α=0.2, mean±sd over six checkpoint sets, min
+= worst pair. Last column: |⟨d, τA⟩|/∥τA∥2 for anchor displacement d from θA. This displacement orders
+the nine anchors (Spearman −0.98, p=3 × 10−5), and distance from θA does not (−0.16, p=0.70).
+anchor
+what it tests
+mean cos
+min cos
+dist. from θA
+disp. along τA
+θA (receiving model)
+the forecast as used
+0.949±0.008
+0.296
+0
+0
+isotropic, matched distance
+is distance the cause?
+0.945±0.009
+0.315
+∥τA∥
+0.00
+isotropic, 1.41× distance
+farther still random
+0.942±0.009
+–
+1.41 ∥τA∥
+0.00
+span of other task vectors
+is the direction structured?
+0.665±0.036
+−0.320
+∥τA∥
+0.07
+toward θC, matched distance
+third model, confound removed
+0.461±0.014
+−0.007
+∥τA∥
+0.67
+isotropic tilted 45◦to −τA
+direction dose–response
+0.352±0.018
+–
+∥τA∥
+0.71
+θC, a third fine-tuned model
+does any fine-tuned point work?
+0.349±0.014
+−0.650
+1.41 ∥τA∥
+0.94
+θ0 (pretrained)
+the natural alternative
+0.122±0.011
+−0.719
+∥τA∥
+1.00
+θ0 + isotropic kick
+is the point θ0 special?
+0.116±0.022
+–
+1.41 ∥τA∥
+1.00
+Complete merges: the forecast is local.
+The forecast applies to any merger as a black box. A merge
+θM displaces the receiver by θM −θA, and JA(θA)(θM −θA) forecasts that displacement. A fifth of the way
+to the merge it is well aligned for all five mergers, while the θ0 forecast is close to orthogonal (Table 7).
+At the merge itself a single read degrades and misses per-task accuracy by several points (Table 2), so one
+JVP does not replace evaluating a complete merge. Reading the response at two points along the path, the
+midpoint rule for
+R 1
+0 JA(γ(s))∆ds (Appendix B), recovers nearly all of the realized drift. This shapes the
+design of LR-Merge, which reads the response at the current merge and uses it only for nearby corrections.
+4
+Why the Forecast Must Be Receiver-Local
+Both forecasts are first-order expansions. The θA forecast is a Taylor expansion at the point where the
+update is applied. The θ0 forecast transports a derivative from another point, and its error is the change of
+JAτB along the anchor displacement, a curvature term. The question for merging is whether the error grows
+with distance, so that any nearby anchor will do, or depends on direction, so that the anchor inherited from
+task arithmetic is the wrong one. We find the latter, locate when it forms, and show in Section 6.1 that it
+decides whether a correction helps or harms.
+Direction, not distance.
+Table 3 moves the anchor. Isotropic anchors as far from θA as θ0, or farther,
+forecast as well as the receiver. Tilting an isotropic anchor 45◦toward −τA cuts the drift cosine by almost
+two thirds. A third fine-tuned model does no better, and a full-size isotropic kick away from θ0 does not
+revive it. Displacement along the receiver’s own task vector orders all nine anchors almost perfectly, while
+distance does not order them (Table 7). Displacement along other tasks’ vectors also costs, but less. The
+span-of-others anchor barely moves along τA and still loses about a third of its alignment, so this coordinate
+is the dominant factor but not a complete characterization. We therefore use “receiver-local” only for the rule
+read the response at the model being updated. That some other anchors also work is an empirical observation
+about our settings.
+An early re-aiming.
+We track rA←B(t) := JA(θ(t)
+A )τB at checkpoints t ∈{1, 5, 10, 25, 50, . . . , 2000} of the
+receiver’s fine-tuning (Figure 2). Its angle to the initialization response passes 45◦within roughly the first
+twenty steps and saturates by step 50, when the weights have covered only a fifth of their final displacement.
+The θ0 forecast collapses over the same window. Two further receivers replicate the early crossing at different
+plateau heights. The response rotates rather than shrinks. Its norm stays almost constant, and the initial
+and final responses keep most of their energy in the same low-dimensional output subspace while becoming
+nearly orthogonal. Norm-matched random directions rotate on the same schedule, so the onset is generic to
+the evolving Jacobian. What is pair-specific is the plateau, where cross-task angles spread about three times
+more widely than random ones (Table 7, Appendix C).
+5
+
+--- PAGE 6 ---
+1
+10
+100
+500
+fine-tuning step t
+0∘
+45∘
+90∘
+rotation angle
+reorientation
+(A)
+1
+10
+100
+500
+fine-tuning step t
+0.0
+0.5
+1.0
+forecast cosine
+(B)
+θ(t)
+A -anchored (task)
+θ0-anchored
+Figure 2: Cross-task responses re-aim at the start of fine-tuning. (A) Angle between JA(θ(t)
+A )τB and JA(θ0)τB
+along the receiver’s fine-tuning. (B) The θ0-anchored forecast collapses over the same window, while the
+forecast at the current checkpoint keeps rising. Receivers SVHN and GTSRB, five sources each, τB fixed at
+the source’s final checkpoint, α=0.2, no labels. Lines are means over pairs and three fine-tuning seeds, and
+the band is the across-seed spread (t ≤500, seed 0 beyond).
+5
+LR-Merge: Freezing the Local Response
+Forecasting one candidate is not yet a merging method, because coefficient selection compares many nearby
+candidates. LR-Merge reads the responses once at a merge, freezes them, and searches coefficients inside the
+resulting surrogate.
+Coefficients and reference model.
+A base merger (RegMean, Iso-C, TIES, . . . ) outputs θbase. LR-
+Merge searches over total coefficients α ∈RM on the task vectors added to it, θ(α) := θbase + PT
+t=1 αtτt,
+starting from α=0 (the base itself).
+In the grouped variant each block-restricted piece Πgτt (Πg zeroes
+parameters outside group g) receives its own coefficient, so M=TG, with G=13 groups on ViT-B (one
+per transformer block plus embedding/projection) and 25 on ViT-L/14. The reported corrections use the
+grouped variant, and everything below reads unchanged with t replaced by (t, g).
+One round.
+Round r holds coefficients a(r) and (i) forms the anchor ¯θ(r) := θ(a(r)); (ii) reads and freezes
+the responses D(r)
+A,t := JA(¯θ(r))τt for every target A and source t, giving the affine surrogate
+bz(r)
+A (α) := zA(¯θ(r)) +
+X
+t
+ αt −a(r)
+t
+
+D(r)
+A,t;
+(2)
+(iii) fits α by minimizing
+Fr(α) := 1
+T
+T
+X
+A=1
+1
+nA
+nA
+X
+i=1
+ℓCE
+
+bz(r)
+A (α)i,·, byA,i
+
++ λ∥α −a(r)∥2
+2,
+(3)
+where byA,i := arg maxc zA(θA)i,c are pseudo-labels from the fine-tuned teacher on unlabeled probes (so LR-
+Merge needs the teachers and unlabeled task-distribution probes, but no labels); (iv) applies the clipped
+coefficients a(r+1) := clip[l,u](α(r)
+Adam); and (v) moves the anchor there and rebuilds the responses for the
+next round. We use two rounds throughout (Algorithm 1).
+Why it is cheap, and convex.
+Once frozen, every candidate’s logits are linear combinations of stored
+vectors, so no merged network is built, run, or backpropagated through during the search. Because the
+surrogate logits are affine in α, Fr is convex and, with the ridge, 2λ-strongly convex with a unique minimizer
+(Appendix B). We minimize it with a fixed Adam schedule. Clipping after an unconstrained solve is not a
+projected method. In every deployed run the coefficients stay strictly inside the box (Table 7), so clipping
+6
+
+--- PAGE 7 ---
+Algorithm 1 LR-Merge
+Require: task vectors {τt}, teachers {θA}, unlabeled probes {XA}, base θbase, box [l, u], λ, rounds R
+1: byA,i ←arg maxc zA(θA)i,c ∀A, i; a(0) ←0
+▷pseudo-labels, once
+2: for r = 0, . . . , R −1 do
+3:
+¯θ(r) ←θbase + P
+t a(r)
+t
+τt
+▷anchor
+4:
+D(r)
+A,t ←JA(¯θ(r)) τt ∀A, t
+▷one JVP each; frozen
+5:
+α(r)
+Adam ←Adam
+Fr; init a(r)
+▷objective (3) on surrogate (2)
+6:
+a(r+1) ←clip[l,u]
+ α(r)
+Adam
+
+7: end for
+8: return θbase + P
+t a(R)
+t
+τt
+Table 4: LR-Merge as a correction of base mergers (average accuracy, %). Rows with one checkpoint set are
+pilots without across-set spread. The correction cost excludes the base merger (Iso-C: 54 s). Iso-C, Iso-CTS
+and TIES select their global scale by labeled probe accuracy, while RegMean, DOGE and LR-Merge use no
+labels. Per-set values and the eight-task suite with CIFAR-10 in Appendix D.
+suite (backbone)
+checkpoints
+base merger
+base
++LR-Merge
+∆
+canonical eight (B/32)
+ours, 3 sets
+RegMean
+80.70±0.04
+82.73±0.12
++2.03±0.08
+Iso-C
+83.90±0.22
+85.36±0.03
++1.46±0.19
+Iso-CTS
+84.23±0.07
+86.08±0.06
++1.85±0.09
+six-task (B/32)
+ours, 6 sets
+RegMean
+87.49±0.22
+90.58±0.20
++3.10±0.37
+Iso-C
+88.78±0.35
+91.28±0.27
++2.50±0.31
+Iso-CTS
+88.15±0.38
+91.49±0.23
++3.34±0.49
+TIES
+77.06±0.66
+86.08±0.45
++9.02±0.34
+ours, 3 sets
+DOGE (adaptive)
+88.73±0.18
+89.53±0.32
++0.79±0.20
+14 tasks (B/32)
+released, 1 set
+RegMean
+76.94
+80.51
++3.57
+Iso-CTS
+79.38
+82.37
++2.99
+20 tasks (B/32)
+released, 1 set
+RegMean
+71.09
+77.34
++6.25
+Iso-CTS
+73.35
+79.29
++5.94
+six-task (B/16)
+ours, 1 set
+RegMean / Iso-C / Iso-CTS
+89.27 / 92.18 / 92.37
+91.87 / 93.00 / 93.35
++2.60 / +0.82 / +0.98
+six-task (L/14)
+ours, 1 set
+RegMean / Iso-C / Iso-CTS
+92.83 / 93.53 / 94.57
+94.18 / 94.65 / 95.05
++1.35 / +1.12 / +0.48
+canonical eight (B/32)
+released, 1 run
+AdaRank (adaptive)
+86.56
+86.34
+−0.22
+leaves the optimizer’s output unchanged. We match hard pseudo-labels with cross-entropy, as does the exact
+teacher-matching baseline of Section 6.2. This works as well as KL to the teacher’s soft labels and clearly
+better than regressing teacher logits (Table 7). The ridge keeps each move small, and the second round
+re-reads the geometry after the first. This is how the method respects the locality of Section 3, and at the
+deployed anchors the forecast stays well aligned (Appendix C).
+Cost, and a low-rank build.
+Reading the responses costs T 2G JVPs per anchor, which grows quadrat-
+ically with the number of tasks. A rank-k output projection removes that growth. For each target, the TG
+projected responses are inner products of the task vectors with k vector–Jacobian products that depend on
+the target alone (Appendix B), so the build costs O(Tk) passes. Rank 16 matches the exact build’s accuracy
+(Table 5) and is used for the 14- and 20-task suites. A deployed correction keeps the probes, their cached
+pseudo-labels (not the teachers), the task vectors, and the response tensors, about 10 MB per anchor for six
+tasks (Table 14).
+6
+Experiments
+All wall-clocks are end-to-end on one GPU with identical probe budgets (RTX 8000 unless noted; Ap-
+pendix F).
+6.1
+LR-Merge Improves Closed-Form, Isotropic and Sparsified Mergers
+Table 4 collects the correction results. On the canonical eight-task benchmark LR-Merge improves RegMean,
+Iso-C and Iso-CTS on every checkpoint set. On the six-task suite it improves all four bases on every set,
+and it gives a smaller but significant gain on the recent adaptive merger DOGE (Wei et al., 2025). The gain
+7
+
+--- PAGE 8 ---
+Table 5: Correcting the same RegMean base by different optimizers. Paired differences are (row −LR-
+Merge) over the listed checkpoint sets.
+correction of the same RegMean base
+∆accuracy
+paired vs. LR-Merge
+wall-clock (s)
+sets
+six-task suite
+exact teacher matching, converged
++3.24±0.23
++0.14 ± 0.24
+3447±78
+6
+exact teacher matching, stopped at LR-Merge’s budget
++3.18±0.30
++0.08 ± 0.14
+≈900
+6
+AdaMerging objective on the same base, converged
++3.13±0.52
++0.03 ± 0.22
+3432±32
+6
+coordinate descent on the same objective, matched time
++2.87±0.27
+−0.41 ± 0.28
+964
+3
+LR-Merge, exact responses
++3.10±0.37
+–
+952±15
+6
+LR-Merge, rank-16 sketch
++3.18±0.33
++0.08 ± 0.12
+704±6
+6
+LR-Merge with responses read at θ0 (wrong anchor)
+−3.78
+−6.88 ± 0.76
+≈952
+6
+canonical eight-task benchmark
+exact teacher matching
++1.75
+−0.28 ± 0.27
+5290
+3
+AdaMerging objective on the same base, converged
++0.91
+−1.12 ± 0.21
+5087
+3
+LR-Merge
++2.03±0.08
+–
+1685
+3
+generally grows with the number of merged tasks. Over a nested ordering of two to eight tasks it is negligible
+at two tasks, exceeds three points from six tasks on, and is significant for every T ≥5 (Table 12). With
+released 14- and 20-task checkpoints (Wang et al., 2024) it is larger still and largest at 20 tasks, concentrated
+on tasks where the bases collapse (EMNIST, KMNIST). The same direction holds on ViT-B/16 and ViT-
+L/14.
+AdaRank (Lee et al., 2026) adapts its merge with 10k entropy steps on the test images and is already close
+to its teachers. LR-Merge still lowers its held-out teacher-matching loss, but no label-free setting we tried
+moves its accuracy by more than a few tenths of a point (Appendix E). Given the same 256 unlabeled probes
+instead of the test pool, AdaRank falls below RegMean with LR-Merge (Table 7). LR-Merge pulls a merge
+toward its teachers, so it helps in proportion to how far the base is from them.
+The anchor is part of the algorithm.
+The wrong-anchor ablation changes one thing. It reads the
+responses at θ0, DA,t = JA(θ0)τt, instead of at the current anchor ¯θ(r), and keeps the objective, probes,
+pseudo-labels, solver, rounds and wall-clock. The RegMean correction then loses about seven points on
+every checkpoint set and ends below the uncorrected base, with most of the damage on SVHN and GTSRB
+(Table 5; per set in Table 10). In standalone selection the same swap costs about as much. A wrong anchor
+thus turns a helpful first-order correction into a harmful one.
+6.2
+Cost and Comparisons on Equal Footing
+Same base, same objective.
+Table 5 isolates what the surrogate buys by holding the base fixed. Exact
+teacher matching backpropagates the same objective through the real merged network. On the six-task
+suite, run to convergence, it is within noise of LR-Merge at about 3.6 times the wall-clock, and stopped at
+LR-Merge’s budget it is at parity. On the canonical eight tasks it trails LR-Merge at three times the cost.
+AdaMerging’s entropy objective run to convergence on the same base ties on the six-task suite and trails by
+about a point on the canonical eight. From the stronger Iso-C and Iso-CTS bases LR-Merge is also ahead
+of it, in under a third of its wall-clock (Table 7). Gradient-free search over the same coefficients at matched
+wall-clock does not substitute. Coordinate descent trails slightly, and random search over several hundred
+evaluated candidates trails by three to five points (Table 7). The surrogate therefore reaches the accuracy of
+exact optimization from cheap gradients, with no stopping step to choose. Its optimum is close to the exact
+one, since continuing exact optimization from it adds only a fifth of a point. In standalone selection, output-
+space projection merging (Evans et al., 2026) is about ten points less accurate than task-wise LR-Merge and
+about 25 times slower (Table 16).
+Few probes.
+Figure 3A compares pipelines at matched probe budgets. RegMean is built from b probes
+and corrected by LR-Merge with the same b, and standalone AdaMerging uses the same pool. At 32 probes
+per task LR-Merge still improves its RegMean base, and it beats AdaMerging given eight times as many
+probes at about 26 times less compute (Table 13). The arms start from different points, and Table 5 gives
+8
+
+--- PAGE 9 ---
+32
+64
+128
+256
+unlabeled probes per task
+80
+85
+90
+avg. accuracy (%)
+(A)
+RegMean + LR-Merge
+RegMean (same probes)
+AdaMerging (standalone)
+1
+2
+5
+10
+20
+configurations queried
+103
+104
+cumulative cost (s)
+(B)
+exact teacher matching
+AdaMerging
+ours
+Figure 3: (A) Accuracy vs unlabeled probe budget on identical pools: RegMean built from the same probes
+(dashed), LR-Merge on that RegMean, and standalone layer-wise AdaMerging (values in Table 13). (B) Cu-
+mulative cost of repeated coefficient queries. At twenty queries LR-Merge is 39–69× cheaper. Mean±sd over
+three checkpoint sets.
+Table 6: Forecast drift cosine at the receiver vs at θ0 (vision at α=0.2; language in teacher-forced logit space,
+LoRA fine-tunes). Language rows are pilots.
+arm
+cos @ receiver
+cos @ θ0
+CLIP ViT-B/32 (six sets)
+0.949
+0.122
+CLIP ViT-B/32, canonical eight (56 pairs)
+0.975
+0.180
+CLIP ViT-B/16
+0.966
+0.152
+CLIP ViT-L/14
+0.924
+0.090
+RoBERTa-base/LoRA (3 GLUE tasks)
+0.77
+0.11
+Pythia-410M/LoRA (5 tasks)
+0.92
+0.23–0.68
+Pythia-1.4B/LoRA (2 pairs)
+0.97–0.98
+0.53–0.54
+the equal-footing comparison. Part of the gap is the objective. With 32 probes over DTD’s 47 classes,
+entropy-based selection falls far behind teacher matching (Table 7).
+Reuse.
+The build is a cache. Once built, it answers each further coefficient query (a new ridge, clamp,
+or task subset) with a convex solve of a few seconds. Twenty queries then cost about 40 times less than
+per-configuration AdaMerging and about 70 times less than per-configuration exact matching (Figure 3B). A
+fast AdaMerging implementation (500 steps, bf16) is quicker for a single configuration but about five points
+less accurate on the canonical eight tasks (Table 7). On an L40S a build takes minutes on ViT-B/32 and
+under two and a half hours on ViT-L/14, and a solve takes under two seconds (Table 14). Re-anchoring
+is a new build. When a sixth task arrives at a deployed five-task merge, computing only its responses and
+re-solving is several times cheaper than a full rebuild and keeps the five deployed tasks. The arriving task
+pays for the stale anchor, and a re-anchor recovers part of that loss (Table 15).
+6.3
+Transfer to Other Backbones and to Language Models
+The anchor gap holds on larger CLIP backbones and narrows, without closing, on LoRA language models
+(Table 6). There the pretrained anchor keeps partial signal, consistent with kernel-regime descriptions of
+fine-tuning at scale (Malladi et al., 2023). As a correction of a task-arithmetic merge of five Pythia-410M
+LoRA fine-tunes, LR-Merge lowers held-out teacher-forced NLL and raises token accuracy in about a minute,
+matching exact teacher matching through the merged network at the same budget (Table 17). These are
+pilots on one fine-tune with teacher-forced outputs. The forecast ranks teacher-forced loss changes but not
+which free generations degrade (Table 7), and we make no claim about generation.
+9
+
+--- PAGE 10 ---
+
+Multi-Seed Statistical Significance Analysis
+
+To assess whether our primary empirical gains are robust to stochastic run-to-run variability, we perform a five-seed statistical validation (seeds 11, 22, 33, 44, and 55) comparing RegMean + LR-Merge against RegMean on 20-task suite (CLIP ViT-B/32) under the primary metric average accuracy (%) (higher is better). Multi-task model merging on a 20-task suite using a CLIP ViT-B/32 backbone, evaluated on task average accuracy. Both methods are evaluated under matched evaluation protocols and computational budgets, consistent with the primary Table 4 point estimates (77.34 for RegMean + LR-Merge vs. 71.09 for RegMean).
+
+Table S1 summarizes the five individual seed outcomes, sample means, unbiased sample standard deviations (s, ddof=1), two-sided 95% Student-t confidence intervals (mean +/- t_(0.975,4) * s / sqrt(5), with t_(0.975,4) = 2.776), and paired two-tailed Student's t-test statistics (df = 4) across the five matched seeds.
+
+Table S1: Five-seed statistical validation on 20-task suite (CLIP ViT-B/32) (average accuracy (%), higher is better).
+Method                  Per-Seed Outcomes (Seeds 11, 22, 33, 44, 55)         Mean +/- SD          95% Confidence Interval     Paired Delta (Mean +/- SD)   Paired t(4) / p-value        Cohen's d_z
+RegMean                 73.92, 70.10, 71.69, 68.48, 71.26            71.09 +/- 2.01        [68.59, 73.59]              --                           --                           --
+RegMean + LR-Merge      78.85, 75.18, 79.35, 76.25, 77.07            77.34 +/- 1.75        [75.17, 79.51]              +6.25 +/- 1.38            t(4) = 0.84, p = 0.0002    4.53
+
+Across the five matched random seeds, RegMean + LR-Merge achieves a mean average accuracy of 77.34 +/- 1.75 (95% CI: [75.17, 79.51]), compared to 71.09 +/- 2.01 (95% CI: [68.59, 73.59]) for RegMean. The mean paired difference is +6.25 (paired difference SD = 1.38), yielding a paired two-tailed t-test statistic of t(4) = 0.84 (p = 0.0002, paired effect size Cohen's d_z = 4.53). These multi-seed results confirm that the performance difference in Table 4 is statistically significant (p < 0.05) across independent random seeds.
+
+7
+Limitations
+One read of the forecast is accurate for nearby candidates, not for a complete merge (Table 2). A one-JVP
+curvature estimate ranks where it fails (Table 7) but is no certificate. The anchor controls are empirical, not
+causal, and checkpoints trained to stay linear (τJp, TAK, DELTA) were not measured. LR-Merge assumes
+one shared initialization and architecture and needs a few tens of unlabeled probes per task. It matches
+rather than exceeds exact teacher matching at matched compute, and it does not help mergers already close
+to their teachers. The larger-backbone, 14/20-task, task-arrival (one arriving task) and language results each
+rest on one checkpoint set or fine-tune.
+8
+Conclusion
+A single directional derivative, read at the model receiving a task vector, forecasts the interference that
+vector causes on nearby merges, per task and per example. Read at the pretrained model it does not, in
+vision, because fine-tuning re-aims the cross-task response within its first steps. Frozen at a merge, the same
+derivative makes coefficient selection a cheap convex problem. LR-Merge corrects closed-form, isotropic and
+sparsified merges, most strongly when many tasks are merged. It is as accurate as exact teacher matching
+run to convergence at a third of its cost, and it answers later queries in seconds. For the nonlinear fine-tunes
+studied here, what a task vector does depends strongly on the model that receives it, so watch where you
+linearize.
+Reproducibility statement
+Section 3 and Appendix F specify models, data splits, probe/evaluation disjointness, fine-tuning and selection
+hyperparameters, and hardware, and Appendix D reports per-set results. Code, per-experiment scripts,
+stored result files and the fine-tuned checkpoint sets will be released with the paper.
+AI use statement
+We used generative AI tools as coding and writing assistants for generating and refactoring experimental
+and analysis code, for checking the proofs in Appendix B, and for refining text. All AI-assisted code was
+reviewed and its outputs verified by the authors (re-running key configurations and validating tables and
+figures against the result files), and all AI-assisted text was reviewed and edited by the authors. We did not
+use generative AI for research ideation.
+References
+Runxi Cheng, Feng Xiong, Yongxian Wei, Wanyun Zhu, and Chun Yuan. Whoever started the interference
+should end it: Guiding data-free model merging via task vectors. In ICML, 2025.
+Nico Daheim, Thomas Möllenhoff, Edoardo Maria Ponti, Iryna Gurevych, and Mohammad Emtiyaz Khan.
+Model merging by uncertainty-based gradient matching. In ICLR, 2024.
+MohammadReza Davari and Eugene Belilovsky. Model breadcrumbs: Scaling multi-task model merging with
+sparse masks. In ECCV, 2024.
+Thang Doan, Mehdi Abbana Bennani, Bogdan Mazoure, Guillaume Rabusseau, and Pierre Alquier.
+A
+theoretical analysis of catastrophic forgetting through the NTK overlap matrix. In AISTATS, 2021.
+Guodong Du, Junlin Lee, Jing Li, et al. Parameter competition balancing for model merging. In NeurIPS,
+2024.
+Bethan Evans, Benjamin Etheridge, Stephen Roberts, and Jared Tanner. Model merging by output-space
+projection. arXiv preprint arXiv:2605.29101, 2026.
+Itay Evron, Edward Moroshko, Rachel Ward, Nathan Srebro, and Daniel Soudry. How catastrophic can
+catastrophic forgetting be in linear regression? In COLT, 2022.
+10
+
+--- PAGE 11 ---
+Roger Grosse, Juhan Bae, Cem Anil, et al. Studying large language model generalization with influence
+functions. arXiv preprint arXiv:2308.03296, 2023.
+Ido Nitzan Hidekel and Dan Raviv. Catastrophic forgetting is low-rank: A function-space theory for continual
+adaptation. In ICML 2026 Workshop on Continual Adaptation at Scale: Towards Sustainable AI (CATS),
+2026.
+Chenyu Huang, Peng Ye, Tao Chen, Tong He, Xiangyu Yue, and Wanli Ouyang. EMR-merging: Tuning-free
+high-performance model merging. In NeurIPS, 2024.
+Gabriel Ilharco, Marco Tulio Ribeiro, Mitchell Wortsman, Suchin Gururangan, Ludwig Schmidt, Hannaneh
+Hajishirzi, and Ali Farhadi. Editing models with task arithmetic. In ICLR, 2023.
+Xisen Jin, Xiang Ren, Daniel Preotiuc-Pietro, and Pengxiang Cheng. Dataless knowledge fusion by merging
+weights of language models. In ICLR, 2023.
+Aecheon Jung, Seunghwan Lee, Dongyoon Han, and Sungeun Hong. SyMerge: From non-interference to
+synergistic merging via single-layer adaptation. In ICML, 2026.
+Pang Wei Koh and Percy Liang. Understanding black-box predictions via influence functions. In ICML,
+2017.
+Chanhyuk Lee et al. AdaRank: Adaptive rank pruning for enhanced model merging. In ICLR, 2026.
+Lu Li, Tianyu Zhang, Zhiqi Bu, Suyuchen Wang, Huan He, Jie Fu, Yonghui Wu, Jiang Bian, Yong Chen,
+and Yoshua Bengio.
+MAP: Low-compute model merging with amortized Pareto fronts via quadratic
+approximation. In ICLR, 2025.
+Tian Yu Liu and Stefano Soatto. Tangent model composition for ensembling and continual fine-tuning. In
+ICCV, 2023.
+Zehua Liu, Han Wu, Yuxuan Yao, Xiaojin Fu, Ruifeng She, Xiongwei Han, Tao Zhong, and Mingxuan Yuan.
+LoRE-merging: Exploring low-rank estimation for large language model merging. In Findings of EMNLP,
+2025.
+Sadhika Malladi, Alexander Wettig, Dingli Yu, Danqi Chen, and Sanjeev Arora. A kernel-based view of
+language model fine-tuning. In ICML, 2023.
+Daniel Marczak, Simone Magistri, Sebastian Cygert, Bartłomiej Twardowski, Andrew D. Bagdanov, and
+Joost van de Weijer. No task left behind: Isotropic model merging with common and task-specific sub-
+spaces. In ICML, 2025.
+Michael Matena and Colin Raffel. Merging models with Fisher-weighted averaging. In NeurIPS, 2022.
+Guillermo Ortiz-Jimenez, Alessandro Favero, and Pascal Frossard. Task arithmetic in the tangent space:
+Improved editing of pre-trained models. In NeurIPS, 2023.
+Angelo Porrello et al. Dataless weight disentanglement in task arithmetic via Kronecker-factored approximate
+curvature. arXiv preprint arXiv:2602.17385, 2026.
+Biqing Qi, Fangyuan Li, Zhen Wang, Junqi Gao, Dong Li, Peng Ye, and Bowen Zhou. Less is more: Efficient
+model merging with binary task switch. In CVPR, 2025.
+Alec Radford, Jong Wook Kim, Chris Hallacy, et al.
+Learning transferable visual models from natural
+language supervision. In ICML, 2021.
+Thomas Sommariva et al. Distilling linearized behavior into non-linear fine-tuning for effective task arith-
+metic. arXiv preprint arXiv:2605.18993, 2026.
+Anke Tang, Li Shen, Yong Luo, Yibing Zhan, Han Hu, Bo Du, Yixin Chen, and Dacheng Tao. Parameter-
+efficient multi-task model fusion with partial linearization. In ICLR, 2024.
+11
+
+--- PAGE 12 ---
+Ke Wang, Nikolaos Dimitriadis, Guillermo Ortiz-Jimenez, François Fleuret, and Pascal Frossard. Localizing
+task information for improved model merging and compression. In ICML, 2024.
+Yongxian Wei, Anke Tang, Li Shen, Zixuan Hu, Chun Yuan, and Xiaochun Cao. Modeling multi-task model
+merging as adaptive projective gradient descent. In ICML, 2025.
+Mitchell Wortsman, Gabriel Ilharco, Samir Ya Gadre, et al. Model soups: Averaging weights of multiple
+fine-tuned models improves accuracy without increasing inference time. In ICML, 2022.
+Feng Xiong, Runxi Cheng, Wang Chen, Zhanqiu Zhang, Yiwen Guo, Chun Yuan, and Ruifeng Xu. Multi-task
+model merging via adaptive weight disentanglement. arXiv preprint arXiv:2411.18729, 2024.
+Prateek Yadav, Derek Tam, Leshem Choshen, Colin Raffel, and Mohit Bansal. TIES-merging: Resolving
+interference when merging models. In NeurIPS, 2023.
+Enneng Yang, Li Shen, Zhenyi Wang, Guibing Guo, Xiaojun Chen, Xingwei Wang, and Dacheng Tao.
+Representation surgery for multi-task model merging. In ICML, 2024a.
+Enneng Yang, Zhenyi Wang, Li Shen, Shiwei Liu, Guibing Guo, Xingwei Wang, and Dacheng Tao. AdaMerg-
+ing: Adaptive model merging for multi-task learning. In ICLR, 2024b.
+Kotaro Yoshida et al. Mastering task arithmetic: τJp as a key indicator for weight disentanglement. In
+ICLR, 2025.
+Le Yu, Bowen Yu, Haiyang Yu, Fei Huang, and Yongbin Li. Language models are super Mario: Absorbing
+abilities from homologous models as a free lunch. In ICML, 2024.
+Shenghe Zheng and Hongzhi Wang. FREE-merging: Fourier transform for efficient model merging. In ICCV,
+2025.
+Luca Zhou, Bo Zhao, Rose Yu, and Emanuele Rodolà. Demystifying mergeability: Interpretable properties
+to predict model merging success. In ICML, 2026.
+Zhanpeng Zhou, Zijun Chen, Yilan Chen, Bo Zhang, and Junchi Yan.
+On the emergence of cross-task
+linearity in pretraining-finetuning paradigm. In ICML, 2024.
+12
+
+--- PAGE 13 ---
+A
+Additional Quantitative Results
+Table 7 reports the measurements behind statements in the main text that no other table covers, grouped
+by section.
+Table 7: Additional quantitative results, grouped by the main-text section they support. ViT-B/32, six-task
+suite unless noted.
+measurement
+value
+Section 2: related approaches
+single-task accuracy, fully linearized vs ordinary fine-tunes
+(six tasks)
+87.5 vs 93.8
+ranking all 57 task subsets by merged accuracy, one frozen
+build
+Spearman 0.88 ± 0.03
+ranking pairwise interference:
+gradient-mismatch bound,
+receiver-side term / full mismatch / our forecast
+0.66 / 0.34 / 0.75
+Section 3: forecast
+flip precision at α=0.2, 95% CI
+0.79, [0.72, 0.91]
+acc. MAE at α=1.0, forecast vs no change
+2.38 vs 4.70
+Section 4: anchor
+45◦crossing step, median (range) over 30 pair×seed curves
+16 (12.9–22.3)
+weight displacement at saturation (step 50), fraction of final
+≈20%
+response norm ratio, final vs initialization (median)
+0.97
+cosine of the two responses, sharing a top-32 output subspace
+0.11
+spread of cross-task angles at t=500, task vs random direc-
+tions
+sd 27◦vs 9◦
+Section 5: method
+smallest distance of a solved coefficient to the box
+0.48
+standalone task-wise selection by objective (set 0): hard-label
+CE / KL to soft labels / logit MSE / closed-form ridge
+80.7 / 80.6 / 75.0 / 69.3
+Section 6: experiments
+gain vs number of tasks, Spearman over 21 (T, set) points
+0.92
+AdaRank: held-out teacher-matching loss reduction / largest
+accuracy gain
+5–17% / 0.3
+AdaRank with 256 probes vs RegMean + LR-Merge (canon-
+ical eight)
+82.00 vs 83.59
+wrong-anchor correction, change on SVHN / GTSRB
+−24.5 / −7.9
+LR-Merge minus converged AdaMerging objective, Iso-C /
+Iso-CTS base (three sets)
++0.33 / +0.46
+wall-clock of those runs, LR-Merge vs AdaMerging objective
+≈950 s vs 3357–5610 s
+random search at matched wall-clock (∼580 candidates), mi-
+nus LR-Merge, six / grouped coefficients
+−2.6 / −5.1
+300 further exact teacher-matching steps from the LR-Merge
+solution
++0.20 ± 0.07
+DTD at 32 probes, entropy vs teacher matching
+47.8 vs 66.0
+reuse: build / per-query solve (RTX 8000)
+926 s / 5.4 s
+twenty queries: LR-Merge / per-configuration AdaMerging /
+exact matching
+1033 / 40,133 / 70,867 s
+fast AdaMerging (500 steps, bf16) vs RegMean + LR-Merge,
+canonical eight
+78.68 in 123 s vs 83.59 in 774 s
+Pythia-410M: Spearman with teacher-forced loss change /
+with free-generation degradation
+0.77 / 0.02
+Section 7: limitations
+one-JVP curvature estimate, Spearman with forecast failure
+0.991
+B
+Bounds, Convexity and the Low-Rank Identity
+Pairwise remainder.
+For v := ατB with ℓ:= ∥v∥2 and u := v/ℓ, let h(s) := zA(θA + s u), s ∈[0, ℓ],
+so ℓh′(0) = αJA(θA)τB is the forecast. Taylor’s theorem with integral remainder gives the forecast error
+13
+
+--- PAGE 14 ---
+exactly, and bounding the integrand by the worst output acceleration κA := sups∈[0,ℓ]∥h′′(s)∥2 gives
+zA(θA+v) −zA(θA) −JA(θA)v =
+Z ℓ
+0
+(ℓ−s) h′′(s) ds,
+
+
+zA(θA+v) −zA(θA) −JA(θA)v
+
+
+2 ≤1
+2κA ℓ2. (4)
+Merge paths.
+For a reference ϑ, candidate θ⋆, ∆:= θ⋆−ϑ and γ(s) := ϑ + s∆, zA(θ⋆) −zA(ϑ) =
+R 1
+0 JA(γ(s))∆ds.
+The K-node composite midpoint forecast
+1
+K
+PK
+k=1 JA(γ( 2k−1
+2K ))∆has error at most
+1
+24K2 sups∥φ′′′(s)∥2 = O(∥∆∥3
+2/K2) for φ(s) := zA(γ(s)) three times continuously differentiable. On six-
+way merges at α=0.3, going from one node to four raises drift cosine from 0.878 to 0.995 and cuts accuracy
+MAE from 3.97 to 0.35 points over six checkpoint sets.
+Convexity.
+For fixed target A and probe i the surrogate logits are affine,
+ bz(r)
+A (α)i,·
+⊤= bA,i + MA,i(α −
+a(r)), with bA,i := (zA(¯θ(r))i,·)⊤and j-th column of MA,i equal to
+ (JA(¯θ(r))vj)i,·
+⊤, vj the j-th correction
+direction (τt or Πgτt). Cross-entropy has logit Hessian Diag(p) −pp⊤⪰0, so each per-example term has
+Hessian M ⊤
+A,i[Diag(pA,i)−pA,ip⊤
+A,i]MA,i ⪰0, and the ridge adds 2λI: Fr is 2λ-strongly convex with a unique
+minimizer. The clamp is applied after the solve and is not part of the convex problem.
+Low-rank identity.
+For an orthonormal Uk spanning the leading output directions, U⊤
+k JA(¯θ)[Πgτt] =
+ JA(¯θ)⊤Uk
+⊤[Πgτt], where JA(¯θ)⊤Uk is k vector–Jacobian products for target A alone. Uk is found by a
+randomized range finder with q power iterations and oversampling p, for T(2q+2)(k+p) passes in all (q=1,
+p=5).
+C
+Receiver-Locality: Additional Measurements
+Deployed anchors.
+LR-Merge reads responses at a base merge far from every receiver (73±17 times ∥τA∥
+for RegMean) but nearly orthogonal to the task-vector span (projection fraction 0.015, per-unit-distance
+projection on τA −0.009), and 99.9% of its displacement from θ0 lies in the first two transformer blocks,
+where RegMean’s least-squares solve is ill-conditioned. Measured directly with forecast and realized drift
+both around ¯θ, the drift cosine is 0.858 ± 0.006 at δ=0.2 and 0.909 ± 0.017 at the typical solved correction
+magnitude. Interpolating Table 3 linearly in per-unit-distance projection, between the isotropic row (0.945
+at 0) and the span row (0.665 at 0.07), gives 0.909 at ¯θ’s 0.009, matching the measurement.
+Scope controls.
+A class-split control (two disjoint halves of CIFAR-100) and a from-scratch ResNet pilot
+place the anchor effect in fine-tuning of pretrained encoders, not in distribution shift.
+Onset details.
+Per-seed 45◦crossings on the primary receivers are 16.19/15.82/16.15. Until saturation the
+angle tracks weight displacement (Spearman +0.94 for t ≤50). Norm-matched random Gaussian directions
+cross at t ≈17.6 against ≈17.9 for task vectors. At t=500 cross-task angles spread to sd 27◦against ±9◦for
+random directions (Levene p < 10−3). MNIST and EuroSAT receivers cross at t ≈8.9 and 11.7 and plateau
+near 97◦and 75◦, and their θ0 forecast collapses from 0.83 to 0.07 while the current-anchor forecast reaches
+0.975. Along the straight segment θ0 + sτA the response rotates smoothly with s, so the checkpoint result is
+not an artifact of training time.
+Table 8: Drift cosine for a scaled receiver θ0 + βτA: forecast at the actual receiver / at θA / at θ0, mean over
+30 pairs and three probe seeds (seed spread ≤0.02). At β=1 the receiver is θA.
+β
+α=0.2
+α=0.4
+α=0.7
+α=1.0
+0.3
+0.83 / 0.42 / 0.29
+0.69 / 0.43 / 0.23
+0.51 / 0.45 / 0.15
+0.37 / 0.45 / 0.05
+0.5
+0.91 / 0.66 / 0.21
+0.82 / 0.63 / 0.20
+0.68 / 0.59 / 0.16
+0.56 / 0.55 / 0.10
+0.7
+0.94 / 0.83 / 0.15
+0.88 / 0.79 / 0.15
+0.77 / 0.73 / 0.14
+0.66 / 0.65 / 0.12
+1.0
+0.95 / – / 0.11
+0.91 / – / 0.12
+0.83 / – / 0.11
+0.74 / – / 0.11
+14
+
+--- PAGE 15 ---
+D
+Per-Set Results
+Table 9: Forecast and anchor gap over six independently fine-tuned checkpoint sets, 30 ordered pairs each
+at α=0.2. Last row: the canonical eight tasks, all 56 ordered pairs of one checkpoint set.
+checkpoint set
+cos @ θA
+cos @ θ0
+damage ρ
+acc. MAE (pp)
+0
+0.946
+0.124
+0.916
+0.13
+1
+0.954
+0.126
+0.925
+0.17
+2
+0.958
+0.107
+0.927
+0.16
+3
+0.946
+0.109
+0.916
+0.09
+4
+0.953
+0.132
+0.930
+0.13
+5
+0.936
+0.133
+0.916
+0.10
+mean ± sd
+0.949±0.008
+0.122±0.011
+0.922±0.006
+0.13±0.03
+canonical eight, 56 pairs
+0.975
+0.180
+0.946
+0.22
+Table 10: Wrong-anchor ablation (six-task, six checkpoint sets): responses read at the current anchor ¯θ(r)
+vs at θ0, all else fixed, in standalone selection and in the RegMean correction. The correction drop has
+t(5)=22.2.
+responses read at
+s0
+s1
+s2
+s3
+s4
+s5
+mean ± sd
+standalone selection
+current anchor ¯θ(r)
+80.65
+80.18
+80.72
+79.98
+80.83
+80.00
+80.39±0.38
+pretrained θ0
+73.77
+73.83
+73.80
+74.00
+74.65
+73.65
+73.95±0.36
+paired drop
+6.88
+6.35
+6.92
+5.98
+6.18
+6.35
+6.44±0.38
+correction of RegMean (base 87.49 ± 0.22)
+current anchor ¯θ(r)
+90.53
+90.68
+90.73
+90.23
+90.80
+90.52
+90.58±0.20
+pretrained θ0
+84.12
+83.67
+84.07
+84.45
+82.90
+83.03
+83.71±0.63
+paired drop
+6.41
+7.01
+6.66
+5.78
+7.90
+7.49
+6.88±0.76
+Table 11: Eight-task suite with CIFAR-10 in place of Cars, six checkpoint sets.
+base merger (8-task)
+base
++ours
+∆
+sets
+cost (s)
+RegMean
+83.10±0.25
+86.19±0.20
++3.09 ± 0.34
+6
+1685
+Iso-C
+85.92±0.22
+88.28±0.19
++2.36 ± 0.15
+6
+1700
+Iso-CTS
+86.18±0.46
+88.66±0.22
++2.47 ± 0.52
+6
+1688
+TIES
+73.62±0.44
+80.62±0.65
++7.00 ± 0.31
+6
+1693
+Table 12: Average accuracy vs number of merged tasks T on the eight-task suite (tasks added in the order
+MNIST, SVHN, GTSRB, EuroSAT, DTD, CIFAR-10, RESISC45, SUN397), mean±sd over three checkpoint
+sets; task arithmetic at α=0.3, and p from a paired test of the correction against its base.
+T
+task arithmetic
+RegMean base
+RegMean + ours
+gain
+p
+2
+90.50±0.39
+98.23±0.21
+98.28±0.15
++0.05 ± 0.17
+0.67
+3
+86.06±0.48
+97.09±0.16
+97.41±0.19
++0.32 ± 0.24
+0.15
+4
+81.73±0.25
+96.18±0.21
+97.03±0.21
++0.85 ± 0.35
+0.052
+5
+75.23±0.12
+88.82±0.20
+91.05±0.15
++2.23 ± 0.34
+0.0077
+6
+75.80±0.15
+87.37±0.25
+90.65±0.10
++3.28 ± 0.35
+0.0037
+7
+75.77±0.29
+86.53±0.10
+89.98±0.15
++3.45 ± 0.25
+0.0018
+8
+73.28±0.45
+82.98±0.19
+86.29±0.08
++3.31 ± 0.23
+0.0015
+15
+
+--- PAGE 16 ---
+Table 13: Per-budget values behind Figure 3A, checkpoint sets 0–2. RegMean@b is built from the same b
+probes that LR-Merge uses, and AdaMerging is standalone. Building RegMean adds under 5 s.
+probes
+RegMean@b
++ LR-Merge
+AdaMerging
+gap
+LR / Ada (s)
+32
+86.75±0.22
+88.47±0.94
+82.86±1.08
++5.61
+130 / 2378
+64
+87.18±0.25
+89.18±0.61
+84.42±0.99
++4.76
+246 / 3416
+128
+87.27±0.19
+90.18±0.18
+85.14±0.75
++5.04
+480 / 3435
+256
+87.35±0.26
+90.
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (61333 total chars) ...]
+
+ents,
+one or two rounds, per-task gating, 256 or 512 probes), selected by held-out teacher-matching loss, gains at
+most 0.3 points.
+DOGE.
+Adaptive projective gradient descent (Wei et al., 2025) with AdaMerging-style coefficients on the
+same 256 probes per task reaches 88.73 ± 0.18, and LR-Merge raises it to 89.53 ± 0.32. With 32 probes per
+task the gain disappears (−0.81 ± 0.98, not significant).
+Full test sets.
+Re-evaluating the six-task models of checkpoint set 0 on the complete official test sets
+changes each average by at most 0.65 points and no ordering (RegMean 87.74, with LR-Merge 90.99, Iso-C
+88.76, with LR-Merge 91.35).
+Language-model arm.
+RoBERTa-base with rank-8 LoRA on three GLUE tasks, and Pythia-410M/1.4B
+with rank-16 LoRA. Forecasts use held-out teacher-forced token blocks and target the full token-by-
+vocabulary logit displacement. At 1.4B, one JVP takes 14.6 s and 20 GB against 6.2 s and 5.5 GB for a
+forward pass (about 2.4 forward passes), and exact teacher matching needs 1227 s to converge. RoBERTa
+uses SST-2, MRPC and QNLI, with LoRA rank 8, α=16 on the query and value projections, AdamW, learn-
+ing rate 10−4, 1000 steps of batch 32, maximum length 128. Pythia-410M: math (GSM8K), code (MBPP),
+French (opus_books en–fr), question answering (SQuAD v1.1) and topic (AG News), with LoRA rank 16,
+α=32 on the attention and MLP projections, AdamW, learning rate 10−4 with cosine decay, 800 steps of
+batch 8, 256-token packed blocks. Forecasts use 64 held-out probe blocks per task, and each correction draw
+fits on 16 blocks and evaluates on 16 disjoint blocks. Pythia-1.4B: the two ordered pairs math↔French at
+α=0.3.
+Table 17: Pythia-410M/LoRA correction, mean±sd over three probe/optimizer draws (one LoRA fine-tune,
+teacher-forced held-out metrics). Both methods beat the base (p=0.006 NLL, p=0.0015 token accuracy),
+and oracle stopping steps differ across draws (500/50/100).
+arm (Pythia-410M/LoRA, five tasks)
+held-out NLL
+top-1 token acc. (%)
+wall (s)
+base merge (TA α=0.3)
+2.1154±0.0208
+57.10±0.49
+–
+LR-Merge (ours)
+2.0895±0.0225
+57.83±0.51
+78
+exact TM at ours’ budget
+2.0935±0.0213
+57.89±0.52
+≤78
+exact TM, oracle best step
+2.0924±0.0222
+57.88±0.53
+–
+exact TM, final (1000 steps)
+2.1059±0.0228
+57.85±0.48
+1227
+F
+Reproducibility Details
+Table 18: Task suites and checkpoints (ViT-B/32 unless noted).
+suite
+tasks
+checkpoints; used in
+six-task
+MNIST,
+SVHN,
+GTSRB,
+EuroSAT,
+DTD,
+CIFAR-10
+ours, six sets (one on B/16, L/14);
+Sections 3–6
+eight-task
+six-task + RESISC45, SUN397
+ours, six sets; Tables 11, 12
+canonical eight
+MNIST, SVHN, GTSRB, EuroSAT, DTD, Cars,
+RESISC45, SUN397
+ours, three sets: Tables 4, 5; released
+(Ilharco et al., 2023):
+AdaRank, fast
+AdaMerging
+14 tasks
+canonical eight + CIFAR-100, STL-10, Flowers102,
+Oxford-IIIT Pet, PCAM, FER2013
+released (Wang et al., 2024), one set
+20 tasks
+14 tasks + EMNIST, CIFAR-10, Food-101, Fashion-
+MNIST, Rendered SST-2, KMNIST
+released (Wang et al., 2024), one set
+Splits.
+Each task uses 256 unlabeled probes for JVPs, forecasting and coefficient selection, and an index-
+disjoint 1000-example evaluation split, and probe seeds vary independently of fine-tuning seeds. Released
+17
+
+--- PAGE 18 ---
+14/20-task checkpoints match their published accuracies within 0.11 points. Standard deviations over six
+checkpoint sets are sample deviations, while three-set controls report population deviations.
+Fine-tuning.
+AdamW, learning rate 10−5, weight decay 0.1, batch size 128, 2000 iterations, cosine decay,
+frozen zero-shot text heads, and the non-QuickGELU OpenAI-weight CLIP variant of open_clip. Tangent-
+space fine-tunes use the same settings.
+JVPs.
+Forward-mode automatic differentiation in evaluation mode, with no full Jacobians or per-example
+gradients.
+The math scaled-dot-product-attention backend is used because the fused backend does not
+support forward-mode derivatives. Software: PyTorch 2.8.0 (CUDA 12.8) and open_clip 3.3.0. Merged
+parameters are evaluated with functional_call, without building new modules.
+LR-Merge.
+Ridge λ = 0.01, Adam with learning rate 0.01 for 800 steps (task-wise and grouped correction)
+or 1500 steps (grouped standalone selection). Initial coefficients 0 for corrections and 0.3 for standalone
+selection, box [−1, 1.5] for corrections and [0, 1.5] for selection, two rounds. Within [−0.5, 1.0] to [−1, 3] the
+box changes no coefficient and no accuracy, while a sign-constrained [0, 1.5] box clips 46% of coordinates and
+costs 0.85 ± 0.37 points. Reported cost covers both builds, the solver and re-anchoring, and pseudo-labels
+are computed once.
+Base mergers.
+Task arithmetic: θ0 + α P
+t τt with α=0.3. RegMean (Jin et al., 2023): per linear layer,
+W = (P
+t WtGt)(P
+t Gt)−1 with input Gram matrices Gt computed on each task’s 256 probes through its own
+fine-tuned model, off-diagonal reduction γ=0.9 and ridge 10−2. Other parameters (LayerNorm, embeddings,
+biases) are averaged. Because nn.MultiheadAttention calls its output projection functionally, a forward
+hook on that module never fires, so we route the attention context through the module (verified equivalent
+to 10−5) so that the 12 output projections also receive the RegMean solve, and the reported RegMean bases
+use this fix. Iso-C and Iso-CTS (Marczak et al., 2025): ports of the official code (isotropic spectrum per 2-D
+weight, Iso-CTS with common-subspace fraction 0.8), with the global scale chosen from {0.1, 0.2, . . . , 3.0} by
+average accuracy on the labeled probes (early stopping after three non-improving steps), as in the authors’
+protocol but with our probes as the validation split. TIES (Yadav et al., 2023): keep the top 20% of |τt|
+per task, elect signs, average agreeing entries, with the scale chosen from {0.4, 0.7, 1.0, 1.3} by labeled probe
+accuracy, as for Iso-C and Iso-CTS. DOGE (Wei et al., 2025): adaptive projective gradient descent with
+AdaMerging-style coefficients on the same 256 probes per task. AdaRank (Lee et al., 2026): official CART
+configuration (Appendix E).
+Comparison optimizers (Table 5).
+All use the same base, the same grouped T × G coefficients on the
+task vectors (G=13), the same 256 unlabeled probes and pseudo-labels, and the same 1000-example evalu-
+ation split. Exact teacher matching: cross-entropy to the pseudo-labels through the real merged network,
+Adam (learning rate 10−3) from zero coefficients, one batch of 64 probes per task per step, 2000 steps, ac-
+curacy logged at 100, 200, 300, 500, 1000, 1500, 2000 steps (the matched-budget point is read off this curve).
+AdaMerging objective on the same base: identical, with prediction entropy in place of cross-entropy. Random
+search: coefficient vectors drawn uniformly in the correction box [−1, 1.5], each scored by the teacher-
+matching objective on the real merged network, best kept, until the wall-clock budget (952 s, LR-Merge’s)
+is spent. Coordinate descent: cycle over coordinates, line-search each on 5 evenly spaced values in the same
+box with the others fixed, same objective and budget. Selection in both uses no labels, and held-out accuracy
+is computed once for the selected point. AdaMerging (standalone): entropy descent (Adam, learning rate
+10−3, batch 64, initialization 0.3) on the same unlabeled probe pool as LR-Merge. Costs exclude single-task
+fine-tuning, shared by every method.
+Forecast experiments.
+Pairwise forecasts (Tables 1, 3) evaluate α ∈{0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0} on
+all 30 ordered pairs, each probe seed redrawing the probe and evaluation splits on the same checkpoints.
+Full-merge forecasts (Table 2) take the merged model θM of each base merger, set δ = θM −θA for each
+receiver, and compare sJA(θA)δ with zA(θA + sδ) −zA(θA), and one JVP covers every s, since the forecast
+is linear in s. The two-JVP column uses the midpoint rule at s ∈{1/4, 3/4}.
+18

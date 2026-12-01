@@ -1,0 +1,1927 @@
+--- PAGE 1 ---
+EDiS
+EDIS: EDGE DISJOINT SUBGRAPH SPARSIFICATION
+FRAMEWORK FOR GRAPH NEURAL NETWORKS
+Sai Karthik Navuluru1, Siddhartha Shankar Das2, Franck Dernoncourt3, S M Ferdous4,
+Ryan A. Rossi3, Nesreen K. Ahmed5, Baris Coskunuzer1, Alex Pothen6, Lakshman
+Tamil1, Mahantesh M Halappanavar2
+1University of Texas at Dallas
+2Pacific Northwest National Laboratory
+3Adobe Research
+4University of North Carolina at Charlotte
+5Cisco
+6Purdue University
+ABSTRACT
+Sparse training of Graph Neural Networks (GNNs) mitigates message-passing and memory bottlenecks, yet existing paradigms present a fundamental tradeoff: fixing a single sparse graph across training locks the architecture into a static topology, whereas dynamic per-epoch resampling often incurs costly online graph recomputation. We introduce EDiS (Edge-Disjoint Subgraph sparsification framework), a framework that decouples one-time structural extraction from per-epoch graph composition. EDiS partitions the input graph once into persistent, cacheable edge-disjoint subgraphs and repeatedly recombines them into distinct training graphs under exact per-epoch edge-budget constraints across arbitrary retention ratios ρ. In our default instantiation, feature-based cosine scores guide the extraction of successive maximum-score covering forests (MaxCF), providing connectivity-preserving backbones from residual edges. Theoretical analysis shows that the cached decomposition preserves high-score cuts deterministically, while composed training graphs satisfy a selector-agnostic conditional bound on cut survival. Evaluated on 19 diverse benchmarks spanning homophilic, heterophilic, and large-scale graphs against 17 baseline methods under controlled edge budgets, EDiS-Lite achieves the highest mean benchmark accuracy/ROC-AUC and lowest average rank among ranked techniques. Matched-budget ablations confirm that structural grouping and epoch-to-epoch structural variation provide the primary performance gains under tight edge constraints.
+
+1
+INTRODUCTION
+Graph neural networks (GNNs) propagate information along the edges of the graph (Kipf & Welling,
+2017), which determines the amount of information computed, exchanged, and stored at each epoch
+during training of the GNN. Sparsifying the graph, by selectively removing edges, can therefore
+reduce the computational costs (Chen et al., 2021), but adds a different cost of deciding which edges
+to keep (or remove). In some sampling-based methods, this cost dominates training itself. For
+example, on Reddit, a graph with 233K nodes and 11.6M edges, the sampling-based method AS-
+GCN (Huang et al., 2018) spends 20.7 seconds per epoch for sampling neighbors, versus 3.5 seconds
+for the forward and backward pass (Zeng et al., 2020). Thus, a sparsified graph does not guarantee
+economical training if the graph must be rebuilt frequently.
+One option is to build a sparse graph once and reuse it every epoch to amortize the cost of sparsifi-
+cation. However, this also locks the GNN into the same set of edges for the entire training run (Chen
+et al., 2021; Seo et al., 2024). Another option is to change the sparse graph over time using different
+approaches such as repeated subgraph sampling in GraphSAINT (Zeng et al., 2020), incrementally
+grown spanning subgraph in SpanGNN (Gu et al., 2024), or computing a fresh random spanning
+tree at each epoch in GERN (Bonchi et al., 2025). While these methods show the value of varying
+sparse views during training, each couples graph variation to a particular sampling or structural-
+update mechanism at a fixed sparsity level. To the best of our knowledge, existing methods do not
+formulate the problem as a persistent, edge-disjoint structural library that is built once and efficiently
+recombined into different sparse graphs during training. This leads to an important question: Can
+we extract graph structure once and reuse it to cheaply generate many different training graphs with
+specific edge-budget constraints?
+1
+arXiv:2610.09059v1  [cs.LG]  6 Oct 2026
+
+--- PAGE 2 ---
+EDiS
+EDiS (Edge-Disjoint Subgraph sparsification framework) addresses this question by turning edge-
+disjointness from a one-off computational step into a cacheable training paradigm. It decomposes
+the original graph into persistent and non-overlapping structural subgraphs only once. It then re-
+peatedly recombines them into training graphs with edge-budget constraints across epochs and re-
+tention ratios, without recomputing the decomposition. In our default setup, subgraphs are succes-
+sive connectivity-preserving sparse backbones, extracted from residual edges and cached before the
+GNN training begins.
+While GNN architecture, parameters, and training objectives remain the same, the sparse message-
+passing graph changes across epochs. For example, a 30% edge budget does not mean the model is
+stuck with the same 30% of edges for the entire run, but that it processes 30% of edges per epoch,
+while different epochs are exposed to different parts of the original graph (Figure 1).
+Input graph G
+EDiS
+Fixed budget: B = 6 edges
+G(1)
+B
+G(2)
+B
+G(3)
+B
+G(4)
+B
+Figure 1: EDiS generates sparse train-
+ing graphs under a fixed edge budget.
+EDiS has three main components: edge scoring, structural
+extraction, and budgeted composition. While the first two
+are a one-time computation, budgeted composition is re-
+peated at every epoch with specific edge-budgets. Edge
+scores rank connections, a residual selector groups them
+into cacheable subgraphs, and composition selects a train-
+ing graph from those subgraphs. The subgraphs in extrac-
+tion are disjoint, but edges can be repeated over time in the
+composed graphs (G(t)
+B ).
+Our default algorithm pairs feature-based cosine scores
+with successive maximum-score covering forests. The first
+forest provides a high-score, connectivity-preserving backbone of the original graph, and once these
+edges are removed, later forests span the connected components of the residual graph using previ-
+ously unused edges. During training, the stored subgraphs are sampled with score-dependent priority
+and combined until the target budget is reached, trimming excess edges and filling any shortfall from
+the residual pool (detailed in Section 3).
+EDiS is not tied to one scoring or selection function: edge scoring and residual selection functions
+are modular, so any combination shares the same edge-budget-constrained procedure (Section 3).
+Separating extraction from composition also clarifies what we can guarantee: for maximum-score
+residual forests, stored prefixes preserve score-threshold cut certificates, and since a single epoch’s
+graph may omit or trim these forests, we separately characterize conditional edge retention and
+fixed-cut survival under composition for any residual selector. Matched-budget ablations provide
+empirical evidence that structural grouping and epoch resampling contribute to predictive perfor-
+mance (Section 4.3).
+We evaluate EDiS against 17 baselines on 19 datasets spanning homophilic, heterophilic, and
+large-scale graphs, separating sparse-graph inference (EDiS-Lite) from full-graph inference (EDiS-
+Full), while isolating structural decomposition, epoch resampling, selector choice, and edge scoring
+through matched-edge-budget ablations. At 30% retention, EDiS-Lite achieves the highest mean
+benchmark score among ranked methods (average rank 2.53, gap 1.25 points), while EDiS-Full
+serves as a reference (Section 4). Cacheable subgraphs and graph variation give the largest gains at
+tight edge-budgets, while fixed graphs or simpler sampling remain competitive elsewhere.
+Our contributions are as follows.
+• A cacheable, edge-budget-agnostic graph decomposition: EDiS extracts structural subgraphs
+once, then recomposes them into training graphs with edge-budget constraints across epochs and
+sparsity levels, without rerunning extraction or changing the GNN architecture or loss.
+• A novel, selector-agnostic composition procedure: To the best of our knowledge, EDiS is the
+first method to separate extraction from composition: composition is independent of the extraction
+methods that build the subgraphs (e.g., maximum spanning forests or random selection).
+• A combinatorial analysis of the sampler: For maximum-score residual forests, we prove score-
+aware cut preservation for the stored decomposition; for any residual selector, we characterize
+conditional retention and high-score cut survival in the composed graph.
+• A controlled empirical study of structural reuse: Matched-edge-budget experiments across 17
+baselines and 19 datasets test whether a cacheable structural decomposition and epoch variation
+justify their construction cost.
+2
+
+--- PAGE 3 ---
+EDiS
+2
+RELATED WORK
+Existing methods either decide which part of the graph to use every step, or decide once and fix
+the graph beforehand via sparsification. EDiS sits between these two settings, deciding once but
+still varying the graph every epoch. It builds a cacheable edge-disjoint structural library once, then
+composes an exact-budget graph at each epoch. This section relates EDiS to four lines of work.
+Sampling-based GNN training.
+Neighbor sampling bounds neighbors per node (Hamilton et al.,
+2017). Layer-wise sampling instead scores whole node layers (Chen et al., 2018), and LADIES
+conditions each layer on the layer above it to stay connected (Zou et al., 2019). Subgraph methods
+sample subgraphs directly (Chiang et al., 2019) or correct the resulting bias (Zeng et al., 2020),
+and attribute-guided sampling prioritizes edges by similarity and diversity (Das et al., 2024). All of
+these resample the full topology at every step, rather than keeping an altered one. Other work avoids
+resampling by caching past embeddings (Fey et al., 2021), quantizing or compressing activations
+(Ding et al., 2021; Liu et al., 2022), repartitioning across workers (Wan et al., 2022), or compensating
+for missing cross-partition messages (Shi et al., 2023). EDiS instead organizes the topology once
+and reuses precomputed subgraphs under an explicit edge-budget, rather than resampling every step.
+Graph sparsification.
+A large family of methods target edge removal before training begins,
+which includes degree- and similarity-based heuristics (Hamann et al., 2016; Satuluri et al., 2011;
+Liu et al., 2023), spectral and distance-preserving sparsifiers (Spielman & Srivastava, 2008; Peleg
+& Schäffer, 1989), and cut sparsifiers built by repeatedly extracting a maximum spanning forest
+(Benczúr & Karger, 1996; Forster & de Vos, 2023). In contrast, some methods learn which edges
+to retain jointly with graph learning (Chen et al., 2021; Seo et al., 2024; Zhang et al., 2024; Das
+et al., 2026; Zhang et al., 2025). However, no single method effectively preserves multiple graph
+properties of interest well (Chen et al., 2023). EDiS employs similar sparsification principles, such
+as degree-, neighbor/similarity-, spanner-, and forest-based residual selection, and its composition
+step treats them identically regardless of the method used to build the library.
+Stochastic topology variation.
+DropEdge (Rong et al., 2020) and dropout-induced subgraphs
+(Luo et al., 2025) vary the topology by removing edges independently at random at each epoch.
+Other methods instead learn edge predictors (Chen et al., 2025) or stabilize message passing under a
+changing structure (Lee et al., 2025). These structures overlap substantially across epochs and carry
+no edge-budget or structural guarantee. By contrast, EDiS’s epoch-to-epoch variation comes from
+a controlled, cacheable partition rather than independent per-edge noise.
+Cacheable edge-disjoint decomposition.
+A few methods train over a sequence of sparse struc-
+tures. For example, SpanGNN (Gu et al., 2024) trains on grown subgraphs and GERN (Bonchi
+et al., 2025) trains on random spanning trees, but neither is persistent. Prior edge-disjoint methods
+use disjoint structures as sampled or sequential objects, not as a persistent, budget-agnostic decom-
+position recomposed into exact-budget graphs across epochs and retention ratios. To the best of our
+knowledge, EDiS is the first approach to decouple one-time extraction from per-epoch composition,
+so it stays cached and reused throughout training. Appendix B (Table 4) compares these methods by
+budget, reusability, exposure, and disjointness. Appendix J adds quantitative comparisons against
+SpanGNN and GERN, and discusses our attempted AGS-GNN evaluation.
+3
+EDIS: A STRUCTURED SPARSIFICATION FRAMEWORK
+Sparse GNN training poses a tradeoff between computational cost and graph coverage. While
+reusing a sparse graph built once for the entire training is cheap, it significantly limits learning
+by fixing the graph structure for every epoch. Thus, changing the sparse graph over time exposes the
+GNN to more of the original topology. However, rebuilding from scratch at every epoch can make
+sparsification as expensive as the training it was meant to speed up.
+EDiS addresses this tradeoff using two main components: Decomposition, a one-time step that
+builds the cached structural library; and Composition, a per-epoch step that composes a graph from
+the library. We extract structural information once, organize it into cacheable edge-disjoint sub-
+graphs, and recombine them into an exact-budget graph each epoch. The GNN then processes only
+a fixed number of edges at a time, while seeing many structured subsets of the graph. The same
+3
+
+--- PAGE 4 ---
+EDiS
+(a) Precomputation (once)
+Input graph
+G = (V; E; X)
+Edge scores
+Original weights
+or
+suv = f(xu; xv)
+Decomposition
+selector F
+extract / remove
+repeat
+Cached library D
+E1
+w1
+E2
+w2
+EK
+wK
+Eres
+⋯
+(b) GNN training (each epoch t)
+Composition
+»t
++
+Compose(D; B; »t)
+Combine
+trim / fill
+B = d½me
+Sparse views
+G(t)
+B
+jE(t)
+B j = B
+One view per epoch
+Shared GNN
+Loss
+L
+Update weights
+Next epoch (t+1): resample from cached D
+Figure 2: Overview of the EDiS pipeline.
+GNN parameters are trained throughout, and only the sparse message-passing graph varies across
+epochs, illustrated in Figure 2.
+3.1
+ONE GNN, MANY SPARSE VIEWS
+Let G = (V, E, X) be an undirected graph with n nodes, m edges, and node features X. An edge-
+retention ratio ρ ∈(0, 1] sets the training budget B = ⌈ρm⌉, the maximum number of edges used
+for a given epoch. EDiS does not pick one B-edge graph and train on it for the whole run. Instead,
+the same GNN trains on a sequence of different sparse graphs, a different one for each epoch t,
+G(t)
+B =
+ V, E(t)
+B , X
+
+,
+|E(t)
+B | = B,
+(1)
+where E(t)
+B is freshly composed each epoch.
+The GNN’s parameters are shared across all epochs, and a GCN layer at epoch t still uses
+Hℓ+1 = σ
+
+bA(t)
+B HℓWℓ
+
+,
+H0 = X,
+where only the sparse adjacency bA(t)
+B changes from epoch to epoch, while the learned weights
+Wℓare updated through backpropagation. Over T epochs, the total number of distinct edges seen,
+ST
+t=1 E(t)
+B
+, can therefore be much larger than B, even though each epoch is limited by B.
+The challenge is to generate new sparse graphs without rerunning extraction for each epoch. EDiS
+splits the method into two stages, a one-time decomposition (parametrized by edge score s and
+residual selector F, defined next), and an efficient per-epoch composition.
+D = Decompose(G; s, F),
+E(t)
+B = Compose(D, B; ξt).
+(2)
+The decomposition D is computed once, and each epoch then needs only randomness ξt to compose
+a new B-edge graph from it. This composition is not adapted by the GNN loss, since the edge
+scores, subgraphs, and weights it draws on are all fixed before training begins.
+3.2
+ONE-TIME STRUCTURAL DECOMPOSITION
+Each original edge e = (u, v) gets a fixed score se, with higher scores preferred by the selector. Our
+default score is a shifted cosine similarity between endpoint features,
+suv = 1
+2
+
+1 +
+x⊤
+u xv
+∥xu∥2 ∥xv∥2
+
+.
+(3)
+4
+
+--- PAGE 5 ---
+EDiS
+Thus, the default score also depends on both the node features and graph topology. In Section 4 we
+evaluate other scoring methods. Scores alone, however, do not decide the subgraphs. A residual
+selector F picks one subgraph at a time from remaining edges, mapping it to a subset at round k,
+Ek = F
+ V, E(k−1)
+rem
+, s
+
+⊆E(k−1)
+rem
+.
+(4)
+The selector may use s or ignore it entirely, and need not return a forest or a fixed edge count. EDiS
+treats all selectors the same way during training, supporting degree-based, neighbor-based, spanner,
+and random selectors (detailed in Appendix F.1).
+Our default selector, Fmax, groups edges into structural subgraphs rather than picking high-score
+edges one at a time. At each round, it extracts a maximum-score covering forest (MaxCF) from the
+remaining edges. At round k,
+Ek = Fmax
+ V, E(k−1)
+rem
+, s
+
+∈
+arg max
+F covering forest
+X
+e∈F
+se,
+E(k)
+rem = E(k−1)
+rem
+\ Ek.
+(5)
+Extraction stops when the per-round limit is reached, the coverage target is met, or no edges remain,
+giving K subgraphs. These choices are fixed once, independent of B. This independence, rather
+than the absence of choices, is what budget-agnostic means in this context. The first subgraph E1
+is thus a high-score, connectivity-preserving backbone. After removing those edges, E2 gives an
+alternative backbone from remaining edges, and so on. The result is an edge-disjoint collection,
+E = E1 ⊔· · · ⊔EK ⊔Eres,
+(6)
+where Eres holds any edges not assigned to a stored subgraph. Each subgraph also receives a weight,
+wk = max
+nP
+e∈Ek se, ε
+o
+,
+(7)
+so wk is the subgraph’s total score, floored at a small ε > 0 to keep sampling weights strictly
+positive. This floor is not a maximum over individual edges, so wk always reflects the subgraph’s
+aggregate score, not that of any single edge. The subgraphs, weights, and residual pool are computed
+once and stay fixed.
+3.3
+AN EXACT-BUDGET GRAPH AT EVERY EPOCH
+At epoch t, EDiS decides which subgraphs to include, and in what order, by drawing a weighted
+random ordering without replacement. If Rr is the set of subgraphs still available before draw r,
+π(t) = (k1, . . . , kK),
+Pr(kr = k | Rr) =
+wk
+P
+j∈Rr wj
+.
+(8)
+Higher-weighted subgraphs are thus more likely to appear early, but no fixed order is imposed. We
+weight by total score, not average score. We add subgraphs one at a time in this order, stopping
+once the edge count reaches or surpasses B. If it overshoots B, we remove edges starting with the
+lowest-weighted subgraph. Each low-weight subgraph is removed in full until the remaining excess
+is smaller than the next subgraph, which is then trimmed by that amount and kept. At most one
+subgraph ends up partially trimmed. Every higher-weighted subgraph remains in its entirety. If
+instead there is a shortfall, it is filled uniformly from Eres. Either way, the result satisfies
+|E(t)
+B | = B.
+(9)
+A deterministic alternative that always takes the top subgraphs will repeat the same subgraphs for ev-
+ery epoch, thus collapsing the epoch-to-epoch diversity that drives most of EDiS’s gain at tight bud-
+gets (Appendix E.6, Appendix I.8). Exact construction and boundary cases appear in Appendix C.5.
+A worked example in Appendix D shows different selectors producing different subgraphs that still
+compose into the same edge budget. At small budgets, one high-weight subgraph may already fill
+B, so variation comes mainly from trimming within that subgraph, not the choice of subgraph itself.
+As B grows and several subgraphs are needed, epoch-to-epoch variation increasingly comes from
+the differences at the subgraph-level.
+The distinction from a fixed sparsifier matters. A one-shot method trains the GNN on the same set
+of edges every epoch,
+EB, EB, . . . , EB,
+(10)
+5
+
+--- PAGE 6 ---
+EDiS
+whereas EDiS trains the same GNN on a different graph at each epoch,
+E(1)
+B , E(2)
+B , . . . , E(T )
+B .
+(11)
+EDiS thus pairs sparse per-epoch computation with exposure to many structured views of the graph.
+Under the implementation conditions of Appendix F.2, per-epoch composition scales with B and K
+rather than m, so decomposition costs amortize across epochs and budgets.
+3.4
+STRUCTURAL PRESERVATION FOR DECOMPOSITION AND COMPOSITION
+Since composition can omit or trim subgraphs for a smaller budget, the structural guarantees for the
+cached decomposition D may not hold for the composed graph E(t)
+B , which is processed by the GNN
+at each epoch. We therefore analyze these two objects separately.
+Both guarantees below concern cuts carrying many high-score edges, so we index by a score thresh-
+old τ. Let Uk = E1 ∪· · · ∪Ek, and let E≥τ = {e ∈E : se ≥τ}, G≥τ = (V, E≥τ), and
+Uk,≥τ = Uk ∩E≥τ. For a nontrivial node set S ⊊V and graph H, δH(S) denotes the edges of H
+crossing the cut induced by S.
+The stored decomposition.
+MaxCFs satisfy a bottleneck property (Fact 1). Together with the
+successive-forest cut certificate (Fact 2), which yields the guarantee below.
+Theorem 1 (Score-threshold cut preservation). If each subgraph is a MaxCF of the current residual
+graph, then for every completed round 1 ≤k ≤K, threshold τ, and a nontrivial cut S,
+δUk,≥τ (S)
+ ≥min
+
+k, |δG≥τ (S)|
+	
+.
+(12)
+(Proof and top-k corollary are in Appendices E.2–E.3). Informally, cuts that mattered in G retain
+crossing edges once enough subgraphs are kept. This holds for the default covering-forest selector.
+The composed training graph.
+Once B < |UK|, the sparse-budget regime this paper targets, E(t)
+B
+need not contain any Uk. We therefore bound retention for the composed graph directly, conditioning
+on the sampled subgraph order π(t). Index the residual edge set as k = 0 alongside the K stored
+subgraphs. Let θk be set k’s retained fraction after trimming and xk(S, τ) its edges crossing S with
+score at least τ.
+Theorem 2 (Conditional retention under composition). Condition on the subgraph order π(t) and
+trim each subgraph uniformly at random to its retained size. For any nontrivial cut S and threshold
+τ, the probability that the composed edge set E(t)
+B keeps a high-score edge crossing S satisfies
+Pr
+
+E(t)
+B ∩δG(S) ∩E≥τ ̸= ∅
+ π(t)
+≥1 −exp
+ 
+−
+K
+X
+k=0
+θk xk(S, τ)
+!
+.
+(13)
+(Proof and the expected-retention identity are detailed in Appendix E.5.) Informally, a cut with
+enough high-score edges is unlikely to be fully severed, so the message-passing channel across
+it usually survives composition too, though no single subgraph’s survival is guaranteed. Unlike
+Theorem 1, this bound is selector-agnostic, needing only a uniform trim within each subgraph, not
+forest structure, but it gives no guarantee that G(t)
+B stays connected at any fixed B (Appendix E.5).
+Together, Theorems 1 and 2 deliberately decouple two guarantees typically bundled together, each
+scoped to where it holds. The stored decomposition carries a strong, selector-specific certificate
+established once at extraction time. The composed graph instead carries a selector-agnostic bound
+that holds for any selector, trading certificate strength for that generality, which is exactly what lets
+EDiS swap selectors freely.
+4
+EXPERIMENTAL RESULTS
+4.1
+EXPERIMENTAL SETUP
+We perform empirical evaluation on 19 benchmark datasets (six heterophilic, eight homophilic, and
+five large-scale) and node-classification as the task, which is similar in spirit to Luo et al. (2024).
+6
+
+--- PAGE 7 ---
+EDiS
+Method
+Cora
+CiteSeer
+Amazon
+Photo
+WikiCS
+Amazon
+Comp.
+Coauthor
+CS
+PubMed
+Chameleon
+Squirrel
+Minesweeper
+Ref.
+MLP (No graph)
+60.14 ±2.62
+57.00 ±1.13
+92.16 ±0.24
+73.10 ±0.19
+86.99 ±0.39
+95.11 ±0.05
+69.82 ±1.86
+36.59 ±3.32
+39.77 ±1.59
+51.34 ±0.77
+Spanning Tree
+80.86 ±1.17
+70.50 ±0.64
+92.46 ±0.12
+75.05 ±0.23
+89.76 ±0.30
+94.68 ±0.14
+80.40 ±0.99
+34.72 ±2.81
+36.93 ±1.58
+70.73 ±0.21
+Full GCN
+84.26 ±0.66
+72.50 ±0.36
+95.95 ±0.14
+80.57 ±0.06
+93.70 ±0.31
+95.61 ±0.36
+80.76 ±0.55
+44.67 ±3.84
+44.79 ±1.82
+97.49 ±0.18
+EDiS-Full (Ours)
+84.08 ±0.83
+70.88 ±0.78
+96.14 ±0.19
+80.39 ±0.29
+93.59 ±0.05
+95.98 ±0.15
+80.20 ±0.46
+43.13 ±2.53
+43.26 ±2.43
+82.62 ±1.09
+Topology-guided
+Random
+73.40 ±0.51
+65.86 ±0.95
+94.38 ±0.16
+77.04 ±0.63
+91.05 ±0.15
+94.71 ±0.04
+74.26 ±0.62
+37.85 ±3.35
+40.90 ±1.70
+72.39 ±1.04
+Rank Deg.
+76.34 ±0.78
+65.10 ±0.24
+93.79 ±0.05
+76.13 ±0.53
+88.04 ±0.28
+94.68 ±0.06
+76.38 ±0.46
+40.35 ±3.82
+40.17 ±1.89
+71.09 ±0.21
+Local Deg.
+73.52 ±0.47
+64.76 ±0.84
+94.49 ±0.03
+75.69 ±0.48
+89.28 ±0.33
+94.93 ±0.22
+77.32 ±1.08
+41.37 ±2.59
+41.80 ±1.66
+72.53 ±1.15
+Forest Fire
+71.98 ±0.39
+63.82 ±1.05
+95.40 ±0.22
+79.20 ±0.58
+92.57 ±0.12
+94.67 ±0.33
+73.46 ±0.85
+41.28 ±1.96
+43.15 ±1.90
+70.76 ±0.29
+G-Spar
+72.02 ±1.05
+64.28 ±0.57
+93.42 ±0.37
+74.91 ±0.39
+91.02 ±0.21
+94.78 ±0.08
+73.48 ±0.90
+38.62 ±4.13
+39.77 ±1.57
+78.97 ±0.51
+L-Sim
+75.18 ±0.72
+66.06 ±0.42
+94.88 ±0.13
+78.71 ±0.96
+93.04 ±0.07
+95.02 ±0.29
+76.98 ±0.74
+39.71 ±3.97
+39.23 ±2.38
+77.17 ±0.41
+SCAN
+71.38 ±0.67
+64.54 ±0.37
+94.01 ±0.22
+75.08 ±0.44
+91.60 ±0.18
+95.09 ±0.02
+74.32 ±0.50
+36.05 ±3.41
+39.50 ±1.10
+78.53 ±0.35
+L-Spar
+71.38 ±1.48
+64.32 ±0.57
+94.07 ±0.20
+75.10 ±0.25
+90.95 ±0.22
+95.03 ±0.22
+73.48 ±0.90
+36.11 ±3.06
+39.17 ±1.31
+78.45 ±0.86
+Spectral
+72.86 ±0.85
+66.82 ±0.44
+95.24 ±0.29
+78.80 ±0.47
+92.13 ±0.11
+94.68 ±0.13
+75.04 ±1.43
+42.98 ±3.60
+43.94 ±1.18
+70.48 ±1.94
+t-Spanner
+72.60 ±0.90
+65.70 ±0.63
+94.95 ±0.24
+78.07 ±0.23
+91.51 ±0.11
+94.64 ±0.27
+74.74 ±0.59
+38.71 ±3.72
+42.65 ±2.01
+71.13 ±1.03
+DSpar
+73.90 ±0.36
+64.70 ±1.22
+95.62 ±0.33
+79.47 ±0.68
+93.17 ±0.08
+94.52 ±0.12
+77.86 ±0.46
+39.73 ±3.87
+43.48 ±1.56
+72.56 ±2.00
+Semantic
+guided
+Unified-LTH
+72.12 ±3.47
+63.76 ±1.19
+91.94 ±0.36
+75.49 ±0.17
+86.88 ±0.74
+94.99 ±0.37
+75.26 ±0.67
+37.61 ±3.67
+38.17 ±2.09
+69.70 ±1.12
+AdaGLT
+72.74 ±0.63
+65.26 ±1.00
+94.16 ±0.19
+76.48 ±0.13
+91.53 ±0.42
+95.13 ±0.08
+75.84 ±0.56
+38.03 ±4.12
+42.30 ±3.91
+62.60 ±1.27
+MoG
+73.66 ±0.77
+65.28 ±1.50
+95.45 ±0.29
+77.48 ±0.66
+92.55 ±0.05
+94.94 ±0.20
+71.56 ±0.54
+43.40 ±3.13
+43.25 ±1.12
+74.02 ±0.32
+EDiS-Lite (Ours)
+77.16 ±0.98
+66.08 ±1.23
+95.60 ±0.15
+80.25 ±0.79
+93.35 ±0.21
+95.72 ±0.06
+77.28 ±0.57
+43.75 ±4.14
+42.63 ±2.04
+73.82 ±0.97
+Method
+Coauthor
+Phys.
+Roman
+Amazon
+Ratings
+Questions
+Proteins
+Arxiv
+Reddit
+Pokec
+Products
+AM
+GM
+Ref.
+MLP (No graph)
+96.36 ±0.01
+66.23 ±0.07
+50.32 ±0.24
+69.69 ±0.35
+72.91 ±0.17
+55.60 ±0.16
+69.66 ±0.09
+62.31 ±0.02
+45.46 ±0.19
+65.82
+63.49
+Spanning Tree
+96.94 ±0.02
+87.36 ±0.23
+51.73 ±0.37
+74.85 ±0.24
+74.13 ±0.16
+67.27 ±0.12
+86.07 ±0.14
+69.36 ±0.01
+67.79 ±0.09
+73.77
+71.31
+Full GCN
+97.51 ±0.07
+90.74 ±0.03
+53.52 ±0.42
+78.49 ±0.18
+77.48 ±0.06
+72.83 ±0.20
+95.44 ±0.05
+86.24 ±0.04
+80.67 ±0.10
+80.17
+78.17
+EDiS-Full (Ours)
+97.45 ±0.03
+75.00 ±0.51
+53.16 ±0.68
+77.70 ±0.53
+76.56 ±0.22
+73.29 ±0.30
+95.16 ±0.01
+84.45 ±0.19
+81.38 ±0.13
+78.13
+76.16
+Topology-guided
+Random
+96.66 ±0.05
+67.07 ±0.24
+48.40 ±0.43
+71.89 ±0.90
+76.83 ±0.08
+67.77 ±0.18
+94.69 ±0.02
+76.33 ±0.05
+79.08 ±0.06
+73.71
+71.47
+Rank Deg.
+96.40 ±0.17
+70.53 ±0.33
+51.23 ±0.52
+71.49 ±0.48
+66.01 ±0.78
+62.59 ±0.07
+77.28 ±0.04
+67.29 ±0.10
+63.13 ±0.02
+70.95
+69.05
+Local Deg.
+96.30 ±0.18
+70.79 ±0.31
+51.47 ±0.71
+74.39 ±0.83
+71.10 ±0.00
+68.34 ±0.17
+90.82 ±0.15
+80.07 ±0.09
+77.62 ±0.16
+74.03
+72.11
+Forest Fire
+96.91 ±0.03
+67.43 ±0.62
+48.37 ±0.22
+71.34 ±0.46
+78.25 ±0.32
+68.75 ±0.21
+95.41 ±0.00
+79.43 ±0.10
+80.65 ±0.05
+74.36
+72.27
+G-Spar
+96.73 ±0.06
+72.20 ±0.42
+49.64 ±0.61
+70.35 ±1.77
+70.39 ±0.56
+65.86 ±0.06
+90.05 ±0.01
+67.35 ±0.01
+72.55 ±0.05
+72.44
+70.31
+L-Sim
+96.83 ±0.06
+71.33 ±0.21
+51.66 ±0.09
+75.39 ±0.60
+77.95 ±0.11
+70.69 ±0.08
+94.35 ±0.05
+76.56 ±0.06
+79.20 ±0.09
+75.26
+73.06
+SCAN
+96.84 ±0.03
+73.37 ±0.23
+50.25 ±0.61
+72.72 ±0.45
+70.62 ±0.42
+67.36 ±0.37
+90.28 ±0.01
+68.56 ±0.02
+72.56 ±0.15
+72.77
+70.50
+L-Spar
+96.74 ±0.05
+72.24 ±0.66
+49.84 ±0.19
+70.29 ±1.82
+70.80 ±0.39
+65.82 ±0.05
+90.06 ±0.01
+67.42 ±0.02
+72.64 ±0.02
+72.31
+70.03
+Spectral
+96.74 ±0.08
+66.72 ±0.42
+46.86 ±0.41
+74.00 ±0.88
+77.09 ±0.66
+69.88 ±0.15
+95.41 ±0.03
+79.65 ±0.07
+80.00 ±0.15
+74.70
+72.69
+t-Spanner
+96.75 ±0.10
+67.09 ±0.45
+47.96 ±1.01
+72.42 ±0.61
+77.43 ±0.12
+67.51 ±0.09
+94.72 ±0.01
+76.38 ±0.07
+79.30 ±0.01
+73.91
+71.74
+DSpar
+96.84 ±0.05
+67.07 ±0.09
+47.71 ±0.61
+72.77 ±0.47
+51.94 ±1.16
+55.19 ±0.13
+95.22 ±0.01
+69.39 ±0.03
+77.43 ±0.08
+72.03
+69.64
+Semantic
+guided
+Unified-LTH
+96.49 ±0.00
+65.43 ±0.58
+40.49 ±0.52
+72.42 ±0.64
+67.15 ±0.00
+56.37 ±0.00
+92.68 ±0.00
+68.23 ±0.00
+75.26 ±0.00
+70.55
+68.02
+AdaGLT
+96.65 ±0.00
+81.43 ±0.00
+48.05 ±0.35
+72.34 ±0.33
+52.31 ±0.00
+55.93 ±0.00
+85.09 ±0.00
+64.42 ±0.00
+66.74 ±0.00
+70.37
+68.05
+MoG
+96.93 ±0.10
+70.44 ±0.60
+51.24 ±0.33
+68.90 ±1.68
+72.72 ±1.75
+56.42 ±0.16
+90.13 ±0.08
+66.94 ±0.07
+68.27 ±0.05
+72.29
+70.39
+EDiS-Lite (Ours)
+97.06 ±0.09
+68.58 ±0.12
+52.31 ±0.85
+74.12 ±0.88
+76.43 ±0.22
+71.41 ±0.26
+95.61 ±0.03
+81.19 ±0.08
+80.78 ±0.42
+75.95
+74.01
+Table 1: Mean ± standard deviation (%) at retention ratio 0.30. The metric is accuracy, except ROC-AUC on
+Minesweeper, Questions, and Proteins. Best, second-best, and third-best results are shaded blue/bold, gray/un-
+derlined, and tan, respectively. AM and GM denote the arithmetic and geometric means across all 19 datasets.
+The first four reference rows are excluded from ranking.
+We use accuracy as the metric, except for Minesweeper, Questions, and ogbn-proteins where we use
+ROC-AUC as the metric. Complete details are listed in Table 6 (Appendix G). We compare EDiS
+against 17 other methods, including 3 reference anchors (graph-free MLP, spanning tree, and tuned
+full-graph GCN), 11 topology-guided sparsifiers, and 3 semantic-guided sparsifiers (Appendix G).
+Our default pairs a GCN backbone with the MaxCF selector and cosine-similarity as edge scores
+(Theorem 1). EDiS-Lite and EDiS-Full share this pipeline and differ only at inference, using the
+sparse composed graph or the complete graph. Full GCN is a separately tuned complete-graph refer-
+ence, distinct from EDiS at 100% retention. Every method shares the same architecture, optimizer,
+and epoch budget per dataset (Appendix G.4). Full-batch training recomputes normalized adjacency
+from the current epoch graph, with scores guiding selection only (not propagation) (Appendix G.3).
+Predictive runs, matched in count across methods, are averaged per dataset.
+4.2
+PREDICTIVE PERFORMANCE
+(RQ1, EDiS vs. 17 baselines) Does decoupling decomposition from composition cost accuracy
+at a matched budget? We benchmark EDiS against all 17 baselines at ρ = 0.30 on 19 datasets,
+reporting the geometric mean (GM) and arithmetic mean (AM) across all 19 datasets while exclud-
+ing reference anchors. Table 1 shows EDiS-Lite attaining the best GM and AM, ahead of every
+topology- and semantic-guided sparsifier at the same budget.
+(RQ2) How large is the average margin? Table 2 aggregates results over all 19 datasets. The mean
+benchmark score averages per-dataset scores, which are accuracy on 16 datasets and ROC-AUC
+on Minesweeper, Questions, and ogbn-proteins. Among the ranked methods, EDiS-Lite achieves
+the highest mean benchmark score at both budgets. Since rank and gap are computed per dataset
+relative to the best ranked method and then averaged, EDiS-Lite attains average ranks of 2.53/3.32
+7
+
+--- PAGE 8 ---
+EDiS
+Table 2: Summary of Table 1 over all 19 datasets at ρ = 0.3/0.5. Score is the mean of per-dataset accuracy
+or ROC-AUC. Rank and Gap are to the best ranked method per dataset, averaged; shading as in Table 1.
+ρ = 0.3
+ρ = 0.5
+Method
+Score ↑
+Rank ↓
+Gap ↓
+Score ↑
+Rank ↓
+Gap ↓
+Topology-guided
+Random
+73.71
+8.50
+3.49
+75.95
+7.55
+3.04
+Local Degree
+74.03
+7.05
+3.17
+76.60
+7.18
+2.39
+Rank Degree
+70.95
+10.24
+6.26
+73.36
+9.87
+5.63
+Forest Fire
+74.36
+7.08
+2.84
+77.10
+4.42
+1.89
+SCAN
+72.77
+8.79
+4.43
+75.71
+8.08
+3.28
+L-Spar
+72.31
+10.24
+4.89
+74.60
+10.50
+4.39
+G-Spar
+72.44
+10.55
+4.76
+74.49
+10.92
+4.50
+L-Sim
+75.26
+4.74
+1.94
+77.62
+4.63
+1.37
+Spectral
+74.70
+6.13
+2.50
+76.39
+6.16
+2.60
+t-Spanner
+73.91
+7.66
+3.30
+75.89
+7.50
+3.10
+DSpar
+72.03
+7.16
+5.17
+74.40
+7.16
+4.60
+Sem
+guided
+Unified-LTH
+70.55
+11.87
+6.65
+71.19
+12.76
+7.81
+AdaGLT
+70.37
+9.89
+6.83
+71.76
+11.37
+7.23
+MoG
+72.29
+7.58
+4.91
+74.02
+8.58
+4.97
+EDiS-Lite
+75.95
+2.53
+1.25
+77.76
+3.32
+1.23
+and average gaps of only 1.25/1.23 points at ρ = 0.3/0.5, respectively. Per-dataset ranks are easier
+to interpret across the two metrics.
+(RQ3, EDiS-Lite vs. EDiS-Full) What does full-graph inference recover over sparse-graph
+inference, and what does it cost?
+Both variants share the same trained model and differ only at inference. At tight budgets, EDiS-
+Lite can trail significantly behind the independently tuned Full GCN reference, most visibly on
+Minesweeper and Pokec. Switching the evaluation graph to the full graph (EDiS-Full) recovers
+much of it without retraining, and the gap shrinks as ρ grows (Figure 3). Reddit is a mild exception,
+where EDiS-Lite already sits close to Full GCN. That recovery is not free. Evaluation time rises
+and peak GPU memory increases mildly, while training cost is unchanged. These results make
+EDiS-Lite the default, with EDiS-Full reserved for cases where the accuracy gain is worth the extra
+inference cost. Full curves and the runtime and memory breakdown are in Appendices I.4 and H.
+.1
+.5
+1
+−15
+−10
+−5
+0
+Cora
+.1
+.5
+1
+−30
+−20
+−10
+0
+Minesweeper
+.1
+.5
+1
+−6
+−3
+0
+Ogbn-arxiv
+.1
+.5
+1
+−3.0
+−1.5
+0.0
+Ogbn-products
+.1
+.5
+1
+−15
+−10
+−5
+0
+Pokec
+.1
+.5
+1
+−0.6
+0.0
+0.6
+Reddit
+Target ratio ½
+Score gap (pp)
+EDiS-Full
+EDiS-Lite
+Figure 3: Full-graph evaluation across regimes. MaxCF with cosine scores.
+4.3
+ABLATIONS AND GENERALITY
+(RQ4, EDiS-Lite vs. matched-budget controls) Do cacheable subgraphs and per-epoch resam-
+pling drive the gains, or would any same-budget sampling do as well? We compare EDiS-Lite
+against three controls that fix the backbone, scores, and budget. Frozen reuses one sampled graph
+for the entire run, Direct samples edges by score without forming subgraphs, and Shuffled groups
+keeps subgraph sizes constant but scrambles which edges belong to each subgraph, thus separating
+structure from size.
+.1
+.3
+.5
+.7
+.9
+70
+75
+80
+Score (%)
+PubMed
+.1
+.3
+.5
+.7
+.9
+75.0
+77.5
+80.0
+WikiCS
+.1
+.3
+.5
+.7
+.9
+90
+92
+94
+Amazon-Computer
+.1
+.3
+.5
+.7
+.9
+65
+70
+75
+Questions
+.1
+.3
+.5
+.7
+.9
+32
+40
+48
+Chameleon
+Target ratio ½
+EDiS-Lite
+Frozen
+Direct
+Shuffled groups
+Figure 4: Decomposition and resampling across edge budgets.
+8
+
+--- PAGE 9 ---
+EDiS
+Figure 4 shows EDiS-Lite matching or leading all three controls across the measured budget range,
+with the largest margin at tight budgets where each epoch graph holds few edges. Removing epoch
+variation (Frozen) hurts most under small budgets. Dropping subgraph formation (Direct) leaves a
+gap that closes only near the full graph. Shuffled groups, despite matching EDiS’s subgraph sizes
+exactly, is consistently the weakest control. These results indicate that the gain comes from the
+structure of the decomposition and from resampling it every epoch, not merely from the number or
+size of edges available. Full results are given in Appendix I.3.
+(RQ5, selectors and edge scores) How sensitive is EDiS’s predictive performance to the resid-
+ual selector and edge-scoring function? Theorem 2 applies across selectors, but does not establish
+comparable predictive performance, so we evaluate this empirically by sweeping seven selectors
+(MaxCF, MinCF, Degree, k-NN, Spanner, Random, Hybrid) and five edge scores (cosine, Euclidean,
+Dot, Uniform, MLP-score) through the same composition procedure, changing nothing else. Fig-
+MaxCF
+MinCF
+Degree
+k-NN
+Spanner
+Random
+Hybrid
+Cora
+PubMed
+Amazon-Photo
+Coauthor-CS
+Squirrel
+Chameleon
+Questions
+0.86
+0.10
+0.08
+1.98
+0.00
+1.82
+0.78
+0.48
+1.24
+1.00
+3.22
+1.50
+2.60
+0.00
+0.00
+0.04
+0.09
+1.42
+0.21
+0.46
+0.14
+0.00
+0.66
+0.49
+0.33
+0.58
+0.30
+0.28
+1.76
+2.06
+0.34
+3.80
+0.00
+3.17
+1.35
+0.00
+3.70
+3.02
+4.50
+0.96
+4.83
+1.89
+0.61
+0.00
+1.27
+1.82
+1.94
+3.34
+1.04
+Selectors (cosine fixed)
+Cosine
+Dot
+Euclidean
+Uniform
+MLP
+0.78
+0.16
+2.48
+0.00
+0.20
+0.52
+0.50
+0.00
+0.98
+N/A
+0.41
+0.00
+0.32
+0.21
+0.45
+0.00
+0.21
+0.01
+0.68
+0.44
+0.90
+1.08
+0.00
+0.32
+1.25
+0.00
+0.37
+3.10
+2.44
+3.54
+0.03
+0.03
+1.43
+0.00
+0.77
+Edge scores (MaxCF fixed)
+0
+1
+2
+3
+4
+Gap (pp)
+Figure 5: Selector and score sensitivity. GCN at ρ = 0.3. Cells show the gap to the best mean per row and
+panel (pp, lower is better). Outlines mark defaults. N/A marks PubMed–MLP-score, which is not applicable.
+ure 5 reports the observed sensitivity. Across all seven selectors and five scores, most cells sit within
+a couple of points of the best choice on a given dataset, and no single selector or score dominates.
+The default MaxCF and cosine pairing stays competitive throughout. This extends to other datasets
+and to the GraphSAGE backbone (Appendix I.1–I.2, I.6).
+(RQ6) How does extraction depth affect a fixed-budget graph? The cap Kmax sets how many
+subgraphs we extract, and the budget B sets how many edges each epoch uses. A larger cap moves
+edges from the residual pool into subgraphs. We vary Kmax on five large graphs at ρ = 0.3 (Fig-
+ure 6). More subgraphs help on some datasets and hurt on others, and Lite and Full do not always
+agree. Thus, additional subgraphs do not always give a better graph, and once extraction stops before
+the cap, a larger Kmax changes nothing (Appendix I.7).
+5
+20
+80
+320
+Kmax
+72
+76
+80
+84
+Test score (%)
+Pokec
+5
+20
+80
+320
+Kmax
+79.8
+80.4
+81.0
+81.6 ogbn­products
+5
+20
+80
+320
+Kmax
+74
+75
+76
+ogbn­proteins
+5
+20
+80
+320
+Kmax
+71.2
+72.0
+72.8
+73.6
+ogbn­arxiv
+5
+20
+80
+320
+Kmax
+95.00
+95.25
+95.50
+Reddit
+Lite
+Full
+Figure 6: Extraction depth at ρ = 0.3. Reported means with standard-deviation bars. Proteins uses ROC-
+AUC, others accuracy. Each panel has its own scale.
+(RQ7) Does the method work only with GCN? We fix MaxCF and cosine-similarity but switch
+the backbone from GCN to GraphSAGE (Figure 7). Both backbones improve with the budget and
+stay close, and neither is better overall. EDiS therefore works with either backbone (Appendix I.5).
+.1
+.5
+1
+70
+75
+80
+85
+Accuracy (%)
+Cora
+.1
+.5
+1
+94.4
+95.2
+96.0
+96.8
+Amazon-Photo
+.1
+.5
+1
+95.2
+95.6
+96.0
+96.4
+Coauthor-CS
+.1
+.5
+1
+39
+42
+45
+Squirrel
+.1
+.5
+1
+35
+40
+45
+50
+Chameleon
+Target ratio ρ
+GCN
+GraphSAGE
+Figure 7: Backbone comparison within EDiS-Lite.
+9
+
+--- PAGE 10 ---
+EDiS
+Further analysis.
+The appendix reports more experiments. It covers runtime and memory by bud-
+get (Appendix H), a cost analysis of construction and composition (Appendix F.2), the full ablation
+study (Appendix I), complete per-dataset results (Appendix G), and its limitations (Appendix K).
+5
+CONCLUSION
+We introduced EDiS, a framework that separates one-time structural extraction from per-epoch
+graph composition. We extract structure once, then compose many sparse graphs from it for train-
+ing, avoiding both a fixed topology and repeated extraction. The same cached library supplies exact-
+budget graphs at every epoch and retention level without changing the GNN architecture or objec-
+tive. Our default MaxCF construction is just one instance of this framework, which stays modular
+across scores and selectors.
+Across 19 node-classification benchmarks under the same edge-budget, EDiS-Lite achieves the
+highest mean benchmark score among the ranked methods at both retention levels. EDiS-Full,
+reported as a reference using full-graph for inference, shows how much accuracy can be recovered
+when sparsification is restricted to training, and at a modest extra cost for inference. Structural
+decomposition and epoch-to-epoch variation matter most at tighter edge-budgets. More broadly,
+a cacheable structural representation that generates many sparse views can be more effective than
+searching for a single sparse graph to replace the original. Our future work will consider task-aware
+scores for decomposition, dynamic (temporal) composition, and extensions to graph- and link-level
+prediction.
+10
+
+--- PAGE 11 ---
+EDiS
+AI USE DISCLOSURE
+Generative AI tools were used to assist with polishing the manuscript and supporting research exe-
+cution, including software implementation and experimental workflows. All AI-assisted content and
+code were reviewed, revised, and validated by the authors. The authors independently verified the
+reported results and claims and take full responsibility for the final content of this work.
+
+
+Clarification of Contributions and Positioning.
+EDiS establishes a middle ground between static graph sparsification—which fixes a single sub-topology prior to training—and dynamic sampling methods that repeatedly recompute node or edge subsets during every optimization step. Unlike DropEdge or random masking approaches that apply independent noise without structural guarantees or explicit budget enforcement, EDiS structures edge-disjointness into a persistent library of subgraphs extracted once prior to training. This architectural separation yields four principal contributions: (1) A budget-agnostic graph decomposition paradigm that decouples structural extraction from epoch-level graph assembly; (2) A modular composition mechanism compatible with diverse residual selectors (e.g., maximum covering forests, degree-based, spanners) and scoring metrics; (3) A two-level theoretical formulation isolating exact cut-preservation certificates for stored decompositions from selector-agnostic conditional survival bounds for composed graphs; and (4) A rigorous empirical validation across 19 homophilic, heterophilic, and large-scale datasets demonstrating superior accuracy-efficiency tradeoffs against 17 baselines under strict edge-budget parity.
+
+Formal Assumptions, Notation, and Complexity Details.
+Formally, EDiS operates on an undirected graph G = (V, E, X) under a target edge retention ratio ρ ∈ (0, 1], yielding an epoch budget B = ⌈ρm⌉. Decomposition proceeds off-line by computing edge weights suv using shifted cosine similarity of feature endpoints, followed by iterative application of a residual selector F. In the default configuration, Fmax extracts successive maximum-score covering forests Ek from residual edge sets E(k-1)_rem, creating an edge-disjoint library D = {E1, ..., EK, Eres} with subgraph weights wk = max(Σ_{e ∈ Ek} se, ε). At epoch t, composition samples a weighted random permutation of stored subgraphs without replacement according to weights wk, aggregating edges until budget B is met or exceeded. Any budget overflow is trimmed from the lowest-priority sampled subgraph, while shortfalls are uniformly backfilled from Eres, ensuring exact edge count |E(t)_B| = B without updating GNN parameters or loss formulations. Computationally, per-epoch composition scales with B and K rather than total edge count m. Thermodynamically, structural preservation is partitioned: Theorem 1 proves that stored MaxCF prefixes deterministically preserve score-threshold cut certificates, whereas Theorem 2 provides a selector-agnostic exponential bound on the conditional survival probability of high-score cut edges under random intra-subgraph trimming during epoch composition.
+
+Experimental Protocol, Baseline Fairness, and Mechanistic Analysis.
+The empirical evaluation evaluates EDiS across 19 benchmark datasets using standardized node-classification metrics (Accuracy and ROC-AUC) under controlled edge-budget constraints (ρ ∈ {0.3, 0.5}). To guarantee fair baseline comparisons, all models share identical GCN and GraphSAGE backbone architectures, optimization hyper-parameters, loss functions, and epoch budgets per dataset. We separate sparse-graph inference (EDiS-Lite), which evaluates solely on the sparse composed graph, from full-graph inference (EDiS-Full), which evaluates on the complete original topology. Across ranked methods, EDiS-Lite achieves top performance with an average rank of 2.53 and an average gap-to-best of 1.25 points at 30% retention. Controlled ablations against frozen topologies (single fixed sparse view), direct sampling (unstructured edge sampling), and shuffled groups (randomized edge grouping with matched subgraph sizes) reveal that performance gains stem jointly from structured edge-disjoint partitioning and per-epoch topology variation. Mechanistically, EDiS achieves broad cumulative edge coverage across training epochs while maintaining greater temporal persistence than unstructured sampling, preventing over-smoothing and memory bottlenecks under tight budget regimes without requiring loss-driven structural optimization.
+
+Limitations, Scope Boundaries, and Reproducibility.
+While EDiS demonstrates robust performance across node-classification tasks, several scope boundaries and internal constraints apply. First, the framework assumes full accessibility of the graph topology prior to training, leaving streaming or inductive settings with dynamically arriving nodes and edges for future investigation. Second, current mathematical guarantees do not enforce global graph connectivity at arbitrary edge budgets B, nor do they extend directly to link-prediction or graph-level classification tasks. Third, selection of the maximum structural extraction cap Kmax and scoring metrics currently relies on empirical cross-validation rather than adaptive, dataset-specific hyperparameter optimization rules. Finally, while EDiS-Full recovers predictive accuracy on challenging heterophilic graphs, full-graph inference incurs higher peak GPU memory and evaluation latency relative to EDiS-Lite, requiring a deliberate choice between inference throughput and predictive capacity.
+
+ETHICS STATEMENT
+This work does not involve human subjects, personal data, or new data collection. All experiments
+use publicly available benchmark graphs under their original licenses. We are not aware of ethi-
+cal risks specific to this methodology beyond those inherent to downstream applications of graph
+learning.
+REFERENCES
+András A. Benczúr and David R. Karger. Approximating s-t Minimum Cuts in ˜O(n2) Time. In
+Proceedings of the 28th Annual ACM Symposium on Theory of Computing, pp. 47–55. ACM
+Press, 1996. doi: 10.1145/237814.237827.
+Francesco Bonchi, Claudio Gentile, Francesco Paolo Nerini, André Panisson, and Fabio Vitale. Fast
+and Effective GNN Training through Sequences of Random Path Graphs. In Proceedings of the
+31st ACM SIGKDD Conference on Knowledge Discovery and Data Mining V.1, pp. 49–60. ACM,
+2025. doi: 10.1145/3690624.3709301.
+Jie Chen, Tengfei Ma, and Cao Xiao. FastGCN: Fast Learning with Graph Convolutional Networks
+via Importance Sampling. In 6th International Conference on Learning Representations, 2018.
+URL https://openreview.net/forum?id=rytstxWAW.
+Tianlong Chen, Yongduo Sui, Xuxi Chen, Aston Zhang, and Zhangyang Wang. A Unified Lottery
+Ticket Hypothesis for Graph Neural Networks. In Proceedings of the 38th International Confer-
+ence on Machine Learning, volume 139 of Proceedings of Machine Learning Research, pp. 1695–
+1706. PMLR, 2021. URL https://proceedings.mlr.press/v139/chen21p.html.
+Yuhan Chen, Haojie Ye, Sanketh Vedula, Alex Bronstein, Ronald Dreslinski, Trevor Mudge, and
+Nishil Talati. Demystifying Graph Sparsification Algorithms in Graph Properties Preservation.
+Proceedings of the VLDB Endowment, 17(3):427–440, 2023. doi: 10.14778/3632093.3632106.
+Zhaoliang Chen, Zhihao Wu, Ylli Sadikaj, Claudia Plant, Hong-Ning Dai, Shiping Wang, Yiu-
+Ming Cheung, and Wenzhong Guo. ADEdgeDrop: Adversarial Edge Dropping for Robust Graph
+Neural Networks. IEEE Transactions on Knowledge and Data Engineering, 37(9):4948–4961,
+2025. doi: 10.1109/TKDE.2025.3586369.
+Wei-Lin Chiang, Xuanqing Liu, Si Si, Yang Li, Samy Bengio, and Cho-Jui Hsieh. Cluster-GCN: An
+Efficient Algorithm for Training Deep and Large Graph Convolutional Networks. In Proceedings
+of the 25th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining,
+pp. 257–266. ACM, 2019. doi: 10.1145/3292500.3330925.
+Siddhartha Shankar Das, S M Ferdous, Mahantesh M. Halappanavar, Edoardo Serra, and Alex
+Pothen. AGS-GNN: Attribute-guided Sampling for Graph Neural Networks. In Proceedings
+of the 30th ACM SIGKDD Conference on Knowledge Discovery and Data Mining, pp. 538–549.
+ACM, 2024. doi: 10.1145/3637528.3671940.
+Siddhartha Shankar Das, Naheed Anjum Arafat, Muftiqur Rahman, S M Ferdous, Alex Pothen,
+Mahantesh M. Halappanavar, and Danda B. Rawat. SGS-GNN: A Supervised Graph Sparsifier
+for Graph Neural Networks. In Proceedings of the 32nd ACM SIGKDD Conference on Knowledge
+Discovery and Data Mining V.2, pp. 755–766. ACM, 2026. doi: 10.1145/3770855.3818110.
+11
+
+--- PAGE 12 ---
+EDiS
+Mucong Ding, Kezhi Kong, Jingling Li, Chen Zhu, John Dickerson, Furong Huang, and Tom Gold-
+stein. VQ-GNN: A Universal Framework to Scale up Graph Neural Networks using Vector Quan-
+tization. In Advances in Neural Information Processing Systems, volume 34, pp. 6733–6746. Cur-
+ran Associates, Inc., 2021. URL https://proceedings.neurips.cc/paper/2021/
+hash/3569df159ec477451530c4455b2a9e86-Abstract.html.
+Jack Edmonds. Matroid Partition. In George B. Dantzig and Arthur F. Veinott, Jr. (eds.), Mathemat-
+ics of the Decision Sciences: Part I, volume 11 of Lectures in Applied Mathematics, pp. 335–345.
+American Mathematical Society, 1968.
+Jack Edmonds. Matroids and the Greedy Algorithm. Mathematical Programming, 1(1):127–136,
+1971. doi: 10.1007/BF01584082.
+Matthias Fey, Jan Eric Lenssen, Frank Weichert, and Jure Leskovec. GNNAutoScale: Scalable
+and Expressive Graph Neural Networks via Historical Embeddings. In Proceedings of the 38th
+International Conference on Machine Learning, volume 139 of Proceedings of Machine Learn-
+ing Research, pp. 3294–3304. PMLR, 2021. URL https://proceedings.mlr.press/
+v139/fey21a.html.
+Sebastian Forster and Tijn de Vos. Faster Cut Sparsification of Weighted Graphs. Algorithmica, 85
+(4):929–964, 2023. doi: 10.1007/s00453-022-01053-4.
+András Frank, Toshihide Ibaraki, and Hiroshi Nagamochi. On Sparse Subgraphs Preserving Connec-
+tivity Properties. Journal of Graph Theory, 17(3):275–281, 1993. doi: 10.1002/jgt.3190170302.
+Yuan Gao, Rasmus Kyng, and Daniel A. Spielman. Robust and Practical Solution of Laplacian
+Equations by Approximate Elimination. arXiv:2303.00709, 2023. URL https://arxiv.
+org/abs/2303.00709.
+Xizhi Gu, Hongzheng Li, Shihong Gao, Xinyan Zhang, Lei Chen, and Yingxia Shao. SpanGNN:
+Towards Memory-Efficient Graph Neural Networks via Spanning Subgraph Training. In Machine
+Learning and Knowledge Discovery in Databases. Research Track, volume 14943 of Lecture
+Notes in Computer Science, pp. 250–266. Springer, 2024. doi: 10.1007/978-3-031-70352-2_15.
+Michael Hamann, Gerd Lindner, Henning Meyerhenke, Christian L. Staudt, and Dorothea Wagner.
+Structure-Preserving Sparsification Methods for Social Networks. Social Network Analysis and
+Mining, 6(1):22, 2016. doi: 10.1007/s13278-016-0332-2.
+William L. Hamilton, Rex Ying, and Jure Leskovec. Inductive Representation Learning on Large
+Graphs.
+In Advances in Neural Information Processing Systems, volume 30. Curran Asso-
+ciates, Inc., 2017. URL https://proceedings.neurips.cc/paper/2017/hash/
+5dd9db5e033da9c6fb5ba83c7a7ebea9-Abstract.html.
+Tanvir Hossain, Khaled Mohammed Saifuddin, Muhammad Ifte Khairul Islam, Farhan Tanvir, and
+Esra Akbas. Tackling Oversmoothing in GNN via Graph Sparsification. In Machine Learning and
+Knowledge Discovery in Databases. Research Track and Demo Track, volume 14948 of Lecture
+Notes in Computer Science, pp. 161–179. Springer, 2024. doi: 10.1007/978-3-031-70371-3_10.
+Weihua Hu, Matthias Fey, Marinka Zitnik, Yuxiao Dong, Hongyu Ren, Bowen Liu, Michele Catasta,
+and Jure Leskovec. Open Graph Benchmark: Datasets for Machine Learning on Graphs. In
+Advances in Neural Information Processing Systems, volume 33, pp. 22118–22133. Curran As-
+sociates, Inc., 2020. URL https://proceedings.neurips.cc/paper/2020/hash/
+fb60d411a5c5b72b2e7d3527cfc84fd0-Abstract.html.
+Wenbing Huang, Tong Zhang, Yu Rong, and Junzhou Huang. Adaptive Sampling Towards Fast
+Graph Representation Learning. In Advances in Neural Information Processing Systems, vol-
+ume 31. Curran Associates, Inc., 2018.
+URL https://proceedings.neurips.cc/
+paper/2018/hash/01eee509ee2f68dc6014898c309e86bf-Abstract.html.
+Adarsh Jamadandi, Celia Rubio-Madrigal, and Rebekka Burkholz. Spectral Graph Pruning Against
+Over-Squashing and Over-Smoothing. In Advances in Neural Information Processing Systems,
+volume 37, pp. 10348–10379. Curran Associates, Inc., 2024.
+doi: 10.52202/079017-0331.
+URL
+https://proceedings.neurips.cc/paper_files/paper/2024/hash/
+140aac600566125915df7e74ff538f66-Abstract-Conference.html.
+12
+
+--- PAGE 13 ---
+EDiS
+Thomas N. Kipf and Max Welling. Semi-Supervised Classification with Graph Convolutional Net-
+works.
+In 5th International Conference on Learning Representations, 2017.
+URL https:
+//openreview.net/forum?id=SJU4ayYgl.
+Joseph B. Kruskal, Jr. On the Shortest Spanning Subtree of a Graph and the Traveling Salesman
+Problem. Proceedings of the American Mathematical Society, 7(1):48–50, 1956. doi: 10.1090/
+S0002-9939-1956-0078686-7.
+Dooho Lee, Myeong Kong, Sagad Hamid, Cheonwoo Lee, and Jaemin Yoo. Aggregation Buffer:
+Revisiting DropEdge with a New Parameter Block.
+In Proceedings of the 42nd Interna-
+tional Conference on Machine Learning, volume 267 of Proceedings of Machine Learning
+Research, pp. 33181–33204. PMLR, 2025. URL https://proceedings.mlr.press/
+v267/lee25n.html.
+Jure Leskovec and Christos Faloutsos. Sampling from Large Graphs. In Proceedings of the 12th
+ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, pp. 631–
+636. ACM, 2006. doi: 10.1145/1150402.1150479.
+Langzhang Liang, Fanchen Bu, Zixing Song, Zenglin Xu, Shirui Pan, and Kijung Shin.
+Miti-
+gating Over-Squashing in Graph Neural Networks by Spectrum-Preserving Sparsification. In
+Proceedings of the 42nd International Conference on Machine Learning, volume 267 of Pro-
+ceedings of Machine Learning Research, pp. 37051–37070. PMLR, 2025.
+URL https:
+//proceedings.mlr.press/v267/liang25a.html.
+Derek Lim, Felix Hohne, Xiuyu Li, Sijia Linda Huang, Vaishnavi Gupta, Omkar Bhalerao, and Ser-
+Nam Lim. Large Scale Learning on Non-Homophilous Graphs: New Benchmarks and Strong
+Simple Methods. In Advances in Neural Information Processing Systems, volume 34, pp. 20887–
+20902. Curran Associates, Inc., 2021.
+URL https://proceedings.neurips.cc/
+paper/2021/hash/ae816a80e4c1c56caa2eb4e1819cbb2f-Abstract.html.
+Zirui Liu, Kaixiong Zhou, Fan Yang, Li Li, Rui Chen, and Xia Hu.
+EXACT: Scalable Graph
+Neural Networks Training via Extreme Activation Compression. In 10th International Confer-
+ence on Learning Representations, 2022. URL https://openreview.net/forum?id=
+vkaMaq95_rX.
+Zirui Liu, Kaixiong Zhou, Zhimeng Jiang, Li Li, Rui Chen, Soo-Hyun Choi, and Xia Hu. DSpar:
+An Embarrassingly Simple Strategy for Efficient GNN Training and Inference via Degree-
+Based Sparsification.
+Transactions on Machine Learning Research, 2023.
+URL https:
+//openreview.net/forum?id=SaVEXFuozg.
+Yuankai Luo, Lei Shi, and Xiao-Ming Wu.
+Classic GNNs are Strong Baselines: Reassessing
+GNNs for Node Classification.
+In Advances in Neural Information Processing Systems,
+volume 37, pp. 97650–97669. Curran Associates, Inc., 2024.
+doi: 10.52202/079017-3098.
+URL
+https://proceedings.neurips.cc/paper_files/paper/2024/
+hash/b10ed15ff1aa864f1be3a75f1ffc021b-Abstract-Datasets_and_
+Benchmarks_Track.html. Datasets and Benchmarks Track.
+Yuankai Luo, Xiao-Ming Wu, and Hao Zhu. Beyond Random Masking: When Dropout meets Graph
+Convolutional Networks. In 13th International Conference on Learning Representations, pp.
+11149–11168, 2025. URL https://proceedings.iclr.cc/paper_files/paper/
+2025/hash/1ddcd22e3a0f830db8ecd3fd242c2c56-Abstract-Conference.
+html.
+Péter Mernyei and C˘at˘alina Cangea. Wiki-CS: A Wikipedia-Based Benchmark for Graph Neural
+Networks. arXiv:2007.02901, 2020. URL https://arxiv.org/abs/2007.02901. Pre-
+sented at the ICML 2020 Workshop on Graph Representation Learning and Beyond (GRL+).
+Hiroshi Nagamochi and Toshihide Ibaraki.
+A Linear-Time Algorithm for Finding a Sparse k-
+Connected Spanning Subgraph of a k-Connected Graph. Algorithmica, 7(1-6):583–596, 1992.
+doi: 10.1007/BF01758778.
+13
+
+--- PAGE 14 ---
+EDiS
+George L. Nemhauser, Laurence A. Wolsey, and Marshall L. Fisher. An Analysis of Approxima-
+tions for Maximizing Submodular Set Functions—I. Mathematical Programming, 14(1):265–
+294, 1978. doi: 10.1007/BF01588971.
+David Peleg and Alejandro A. Schäffer. Graph Spanners. Journal of Graph Theory, 13(1):99–116,
+1989. doi: 10.1002/jgt.3190130114.
+Oleg Platonov, Denis Kuznedelev, Michael Diskin, Artem Babenko, and Liudmila Prokhorenkova.
+A Critical Look at the Evaluation of GNNs under Heterophily:
+Are We Really Making
+Progress? In 11th International Conference on Learning Representations, 2023. URL https:
+//openreview.net/forum?id=tJbbQfw-5wv.
+Yu Rong, Wenbing Huang, Tingyang 
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (171178 total chars) ...]
+
+e growth
+EDiS
+Frozen
+Direct
+Figure 15: Coverage and temporal overlap at ρ = 0.3. Cumulative edge coverage (left), mean consecutive-
+epoch Jaccard (middle), and coverage over epochs for Pokec (right). Direct maximizes turnover, Frozen fixes
+one graph, and EDiS lies between them, near-complete coverage with greater temporal persistence than Direct.
+EDiS does not maximize raw turnover. Direct explores at least as broadly, but exploration alone is
+not sufficient. EDiS exceeds Direct on 11 of the 14 datasets (Appendix I.3, ρ = 0.3), and Shuffled
+groups is worse despite matching EDiS’s subgraph sizes, so how edges are organized into subgraphs
+matters, not just how many are seen. This analysis measures turnover from subgraph resampling
+and trimming together and does not isolate the residual pool’s contribution. That separation is left
+to future work.
+Cost of dynamic composition.
+Direct pays a repeated cost because it resamples from the full edge
+set every epoch, whereas EDiS draws from a decomposition computed once. Training, evaluation,
+and peak GPU memory stay essentially unchanged across all three methods, isolating the difference
+to graph generation alone. There, EDiS costs roughly half of Direct’s per-epoch composition time
+(1196 ms against 2513 ms) while still varying the graph every epoch. Frozen is cheaper still, so
+EDiS costs more than a fixed graph but less than per-epoch resampling.
+Decomposition reuse across edge-budgets.
+EDiS computes its decomposition independently of
+the edge-budget, so once cached it serves multiple ρ without rerunning extraction (Figure 16). Re-
+building separately for each of q edge-budgets grows construction cost linearly with q. EDiS pays
+it once, cutting cumulative cost by 5× over five independent rebuilds.
+1
+3
+5
+0
+250
+Constr. time (s)
+5 ×
+Pokec
+1
+3
+5
+0
+1000
+5 ×
+Reddit
+1
+3
+5
+0
+10
+5 ×
+ogbn-arxiv
+1
+3
+5
+0
+500
+5 ×
+ogbn-proteins
+Number of retention budgets queried
+Rebuild each budget
+EDiS (reuse)
+Figure 16: Amortization of decomposition across edge-budgets. EDiS reuses one cached decomposition.
+The rebuild-each-edge-budget curve is the cumulative cost of repeating extraction per edge-budget, growing
+linearly, whereas EDiS pays it once.
+Observation. EDiS is neither a fixed sparsifier nor a maximizer of random edge turnover. In
+the profiled runs it covers nearly all edges over training, keeps more overlap between consec-
+utive epochs than Direct, and costs less per epoch to compose. With the Frozen, Direct, and
+Shuffled groups controls, performance depends not only on how many distinct edges are seen
+but on how changing sparse views are organized and reused.
+44
+
+--- PAGE 45 ---
+EDiS
+J
+ADDITIONAL EXPERIMENTS
+J.1
+COMPARISON WITH SPANGNN AND GERN
+Table 4 (Appendix B) compares EDiS against AGS-GNN (Das et al., 2024), SpanGNN (Gu et al.,
+2024), and GERN (Bonchi et al., 2025) qualitatively, by budget control, reusability, multi-structure
+exposure, and edge-disjointness. Here we compare SpanGNN and GERN quantitatively and discuss
+our attempted AGS-GNN evaluation.
+AGS-GNN (Das et al., 2024) samples edges by a combination of attribute similarity and diversity,
+selecting diverse yet locally similar neighborhoods through greedy submodular function maximiza-
+tion. Its sampling objective differs from EDiS’s score-based composition, and its published version
+provides no analysis of edge-disjoint or reusable structural properties. We attempted to include
+AGS-GNN under the same matched-budget protocol as our other 17 baselines, but its submodular
+diversity step was extremely slow and failed to complete on our evaluation hardware. AGS-GNN’s
+own paper notes that this precomputation is embarrassingly parallel and relies on scaling up the
+number of worker threads to run in practice, a requirement outside the modest budget we allocate
+uniformly across all 19 datasets and three retention ratios. We omit AGS-GNN from Table 26.
+SpanGNN (Gu et al., 2024) instead grows a single spanning subgraph incrementally across epochs
+to reduce memory during training, rather than composing a fresh sparse graph from reusable struc-
+ture each epoch. We adapt SpanGNN to our training framework and compare it against EDiS under
+matched training conditions.
+GERN (Bonchi et al., 2025) instead trains a GNN over a sequence of random spanning trees, each
+converted into a path graph and used as that epoch’s sparse training structure, so it exposes the model
+to many cheap, independently resampled sparse views rather than a persistent, budget-controlled
+decomposition. We adapt GERN to our training framework, running it with the same tuned GCN
+backbone, optimizer, training protocol, and dataset splits as EDiS, isolating the sparsification and
+composition mechanism from incidental training differences.
+Both methods are evaluated under full-graph inference, so this table reads against EDiS-Full,
+not EDiS-Lite, on the five datasets with SpanGNN and GERN results. Both reuse a sequence of
+sparse structures across epochs, as EDiS does, but neither separates one-time decomposition from
+per-epoch composition (Section 2).
+Cora
+CiteSeer
+PubMed
+WikiCS
+Amazon-Ratings
+Method
+0.3
+0.5
+0.7
+0.3
+0.5
+0.7
+0.3
+0.5
+0.7
+0.3
+0.5
+0.7
+0.3
+0.5
+0.7
+SpanGNN 74.60
+±0.76
+77.74
+±1.19
+77.98
+±1.66
+60.60
+±2.20
+64.52
+±1.55
+62.82
+±0.64
+73.14
+±0.55
+75.66
+±0.89
+76.58
+±0.87
+78.70
+±0.22
+78.51
+±0.06
+78.56
+±0.31
+51.05
+±0.48
+51.35
+±0.28
+51.45
+±0.50
+GERN
+80.46
+±0.72
+80.68
+±0.57
+81.10
+±0.97
+68.22
+±1.24
+69.34
+±1.06
+70.06
+±0.86
+75.88
+±1.21
+76.00
+±1.33
+75.58
+±1.29
+80.37
+±0.23
+80.41
+±0.14
+80.42
+±0.19
+46.33
+±0.19
+49.35
+±0.31
+51.04
+±0.60
+EDiS-Full 84.08
+±0.83
+83.30
+±0.61
+84.28
+±0.55
+70.88
+±0.78
+70.88
+±0.47
+71.14
+±0.29
+80.20
+±0.46
+80.24
+±0.61
+81.02
+±0.38
+80.39
+±0.29
+80.33
+±0.32
+80.17
+±0.40
+53.16
+±0.68
+54.12
+±0.77
+53.27
+±0.84
+Table 26: Accuracy (%) under full-graph inference, EDiS-Full vs. SpanGNN and GERN. Mean above,
+standard deviation below, at retained-edge fraction ρ (columns), by method (rows).
+J.2
+COMPARISON WITH MOG UNDER GRAPHSAGE
+MoG (Zhang et al., 2025) mixes several sparsification experts, each favoring a different structural
+criterion, into one adaptive sparse graph. EDiS instead decomposes the graph once and composes
+each epoch’s graph from that cached decomposition. MoG is one of the 17 baselines in Section 4 un-
+der our own GCN protocol. Here we use MoG’s own published GraphSAGE results as an additional
+reference and run EDiS-Lite under the same backbone, datasets, and evaluation.
+ogbn-arxiv (Acc.)
+ogbn-proteins (ROC-AUC)
+ogbn-products (Acc.)
+Method
+ρ=0.30
+ρ=0.50
+ρ=0.30
+ρ=0.50
+ρ=0.30
+ρ=0.50
+MoG (Zhang et al., 2025)
+67.31
+69.06
+76.12
+76.46
+74.91
+76.98
+EDiS-Lite
+70.35
+72.32
+79.02
+78.81
+79.68
+80.14
+Table 27: MoG’s published GraphSAGE results vs. EDiS-Lite. Sparsity (70%, 50% removed) is converted
+to ρ = 1 −sparsity. Bold marks the higher value per column.
+45
+
+--- PAGE 46 ---
+EDiS
+K
+LIMITATIONS
+Our experiments focus on node classification, so the benefits of reusable edge-disjoint decomposi-
+tions for graph- and link-level prediction remain to be established. Our default edge score, residual
+selector, and extraction-depth cap all come from an empirical sweep rather than a principled per-
+dataset selection rule, and no single choice dominates across datasets, so automatic tuning of any of
+the three remains open. The composed graph is not guaranteed to remain connected at every fixed
+edge budget, and our default trimming rule favors total cached weight over expected retained score,
+a choice we did not test against that alternative empirically. EDiS also assumes the full graph is
+available before extraction begins, so inductive or streaming settings where edges arrive afterward
+are not addressed. Finally, our empirical study focuses on GCN and GraphSAGE backbones, and
+broader architectural validation remains future work.
+46

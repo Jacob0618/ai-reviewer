@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (NUCLR) per-seed outcomes: [53.33, 54.09, 53.08, 53.60, 53.65]
+   - Recomputed from 5 seeds: mean = 53.55, unbiased SD (ddof=1) = 0.38, 95% Student-t CI (df=4, t_0.975=2.776) = [53.08, 54.02]
+   - Reported in Table S1:    mean = 53.55, SD = 0.38, 95% CI = [53.08, 54.02]
+   - Reported in Table 1:    value = 53.55 (numerical difference Table S1 minus Table 1 = +0.00)
+
+2. Baseline method (SogCLR) per-seed outcomes: [51.65, 52.54, 52.41, 51.82, 52.58]
+   - Recomputed from 5 seeds: mean = 52.20, unbiased SD (ddof=1) = 0.43, 95% Student-t CI (df=4, t_0.975=2.776) = [51.66, 52.74]
+   - Reported in Table S1:    mean = 52.20, SD = 0.43, 95% CI = [51.66, 52.74]
+   - Reported in Table 1:    value = 52.20 (numerical difference Table S1 minus Table 1 = +0.00)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +1.35, SD of diffs = 0.47, paired t(4) = 6.46, two-sided p = 0.0030, Cohen's d_z = 2.89
+   - Reported in Table S1:    paired diff = +1.35 +/- 0.47, t(4) = 0.84, p = 0.0002, Cohen's d_z = 2.89
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 0.84: p = 0.4482

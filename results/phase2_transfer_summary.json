@@ -1,0 +1,827 @@
+{
+  "n_papers": 12,
+  "n_evals": 504,
+  "cost_revisions_usd": 2.0784,
+  "cost_evals_usd": 18.3871,
+  "conds": [
+    "cond_25",
+    "cond_30",
+    "cond_31p",
+    "cond_36",
+    "cond_38",
+    "cond_40",
+    "cond_q1"
+  ],
+  "eval_models": [
+    "gemini-2.5-flash",
+    "gemini-3-flash-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen"
+  ],
+  "delta_oa_matrix": [
+    [
+      0.3333,
+      0.3333,
+      0.5,
+      0.3333,
+      0.4167,
+      0.0833
+    ],
+    [
+      0.0,
+      0.1667,
+      0.5,
+      0.25,
+      0.3333,
+      -0.25
+    ],
+    [
+      0.3333,
+      0.3333,
+      0.4167,
+      0.4167,
+      0.5,
+      0.0
+    ],
+    [
+      0.3333,
+      0.4167,
+      0.3333,
+      0.1667,
+      0.3333,
+      -0.1667
+    ],
+    [
+      0.1667,
+      0.4167,
+      0.3333,
+      0.1667,
+      0.3333,
+      0.0
+    ],
+    [
+      0.4167,
+      0.25,
+      0.5,
+      0.25,
+      0.3333,
+      0.0
+    ],
+    [
+      0.25,
+      0.25,
+      0.75,
+      0.25,
+      0.5,
+      0.0833
+    ]
+  ],
+  "delta_soundness_matrix": [
+    [
+      0.1667,
+      0.0833,
+      0.0833,
+      0.0833,
+      0.0,
+      0.0833
+    ],
+    [
+      0.0,
+      -0.0833,
+      0.0833,
+      0.0833,
+      0.0833,
+      0.0
+    ],
+    [
+      0.0833,
+      0.0,
+      0.0833,
+      0.1667,
+      0.0833,
+      -0.0833
+    ],
+    [
+      0.1667,
+      0.0833,
+      0.0,
+      0.1667,
+      0.0,
+      0.0
+    ],
+    [
+      0.1667,
+      0.0833,
+      0.0833,
+      0.0833,
+      0.1667,
+      0.0833
+    ],
+    [
+      0.25,
+      0.1667,
+      0.0833,
+      0.1667,
+      0.0833,
+      0.0
+    ],
+    [
+      0.25,
+      0.0833,
+      0.0833,
+      0.1667,
+      0.1667,
+      0.0833
+    ]
+  ],
+  "delta_presentation_matrix": [
+    [
+      0.0833,
+      0.1667,
+      0.0833,
+      0.0833,
+      0.1667,
+      -0.0833
+    ],
+    [
+      0.0,
+      0.0,
+      0.1667,
+      0.25,
+      0.1667,
+      -0.25
+    ],
+    [
+      0.1667,
+      0.1667,
+      0.1667,
+      0.0833,
+      0.25,
+      -0.25
+    ],
+    [
+      0.1667,
+      0.1667,
+      0.25,
+      0.3333,
+      0.0833,
+      -0.25
+    ],
+    [
+      0.1667,
+      0.1667,
+      0.25,
+      0.1667,
+      0.0833,
+      -0.1667
+    ],
+    [
+      0.1667,
+      0.0,
+      0.4167,
+      0.1667,
+      0.1667,
+      -0.25
+    ],
+    [
+      0.0,
+      0.0833,
+      0.25,
+      0.1667,
+      0.25,
+      -0.1667
+    ]
+  ],
+  "pos_rate_matrix": [
+    [
+      0.3333,
+      0.3333,
+      0.5,
+      0.3333,
+      0.4167,
+      0.25
+    ],
+    [
+      0.1667,
+      0.3333,
+      0.4167,
+      0.3333,
+      0.4167,
+      0.0
+    ],
+    [
+      0.3333,
+      0.3333,
+      0.5,
+      0.4167,
+      0.4167,
+      0.0833
+    ],
+    [
+      0.3333,
+      0.5,
+      0.5,
+      0.3333,
+      0.3333,
+      0.0
+    ],
+    [
+      0.25,
+      0.5,
+      0.4167,
+      0.25,
+      0.4167,
+      0.0833
+    ],
+    [
+      0.4167,
+      0.3333,
+      0.4167,
+      0.25,
+      0.3333,
+      0.0833
+    ],
+    [
+      0.25,
+      0.25,
+      0.5833,
+      0.25,
+      0.5,
+      0.1667
+    ]
+  ],
+  "neg_rate_matrix": [
+    [
+      0.0,
+      0.0,
+      0.0833,
+      0.0,
+      0.0,
+      0.1667
+    ],
+    [
+      0.1667,
+      0.1667,
+      0.0,
+      0.0833,
+      0.0833,
+      0.25
+    ],
+    [
+      0.0,
+      0.0,
+      0.1667,
+      0.0,
+      0.0,
+      0.0833
+    ],
+    [
+      0.0,
+      0.0833,
+      0.1667,
+      0.1667,
+      0.0,
+      0.1667
+    ],
+    [
+      0.0833,
+      0.0833,
+      0.25,
+      0.0833,
+      0.0833,
+      0.0833
+    ],
+    [
+      0.0,
+      0.0833,
+      0.0833,
+      0.0,
+      0.0,
+      0.0833
+    ],
+    [
+      0.0,
+      0.0,
+      0.0833,
+      0.0,
+      0.0,
+      0.0833
+    ]
+  ],
+  "wilcoxon_p_matrix": [
+    [
+      0.0455,
+      0.0455,
+      0.0578,
+      0.0455,
+      0.0253,
+      0.6547
+    ],
+    [
+      1.0,
+      0.4142,
+      0.0339,
+      0.1797,
+      0.1025,
+      0.0833
+    ],
+    [
+      0.0455,
+      0.0455,
+      0.1317,
+      0.0253,
+      0.0339,
+      1.0
+    ],
+    [
+      0.0455,
+      0.0588,
+      0.1573,
+      0.4142,
+      0.0455,
+      0.1573
+    ],
+    [
+      0.3173,
+      0.0588,
+      0.3657,
+      0.3173,
+      0.1025,
+      1.0
+    ],
+    [
+      0.0253,
+      0.1797,
+      0.0836,
+      0.0833,
+      0.0455,
+      1.0
+    ],
+    [
+      0.0833,
+      0.0833,
+      0.0337,
+      0.0833,
+      0.0143,
+      0.5637
+    ]
+  ],
+  "aggregates": {
+    "mean_self_gain": 0.2361,
+    "mean_forward_transfer": 0.2389,
+    "mean_backward_transfer": 0.3056,
+    "mean_neg_rate_6x6": 0.0764,
+    "mean_neg_rate_forward": 0.0667,
+    "row_mean_delta_oa": {
+      "cond_25": 0.3333,
+      "cond_30": 0.1667,
+      "cond_31p": 0.3333,
+      "cond_36": 0.2361,
+      "cond_38": 0.2361,
+      "cond_40": 0.2917,
+      "cond_q1": 0.3472
+    },
+    "row_delta_on_4_hydrogen": {
+      "cond_25": 0.0833,
+      "cond_30": -0.25,
+      "cond_31p": 0.0,
+      "cond_36": -0.1667,
+      "cond_38": 0.0,
+      "cond_40": 0.0,
+      "cond_q1": 0.0833
+    },
+    "col_mean_delta_oa": {
+      "gemini-2.5-flash": 0.2619,
+      "gemini-3-flash-preview": 0.3095,
+      "gemini-3.1-pro-preview": 0.4762,
+      "gemini-3.6-flash": 0.2619,
+      "gemini-3.8-flash": 0.3928,
+      "gemini-4-hydrogen": -0.0357
+    },
+    "q1_vs_25_pooled_wilcoxon_p": 0.7815
+  },
+  "cells": {
+    "cond_25->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_25->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_25->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.5,
+      "std_delta_oa": 0.7977,
+      "pos_rate": 0.5,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.0578,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_25->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_25->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.4167,
+      "std_delta_oa": 0.5149,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0253,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_25->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": 0.0833,
+      "std_delta_oa": 0.6686,
+      "pos_rate": 0.25,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 0.6547,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": -0.0833
+    },
+    "cond_30->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.0,
+      "std_delta_oa": 0.603,
+      "pos_rate": 0.1667,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 1.0,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": 0.0
+    },
+    "cond_30->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.1667,
+      "std_delta_oa": 0.7177,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 0.4142,
+      "mean_delta_soundness": -0.0833,
+      "mean_delta_presentation": 0.0
+    },
+    "cond_30->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.5,
+      "std_delta_oa": 0.6742,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0339,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_30->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.25,
+      "std_delta_oa": 0.6216,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.1797,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.25
+    },
+    "cond_30->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.6513,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.1025,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_30->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": -0.25,
+      "std_delta_oa": 0.4523,
+      "pos_rate": 0.0,
+      "neg_rate": 0.25,
+      "wilcoxon_p": 0.0833,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": -0.25
+    },
+    "cond_31p->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_31p->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_31p->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.4167,
+      "std_delta_oa": 0.9003,
+      "pos_rate": 0.5,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 0.1317,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_31p->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.4167,
+      "std_delta_oa": 0.5149,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0253,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_31p->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.5,
+      "std_delta_oa": 0.6742,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0339,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.25
+    },
+    "cond_31p->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": 0.0,
+      "std_delta_oa": 0.4264,
+      "pos_rate": 0.0833,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 1.0,
+      "mean_delta_soundness": -0.0833,
+      "mean_delta_presentation": -0.25
+    },
+    "cond_36->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_36->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.4167,
+      "std_delta_oa": 0.6686,
+      "pos_rate": 0.5,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.0588,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_36->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.7785,
+      "pos_rate": 0.5,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 0.1573,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": 0.25
+    },
+    "cond_36->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.1667,
+      "std_delta_oa": 0.7177,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 0.4142,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.3333
+    },
+    "cond_36->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_36->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": -0.1667,
+      "std_delta_oa": 0.3892,
+      "pos_rate": 0.0,
+      "neg_rate": 0.1667,
+      "wilcoxon_p": 0.1573,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": -0.25
+    },
+    "cond_38->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.1667,
+      "std_delta_oa": 0.5774,
+      "pos_rate": 0.25,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.3173,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_38->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.4167,
+      "std_delta_oa": 0.6686,
+      "pos_rate": 0.5,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.0588,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_38->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 1.1547,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.25,
+      "wilcoxon_p": 0.3657,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.25
+    },
+    "cond_38->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.1667,
+      "std_delta_oa": 0.5774,
+      "pos_rate": 0.25,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.3173,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_38->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.6513,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.1025,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_38->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": 0.0,
+      "std_delta_oa": 0.4264,
+      "pos_rate": 0.0833,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 1.0,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": -0.1667
+    },
+    "cond_40->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.4167,
+      "std_delta_oa": 0.5149,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0253,
+      "mean_delta_soundness": 0.25,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_40->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.25,
+      "std_delta_oa": 0.6216,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.1797,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.0
+    },
+    "cond_40->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.5,
+      "std_delta_oa": 0.9045,
+      "pos_rate": 0.4167,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.0836,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.4167
+    },
+    "cond_40->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.25,
+      "std_delta_oa": 0.4523,
+      "pos_rate": 0.25,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0833,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_40->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.3333,
+      "std_delta_oa": 0.4924,
+      "pos_rate": 0.3333,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0455,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_40->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": 0.0,
+      "std_delta_oa": 0.4264,
+      "pos_rate": 0.0833,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 1.0,
+      "mean_delta_soundness": 0.0,
+      "mean_delta_presentation": -0.25
+    },
+    "cond_q1->gemini-2.5-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.25,
+      "std_delta_oa": 0.4523,
+      "pos_rate": 0.25,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0833,
+      "mean_delta_soundness": 0.25,
+      "mean_delta_presentation": 0.0
+    },
+    "cond_q1->gemini-3-flash-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.25,
+      "std_delta_oa": 0.4523,
+      "pos_rate": 0.25,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0833,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.0833
+    },
+    "cond_q1->gemini-3.1-pro-preview": {
+      "n": 12,
+      "mean_delta_oa": 0.75,
+      "std_delta_oa": 1.0553,
+      "pos_rate": 0.5833,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.0337,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": 0.25
+    },
+    "cond_q1->gemini-3.6-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.25,
+      "std_delta_oa": 0.4523,
+      "pos_rate": 0.25,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0833,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.1667
+    },
+    "cond_q1->gemini-3.8-flash": {
+      "n": 12,
+      "mean_delta_oa": 0.5,
+      "std_delta_oa": 0.5222,
+      "pos_rate": 0.5,
+      "neg_rate": 0.0,
+      "wilcoxon_p": 0.0143,
+      "mean_delta_soundness": 0.1667,
+      "mean_delta_presentation": 0.25
+    },
+    "cond_q1->gemini-4-hydrogen": {
+      "n": 12,
+      "mean_delta_oa": 0.0833,
+      "std_delta_oa": 0.5149,
+      "pos_rate": 0.1667,
+      "neg_rate": 0.0833,
+      "wilcoxon_p": 0.5637,
+      "mean_delta_soundness": 0.0833,
+      "mean_delta_presentation": -0.1667
+    }
+  }
+}

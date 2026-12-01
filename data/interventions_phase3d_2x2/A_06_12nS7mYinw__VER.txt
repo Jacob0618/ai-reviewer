@@ -1,0 +1,1345 @@
+--- PAGE 1 ---
+Preprint
+GATOR: GENERATIVE AND AGENTIC 3D OBJECT
+RECONSTRUCTION FROM CASUAL IMAGES
+Qirui Wu1,2
+Stan Birchfield1
+Hesam Rabeti1
+Angel X. Chang2
+Bowen Wen1
+1NVIDIA
+2Simon Fraser University
+Real-world tabletop 
+captures
+Real-world room scans
+3D Gen Model
+generative only
+GPT-6
+agentic only
+🐊GATOR (ours)
+generative + agentic
+Casual input images
+…
+Fig. 1:
+Generative and agentic 3D object reconstruction from casual images.
+Left:
+Gen-
+erative model inaccurately fills the strainer’s mesh bowl.
+GPT-6-Astra struggles with strainer ear
+position,
+and simplifies the handle and ear shapes.
+Our GATOR generates and refines the as-
+set, preserving its shape and mesh.
+Right:
+GATOR reconstructs complete, textured, posed objects
+from real-world tabletop captures and room scans, which are composed using their predicted poses.
+Project page: https://research.nvidia.com/labs/lpr/gator/
+ABSTRACT
+Reconstructing complete, scene-aligned 3D objects from casual images requires
+integrating sparse, uncertain observations and inferring surfaces hidden by oc-
+clusions. We present GATOR, a generative and agentic framework that recov-
+ers textured object assets and their scene-relative pose from one or more images.
+Our local modality mixer couples patch-aligned RGB, target-mask, and pointmap
+features before cross-view reasoning, preserving scene context while distinguish-
+ing the target from its surroundings. Text-guided semantic conditioning comple-
+ments these spatial cues with category names and object captions through stage-
+specific adapters for structure, geometry, and appearance generation. The gen-
+erated asset initializes a multimodal agent, providing instance-specific geometry
+and pose for targeted structural and texture refinement through an observation-
+guided edit-render-review loop. Across synthetic objects, cluttered tabletops, and
+indoor scenes, GATOR achieves strong geometric and appearance fidelity while
+recovering scene-relative pose from sparse observations. Time-budget compar-
+isons and scene-level simulation further demonstrate the reconstruction efficiency
+and simulation readiness.
+1
+INTRODUCTION
+Turning everyday photographs into 3D assets for simulation and scene editing requires complete
+object geometry and appearance, together with the pose needed to place each object back into its
+scene. We study casual images: one or a few observations acquired without requiring object iso-
+lation, calibrated capture, or a prescribed camera trajectory. The target may remain embedded in
+a cluttered tabletop or room, partly occluded by surrounding objects and observed from irregular
+viewpoints. Lighting, apparent scale, and visible surface coverage vary across images, while addi-
+tional information such as camera parameters and depth may be estimated from the observations.
+1
+arXiv:2610.11215v1  [cs.CV]  8 Oct 2026
+
+--- PAGE 2 ---
+Preprint
+Single-view object reconstruction methods infer complete 3D objects from one image. LRM (Hong
+et al., 2024) predicts a neural radiance field, TRELLIS.2 (Xiang et al., 2026) generates geometry
+and materials, and SAM 3D (Chen et al., 2026) jointly predicts object shape, texture, and layout.
+However, the geometry and appearance of unobserved backsides must be inferred from learned
+priors, so visually plausible completions can differ from the actual object. Exploiting additional
+observed views requires multiview adaptation of these single-image formulations.
+Multiview generative reconstruction reduces this ambiguity by combining learned 3D priors with
+complementary observations. ShapeR (Siddiqui et al., 2026) combines posed images, sparse SLAM
+points, and text captions for shape generation, ReconViaGen (Chang et al., 2026) conditions gener-
+ation on multiview reconstruction features, and Pixal3D (Li et al., 2026b) aggregates pixel-aligned
+image features in 3D. For cluttered targets in casually captured real-world scenes, however, condi-
+tioning must associate appearance, observed geometry, and masks distinguishing the target object
+from surrounding objects and background, while preserving scene context. When modalities are
+supplied as independent conditioning streams, the denoiser must infer these local associations. Gen-
+eration alone also offers limited explicit control over the surface regularity, part connections, and
+precise texturing useful for downstream applications such as simulation and gaming.
+Recently, multimodal agents powered by GPT-6-Astra (OpenAI, 2026) provide direct control over
+structure and materials through graphics programs and visual feedback. However, building detailed
+assets from scratch requires repeated model calls, code execution, and rendering, making the process
+time-consuming and costly with commercial APIs. Fine-grained geometry remains challenging: an
+agent may recover recognizable object structure yet reduce parts to simplified shapes (Fig. 1).
+Addressing the aforementioned challenges requires observation-grounded completion together with
+explicit control over geometry and appearance. We present GATOR, a generative and agentic frame-
+work for complete, pose-aware object reconstruction from casual images (Fig. 1). Our key design
+separates patch-level cross-modal fusion from global cross-view reasoning and introduces stage-
+specific text guidance throughout the generative cascade. The resulting complete, scene-aligned
+asset anchors agentic refinement to instance-specific geometry, appearance, and pose, enabling tar-
+geted structural and texture edits guided by the input images.
+We introduce local modality mixing into the structure-geometry-appearance cascade of TREL-
+LIS.2 (Xiang et al., 2026), fusing patch-aligned RGB, pointmap, and target-mask features before
+sparse structure generation. This separates local cross-modal association from global cross-view
+reasoning, retaining scene context while explicitly identifying target evidence. Once sparse structure
+is available, we follow Pixal3D (Li et al., 2026b) in projecting image features onto its 3D locations
+to condition geometry and appearance generation. Pose-aligned training preserves scene-relative
+orientation, while scale and placement come from the observations and are refined by differentiable
+rendering, so reconstructed objects can be composed in a shared scene.
+Beyond the image-derived conditioning, we introduce text-guided semantic conditioning through
+embeddings of category names and object captions. These global semantic cues complement the
+modality mixer’s patch-level spatial evidence when sparse views or occlusion leave multiple plau-
+sible object completions. While ShapeR (Siddiqui et al., 2026) uses captions for shape generation,
+our stage-specific text adapters guide structure, geometry, and appearance, promoting category-
+consistent completion throughout the cascade.
+The resulting complete, scene-aligned asset initializes agentic refinement, supplying instance-
+specific geometry, appearance, and pose rather than requiring construction from scratch. Structural
+priors about man-made objects guide geometry edits, while input images guide texture refinement,
+including the content, placement, sharpness, and legibility of text and logos. An edit-render-review
+loop compares renders of the original and modified assets under matched cameras and lighting, re-
+taining or reverting edits based on their agreement with the observations. The process preserves
+scene-relative placement and requires no retraining of the generative model.
+We evaluate on Toys4K (Stojanov et al., 2021) and four real-world datasets: LM-O (Brachmann
+et al., 2014), HB (Kaskman et al., 2019), HANDAL (Guo et al., 2023), and ScanNet++ (Yeshwanth
+et al., 2023). The evaluations span controlled objects, cluttered tabletops, and indoor scenes, in-
+cluding reconstruction from estimated masks and geometry. GATOR achieves strong generalization
+across various challenging casual image capturing setups. Time-budget comparisons and scene-level
+simulation further demonstrate the benefits of asset-initialized refinement for efficiency and stability.
+2
+
+--- PAGE 3 ---
+Preprint
+Our contributions can be summarized as follows:
+• Local modality mixing for pose-aware generation. We introduce a modality mixer that asso-
+ciates patch-aligned RGB, pointmap, and target-mask features before sparse structure generation,
+followed by projected image conditioning for geometry and appearance. This supports target-
+specific completion in clutter and scene-relative pose recovery from estimated inputs, allowing
+reconstructed objects to be composed in a shared scene.
+• Text-guided semantic conditioning. We condition structure, geometry, and appearance gen-
+eration on category names and object captions through stage-specific adapters, complementing
+the modality mixer’s patch-level evidence with global object semantics. This guides completion
+toward category-consistent geometry and appearance when observations are sparse or occluded.
+• Agentic geometry and appearance refinement. We initialize an observation-grounded edit-
+render-review loop with the generated asset, enabling an agent to apply structural and appearance
+priors without retraining the generative model. This enables targeted improvements to structural
+regularity and texture legibility, including text and logos, making assets better suited to down-
+stream applications such as simulation and gaming.
+• Reconstruction across real-world settings. Evaluations on multiple synthetic and real-world
+datasets cover diverse categories, sparse and incomplete view coverage, clutter and occlusion,
+lighting variation, and uncertainty in estimated masks, cameras, and depth. The results demon-
+strate strong geometry, appearance, and scene-relative pose recovery across these conditions.
+2
+RELATED WORK
+Non-Generative Object Reconstruction. Feed-forward reconstruction models recover 3D objects
+from one or a few images. LRM (Hong et al., 2024) and TripoSR (Tochilkin et al., 2024) predict
+radiance-field representations from single images, while SF3D (Boss et al., 2025) produces textured
+meshes with disentangled illumination. RaySt3R (Duisterhof et al., 2025) completes object geome-
+try from a single masked RGB-D image through novel-view depth prediction. For sparse multiview
+inputs, GRM (Xu et al., 2024b) predicts 3D Gaussians and MeshLRM (Wei et al., 2024) reconstructs
+meshes; LSRM (Li et al., 2026c) scales spatial attention to recover finer geometry and appearance.
+Camera uncertainty is particularly relevant to casual capture: LEAP (Jiang et al., 2024) aggregates
+views without input poses, while PF-LRM (Wang et al., 2024b) and FreeSplatter (Xu et al., 2025)
+recover both 3D representations and camera parameters from unposed images. Geometry estimators
+such as VGGT (Wang et al., 2025) and VGGT-Ω(Wang et al., 2026a) provide cameras and depth
+for downstream reconstruction. GATOR uses such estimates as geometric evidence to condition
+complete, pose-aware object generation.
+Generative Object Reconstruction. Generative methods model plausible completions of geom-
+etry that the input images do not constrain. Novel-view diffusion methods, including Zero-1-to-
+3 (Liu et al., 2023), SyncDreamer (Liu et al., 2024b), Wonder3D (Long et al., 2024), and One-2-
+3-45++ (Liu et al., 2024a), synthesize additional image or normal observations for reconstruction.
+SpaRP (Xu et al., 2024a) jointly predicts multiview images and pose-related representations from
+unposed inputs, while SPAR3D (Huang et al., 2025) conditions mesh reconstruction on a gener-
+ated point cloud. Native 3D generative models such as TRELLIS (Xiang et al., 2025) and TREL-
+LIS.2 (Xiang et al., 2026) instead generate structured 3D latents, and GATOR adopts TRELLIS.2’s
+structure-geometry-appearance cascade. Aligning generation with observations is central to recon-
+struction: Pixal3D (Li et al., 2026b) projects image features onto 3D structure, CUPID (Huang et al.,
+2026a) jointly generates geometry and pixel-voxel correspondences for camera recovery, and World
+Tracing (Zhang et al., 2026) completes layered geometry in camera space. ReconViaGen (Chang
+et al., 2026) integrates reconstruction features into a generative model, RecGen3D (Huang et al.,
+2026b) aligns reconstruction and generation in a shared canonical space, and Mix3R (Lin et al.,
+2026) jointly predicts sparse structure, pointmaps, and cameras. FlowObject (Rao et al., 2026)
+guides a pretrained flow model at inference time. UMI3D (Qu et al., 2026) and MV-SAM3D (Li
+et al., 2026a) adapt existing generative models to multiple images without additional training, while
+ASV3D (Huynh et al., 2026) studies auxiliary-view adaptation. We explicitly couple patch-aligned
+RGB, target-mask, and pointmap evidence before cross-view attention, with stage-specific text guid-
+ance complementing spatial conditioning throughout the generative cascade.
+Object Reconstruction in the Wild. Natural captures introduce clutter, occlusion, and incomplete
+object coverage. FroDO (Rünz et al., 2020), vMAP (Kong et al., 2023), and BundleSDF (Wen et al.,
+3
+
+--- PAGE 4 ---
+Preprint
+A Pose-Aware Generative Reconstruction
+2
+Geometry Flow
+Noisy shape latents
++
+Feature-Injected
+Per-block injection
+Sparse Transformer × L
+3 Appearance Flow
+Noisy PBR latents
++
+Feature-Injected
+Per-block injection
+Sparse Transformer × L
+Projected Conditioning
+Sparse Coordinates
+Text Global Tokens
+T5Gemma2
+❄
+Projected Image Features
+RGB × mask
+DINOv3 + NAF
+3D Projection
+Agentic Refinement
+Initial Asset
+Scene-relative pose
+Inspect Evidence
+Final Output
+Complete missing parts
+Repair topology
+Correct UVs / materials
+B
+Original
+Candidate
+Matched views · local texture review
+Select & Validate
+Object 
+Caption
+Iteratively 
+Improve
+Align & Mix
+2D position + Plücker rays
+DINOv3
+❄
+DINOv3
+❄
+Point
+Encoder
+Local
+Modality
+Mixer
+All views
+1
+Structure Flow
+Noisy latents
+Self-Attn.
+Cross-Attn.
+FFN
+Dense Transformer × L
+Sparse Structure
+Casual Observations
+RGB
+Mask
+Pointmap
+Multiple views
+···
+Object Name Prompt
+SigLIP2
+❄
+Fig. 2: GATOR architecture. (A) Pose-aware generative reconstruction. Following TRELLIS.2 (Xiang
+et al., 2026), GATOR uses conditional flows for sparse structure, geometry, and appearance. RGB images and
+depth-derived pointmaps retain scene context, while masks identify the target. Tokens from all three modalities
+share a patch grid with common 2D position and Plücker-ray encodings. A local mixer exchanges information
+at each patch within a view (Secs. 3.2 and 3.3). Cross-view attention and SigLIP2 object-name conditioning
+guide structure generation. At its active coordinates, projected DINOv3 and NAF-upsampled features from
+target-masked images are averaged across valid views and injected into every geometry and appearance de-
+noising block. Global image tokens and T5Gemma2-encoded captions supply cross-attention. Shape latents
+condition PBR material generation (Sec. 3.4). ❄denotes frozen encoders. (B) Agentic refinement. Initialized
+with the complete, scene-aligned asset, an agent uses input images and structural priors to complete parts, re-
+pair topology, and refine texture coordinates and materials. Its edit-render-review loop compares original and
+candidate renders under matched cameras and lighting to retain or revert local edits. Within the time budget, it
+selects the best inspected asset while preserving reliable regions and scene-relative placement (Sec. 3.5).
+2023) integrate RGB or RGB-D sequences to estimate object geometry and pose. O2-Recon (Hu
+et al., 2024), ROODI (Chang et al., 2025), and Amodal3R (Wu et al., 2025) use learned priors to
+reconstruct surfaces hidden by occlusion. Any6D (Lee et al., 2025) aligns generated meshes for
+pose and size estimation, while CARI4D (Xie et al., 2026) reconstructs metric-scale human-object
+interactions from monocular video. Closer to our setting, ShapeR (Siddiqui et al., 2026) conditions
+generation on casual captures and sparse SLAM points, while SAM 3D (Chen et al., 2026) predicts
+complete textured assets from natural images. InstaScene (Yang et al., 2025), RecGen (Zadaianchuk
+et al., 2026), and MessyKitchens (Ansari et al., 2026) address object reconstruction within cluttered
+scenes. Our GATOR retains surrounding scene context while using target masks to distinguish the
+object from clutter, reconstructing complete geometry, appearance, and scene-relative pose from
+sparse, partially occluded observations.
+3
+METHODOLOGY
+Fig. 2 outlines our pipeline. We define the reconstruction setting (Sec. 3.1) and encode RGB, masks,
+and pointmaps on a shared patch grid (Sec. 3.2). Local modality mixing then supports sparse struc-
+ture generation (Sec. 3.3), followed by geometry and appearance generation from projected image
+features (Sec. 3.4), with text guiding the whole cascade. The resulting scene-aligned asset initializes
+an agent that uses the input images and rendered feedback for refinement (Sec. 3.5).
+3.1
+PROBLEM FORMULATION
+Given N casual images of a target object, we generate its complete geometry and appearance in
+a shared reconstruction frame. Each view provides RGB Iv, a target mask Mv, intrinsics Kv,
+camera pose Tv, and depth Dv, all of which can be estimated from the images rather than given
+as ground truth. With text c, such as a category name or a VLM caption, the conditioning set is
+C = ({Iv, Mv, Kv, Tv, Dv}N
+v=1, c). Unlike RecGen (Zadaianchuk et al., 2026), which accepts at
+most two views, GATOR takes any number of views and improves with more (Sec. 4.4).
+The center and extent of the masked depth, unprojected to 3D, define an observation anchor tg
+and an isotropic scale sg. We normalize observations by this anchor without rotating the frame
+4
+
+--- PAGE 5 ---
+Preprint
+and map generated points back by x = sgq + tg, so outputs keep the scene-relative orientation of
+the observations (Sec. A.1). The anchor only initializes translation and scale, which differentiable
+rendering refines after generation (Sec. 3.4).
+3.2
+MULTIMODAL OBSERVATION ENCODING
+GATOR encodes RGB, the target mask, and a pointmap unprojected from depth on a shared patch
+grid of consistently cropped views, using frozen DINOv3 features (Siméoni et al., 2025) for RGB
+and masks and a trainable pointmap encoder. RGB and pointmaps keep surrounding context, while
+mask tokens identify the target. ShapeR (Siddiqui et al., 2026) uses similar inputs but relies on
+SLAM points pre-segmented for the target, which images alone do not provide, and combines sep-
+arately encoded tokens only inside its denoiser. RecGen (Zadaianchuk et al., 2026) fuses earlier
+but simply adds mask and pointmap embeddings to its image tokens. Our modality mixer instead
+applies attention among the aligned RGB, mask, and pointmap tokens at each patch within a view,
+weighting the three cues according to the patch content while keeping a token per modality for cross-
+view aggregation. This encodes known spatial correspondence into the fusion architecture instead
+of leaving the structure denoiser to infer it (Sec. 3.3). Text also conditions every stage, modulating
+structure generation globally and entering geometry and appearance as tokens (Sec. 3.4), whereas
+ShapeR adds text tokens only to its shape denoiser.
+3.3
+ALIGNING AND MIXING MODALITIES FOR STRUCTURE GENERATION
+For patch p in view v, let hm
+vp be the token of modality m ∈{I, M, P}, and let avp = A(γ(up), rvp)
+embed its Fourier-encoded patch coordinates and patch-averaged Plücker ray. The modality mixer
+applies residual attention across the three tokens of each patch:
+  \{
+\widetilde { \ mathbf {h}}^{
+m
+}_{
+vp } \}_{m\in \{I ,
+M
+,P\}} =\operatorname {ModalityMixer}\!\left ( \{\mathbf {h}^{m}_{vp}+\mathbf {a}_{vp}\}_{m\in \{I,M,P\}} \right ). \label {eq:modality_mixer} 
+(1)
+Each output token keeps its modality identity but can combine appearance, geometry, and mask
+cues that separate the target from its surroundings. Seeing all three cues of a patch together also lets
+the model cross-check estimated depth against appearance and the mask, tolerating upstream errors
+such as noisy boundary depth or imprecise mask edges.
+The dense structure latents then query the bank B of mixed tokens from all views through cross-
+attention. Because the sparse structure is not yet known, this global attention, rather than local
+projection, gives each latent access to every view and its context, allowing completion under limited
+coverage and occlusion. Pixal3D (Li et al., 2026b), in contrast, implicitly assumes that the target
+is fully visible from its anchor view, making it more brittle to occlusion or partial observations. A
+pooled SigLIP2 embedding (Tschannen et al., 2025) of the category text, passed through a learned
+adapter, modulates each block via the timestep embedding and adaptive layer normalization as a
+semantic prior. The denoiser learns rectified flow over complete, pose-aware occupancy latents,
+which the frozen decoder converts into sparse structure bS (Secs. A.1 and A.2).
+3.4
+STRUCTURE AND TEXT CONDITIONED GEOMETRY AND APPEARANCE
+Given the sparse structure, we lift image features to its active locations. For each location qj,
+we average frozen DINOv3 features and their NAF-upsampled versions (Chambon et al., 2026),
+sampled from the target-masked images:
+  \
+m
+athb
+f
+ {f}
+_j =
+\ frac {1} { |\mat h c
+a l {V}_j| }  \sum _{v\in \mathcal {V}_j} [F_v^{D}(\pi _v(s_g\mathbf {q}_j+\mathbf {t}_g)); F_v^{N}(\pi _v(s_g\mathbf {q}_j+\mathbf {t}_g))], \label {eq:sparse_feature_projection} 
+(2)
+where πv projects into cropped view v and Vj contains the views in which qj lies in front of the
+camera and projects inside the crop (fj = 0 if empty). In each denoising block, cross-attention to
+global image and text tokens guides unobserved regions, and a learned projection of fj is then added
+for local detail. The geometry flow generates shape latents, and the appearance flow generates phys-
+ically based rendering (PBR) material latents at the same sparse coordinates, conditioned on those
+shape latents. Both flows are trained on ground-truth sparse structure and use the predicted sparse
+structure at inference. A final placement step refines translation and isotropic scale by differentiable
+rendering of silhouettes and depth and by point alignment, keeping the predicted orientation and
+5
+
+--- PAGE 6 ---
+Preprint
+shape (Sec. A.3). Compared with Pixal3D, which also projects image features onto sparse structure,
+our design generates that structure from mixed RGB, mask, and pointmap tokens of all views, adds
+text guidance, and predicts scene placement.
+Text conditioning. Prior image-conditioned generative models (Xiang et al., 2026; Li et al., 2026b;
+Chen et al., 2026) often ignore text information which helps to guide plausible completions when
+views are sparse or occluded. Therefore, we condition every stage on text: besides the SigLIP2
+modulation of structure generation, a frozen T5Gemma2 encoder (Zhang et al., 2025a) and a learned
+adapter produce text tokens for the geometry and appearance flows. While structure generation takes
+a short category prompt, these flows are trained on captions ranging from brief high-level category
+names to detailed long descriptions to provide more nuanced guidance.
+Masks across stages. Masks play a different role in each stage, which matters in cluttered casual
+captures. The structure flow sees the full crop, including occluders and supporting surfaces, with
+the mask as separate tokens, so it can account for occlusion when completing the object. The
+geometry and appearance flows instead project features from target-masked images, so occluders
+and background do not leak into surface detail or texture. By contrast, TRELLIS.2, Pixal3D, and
+ReconViaGen condition every stage on background-removed images (Xiang et al., 2026; Li et al.,
+2026b; Chang et al., 2026), discarding the scene context that helps complete occluded objects.
+3.5
+AGENT AS RECONSTRUCTION REFINER
+The generated asset can still have missing parts, fused openings, or texture contamination. We
+provide GPT-6-Astra (OpenAI, 2026), a multimodal agent, with our generated mesh, input obser-
+vations, and Blender access. It is prompted to make targeted repairs that preserve reliable regions
+and the asset’s coordinate frame and scale rather than remodel the object. The agent decides what
+to fix, inspecting the images and asset renders and writing scripts to complete missing structure,
+repair topology, or correct UVs and materials, guided by the mesh’s proportions, orientation, and
+attachment sites. After each edit, it compares renders of the original and edited assets under matched
+cameras and lighting and reverts edits that degrade the reconstruction. It stops when supported re-
+pairs are complete or evidence is insufficient for further edits, within a fixed time budget (Sec. A.4).
+4
+EXPERIMENTS
+4.1
+EXPERIMENTAL SETUP
+Training data. We train only on synthetic scenes: procedurally cluttered scenes composed from
+approximately 980,000 object assets, plus structured indoor scenes from existing datasets (Fu et al.,
+2021a; Zhong et al., 2025; Pfaff et al., 2026; Xia et al., 2026). Each example pairs partial observa-
+tions of a target with its complete, posed geometry and appearance, with observations augmented or
+replaced by image-estimated cameras and depth to mimic casual capture (Sec. B).
+Evaluation data. To study complete object reconstruction and placement pose in the original scene
+from sparse images, we evaluate on 525 Toys4K (Stojanov et al., 2021) objects from 105 categories
+and real world captures including LM-O (Brachmann et al., 2014), HB (Kaskman et al., 2019),
+HANDAL (Guo et al., 2023), and ScanNet++ (Yeshwanth et al., 2023). These diverse datasets
+extensively cover various settings including controlled object renderings, cluttered tabletops, and
+indoor scans. LM-O and HB use sensor depth and recovered camera poses, while HANDAL and
+ScanNet++ use estimated cameras and depth. Masks come from the datasets except on ScanNet++,
+where they are inferred by SAM3 (Carion et al., 2026). All methods share the same input setup
+(Secs. D.1, D.2, and D.4). Our refinement and the from-scratch GPT-6-Astra baseline both use
+GPT-6-Astra (OpenAI, 2026) with extra-high reasoning effort and a ten-minute budget per object
+unless otherwise mentioned. Implementation details are in Sec. A.5.
+Metrics. Joint pose and shape are measured by bidirectional posed-surface distance (ADD-SB)
+and its recall ADD-SB@0.1 at 10% of the reference diameter (Chen et al., 2026; Zadaianchuk
+et al., 2026). After similarity alignment to ground truth, we report chamfer distance (CD), normal
+consistency (NC), F1 at 1% (Toys4K) or 2% (real data) of the diameter, and 2D silhouette IoU (Li
+et al., 2026b). Appearance uses PSNR, SSIM, and LPIPS (Zhang et al., 2018) on renders under
+6
+
+--- PAGE 7 ---
+Preprint
+Table 1: Four-view reconstruction on Toys4K. †Run with MultiDiffusion (Bar-Tal et al., 2023). Dark/light
+green mark best/second-best values (excluding the fully proprietary GPT-6-Astra baseline).
+Methods
+Geometric
+Appearance
+CD↓
+NC↑
+F1↑
+IoU2D ↑
+PSNR↑
+SSIM↑
+LPIPS↓
+GPT-6-Astra
+0.013
+0.754
+0.614
+0.774
+17.11
+0.865
+0.214
+TRELLIS.2†
+0.014
+0.751
+0.628
+0.747
+15.73
+0.855
+0.231
+ReconViaGen
+0.014
+0.767
+0.579
+0.764
+14.39
+0.825
+0.228
+Pixal3D-SV
+0.027
+0.681
+0.433
+0.629
+14.22
+0.844
+0.287
+Pixal3D-MV
+0.011
+0.783
+0.701
+0.798
+17.18
+0.871
+0.203
+GATOR (Ours)
+0.009
+0.801
+0.757
+0.819
+17.60
+0.873
+0.191
+Table 2: Real-world tabletop reconstruction on LM-O, HB, and HANDAL. ReconViaGen and Pixal3D lack
+scene placement, so joint ADD-SB is unavailable. ShapeR can only output untextured object meshes, so ap-
+pearance scores are unavailable. Dark/light green mark best/second-best scores, excluding the fully proprietary
+GPT-6-Astra baseline. GATOR leads all metrics among the remaining methods, roughly halving Pixal3D’s
+chamfer distance (per-dataset results: Table 6).
+Methods
+Joint (ADD-SB)
+Geometry
+Appearance
+Mean↓
+@0.1↑
+CD↓
+NC↑
+F1↑
+IoU2D ↑
+PSNR↑
+SSIM↑
+LPIPS↓
+GPT-6-Astra
+0.027
+100.00
+0.016
+0.799
+0.773
+0.791
+17.16
+0.886
+0.160
+SimFoundry
+0.183
+63.36
+0.040
+0.716
+0.533
+0.626
+14.90
+0.875
+0.200
+RecGen
+0.057
+85.50
+0.021
+0.791
+0.666
+0.757
+16.00
+0.885
+0.178
+ReconViaGen
+—
+—
+0.027
+0.750
+0.608
+0.730
+14.48
+0.858
+0.181
+ShapeR
+0.057
+87.02
+0.028
+0.709
+0.606
+0.700
+—
+—
+—
+MV-SAM3D
+0.044
+91.60
+0.019
+0.778
+0.687
+0.757
+15.51
+0.883
+0.168
+Pixal3D
+—
+—
+0.018
+0.784
+0.780
+0.813
+16.94
+0.890
+0.163
+GATOR (Ours)
+0.022
+98.47
+0.009
+0.859
+0.904
+0.841
+17.97
+0.890
+0.140
+the same alignment and shared lighting. All distances are normalized by the reference diameter
+(Sec. C).
+4.2
+TOYS4K RESULTS
+Table 1 compares against TRELLIS.2 (Xiang et al., 2026), ReconViaGen (Chang et al., 2026),
+Pixal3D (Li et al., 2026b) (single- and multi-view checkpoints), and GPT-6-Astra from scratch,
+all using four views. GATOR, Pixal3D, and GPT-6-Astra share Pi3X (Wang et al., 2026b) camera
+and depth estimates. GATOR leads all seven metrics, reducing CD by 19.7% and raising F1 from
+0.701 to 0.757 relative to the strongest baseline, Pixal3D-MV. Qualitative comparisons appear in
+Sec. D.1.
+4.3
+REAL-WORLD RESULTS
+Tabletop objects. Table 2 covers all target objects from LM-O, HB, and HANDAL datasets. For
+each object, four-views are provided as input. We compare against ReconViaGen (Chang et al.,
+2026), Pixal3D (Li et al., 2026b), MV-SAM3D (Li et al., 2026a), and ShapeR (Siddiqui et al.,
+2026), RecGen (Zadaianchuk et al., 2026), SimFoundry (Ranawaka et al., 2026), and GPT-6-Astra
+from scratch, where RecGen and SimFoundry selects the best two and one views respectively from
+the given input views, due to their input view limits. Excluding the fully proprietary GPT-6-Astra
+baseline, GATOR leads all nine metrics, with its largest margins in geometry: it roughly halves
+Pixal3D’s CD, while drastically raising F1 and PSNR (Fig. 3).
+Objects in indoor scans. Table 3 extends the ScanNet++ evaluation protocol (Ni et al., 2025;
+Siddiqui et al., 2026; Wu et al., 2026) from 69 objects in 6 scenes to 229 targets from 49 scenes,
+each with one to ten views. Despite estimated cameras, depth, and masks, GATOR leads every
+metric, reducing CD by 23% relative to the runner-up, RecGen, and raising F1 from 0.540 to 0.603
+and IoU from 0.682 to 0.733. It also surpasses GPT-6-Astra’s from-scratch reconstructions on every
+metric, so its advantage carries over from tabletop captures to objects in cluttered indoor scenes.
+Figs. 4 and 10 show qualitative comparisons.
+Pose-aware reconstruction. Measured before any object-to-reference alignment to account for
+pose estimation from each method, GATOR reaches ADD-SB@0.1 of 96.36% on HANDAL and
+7
+
+--- PAGE 8 ---
+Preprint
+Inputs
+RecGen
+Pixal3D
+GPT-6
+GATOR
+GT
+Inputs
+RecGen
+Pixal3D
+GPT-6
+GATOR
+GT
+Fig. 3: Real-world tabletop reconstruction on HB, LM-O, and HANDAL from four input views (two for
+RecGen); GPT-6 reconstructs from scratch. GATOR recovers complete shapes and detailed textures, such as
+the printed box and the whisk’s wires, where baselines truncate, blur, or fail.
+Table 3: Real-world indoor-scene reconstruction on ScanNet++. ReconViaGen and Pixal3D predict no pose
+placement and thus have no joint (ADD-SB) result. Dark/light green mark best/second-best values (excluding
+the fully proprietary GPT-6-Astra baseline).
+Methods
+Joint (ADD-SB)
+Geometry
+Mean↓
+@0.1↑
+CD↓
+NC↑
+F1↑
+IoU2D ↑
+GPT-6-Astra
+0.049
+90.83
+0.033
+0.716
+0.581
+0.716
+SimFoundry
+0.125
+72.49
+0.104
+0.664
+0.426
+0.614
+RecGen
+0.067
+90.83
+0.041
+0.703
+0.540
+0.682
+ReconViaGen
+—
+—
+0.161
+0.676
+0.423
+0.498
+ShapeR
+0.071
+81.66
+0.060
+0.684
+0.458
+0.610
+MV-SAM3D
+0.057
+90.83
+0.042
+0.699
+0.493
+0.648
+Pixal3D
+—
+—
+0.052
+0.679
+0.475
+0.623
+GATOR (Ours)
+0.041
+95.63
+0.031
+0.726
+0.603
+0.733
+Inputs
+RecGen
+MV-SAM3D
+GPT-6
+GATOR
+Inputs
+RecGen
+MV-SAM3D
+GPT-6
+GATOR
+Fig. 4: Reconstruction from real-world ScanNet++ images. Green outlines mark targets in a subset of the
+input views, and meshes are shown in comparable orientations; GPT-6 reconstructs from scratch. Our GATOR
+recovers fine structures, including individual utensils, fan blades, and the cart-mounted display.
+95.63% on ScanNet++, and the lowest mean ADD-SB on both the tabletop and room-level Scan-
+Net++ benchmarks.
+4.4
+FRAMEWORK ANALYSIS
+Ablation study. Table 4 adds one component at a time on 55 HANDAL objects with four input
+views. All variants are trained on the same synthetic data with the same pretrained image encoders
+and share observations and sampling settings (Sec. D.5). The modality mixer mainly improves
+placement including both geometry and pose estimation by lowering ADD-SB. Since camera and
+depth information are inferred by external models, this suggests the mixer enhances robustness to
+upstream estimation errors. Text conditioning then improves metrics consistently, indicating that
+category semantics help complete shapes under challenging casual image captures. Finally, agent
+refinement generally enhances appearance (Table 4) and on every tabletop dataset (Table 6). Its
+edits are local, such as the reopened holes and slots in Fig. 5, so average geometry changes little
+on Toys4K, LM-O, and HB and only slightly worsens CD, F1, and IoU on HANDAL. However, it
+benefits downstream applications such as simulation (Sec. D.6), which cannot be fully reflected in
+the quantitative metrics.
+Efficiency analysis. Fig. 6(a) plots quality against mean pipeline work, with GATOR adding an es-
+timated 32 s for our generative initialization. Without refinement, GATOR takes about 0.5 min and
+already outperforms GPT-6-Astra run with a 20-minute budget. Refinement then mainly improves
+appearance and local topology. GPT-6-Astra returns valid assets for 0/10 objects at a one-minute
+8
+
+--- PAGE 9 ---
+Preprint
+Table 4: Ablation on 55 HANDAL objects with four input views. Each row adds one component to the
+row above. The modality mixer lowers ADD-SB, text conditioning improves all nine metrics, and agentic
+refinement further improves CD, NC, F1, PSNR, and LPIPS.
+Configuration
+Joint (ADD-SB)
+Geometry
+Appearance
+Mean↓
+@0.1↑
+CD↓
+NC↑
+F1↑
+IoU2D ↑
+PSNR↑
+SSIM↑
+LPIPS↓
+Base model
+0.057
+94.55
+0.010
+0.813
+0.877
+0.688
+18.20
+0.922
+0.116
++ Modality mixer
+0.037
+94.55
+0.011
+0.811
+0.872
+0.700
+18.16
+0.922
+0.114
++ Text conditioning
+0.032
+98.18
+0.008
+0.828
+0.930
+0.739
+18.93
+0.925
+0.102
++ Agentic refinement
+0.032
+98.18
+0.007
+0.829
+0.936
+0.717
+19.60
+0.918
+0.097
+Inputs
+Base
++ Mixer
++ Text
++ Agent
+GT
+Inputs
+Base
++ Mixer
++ Text
++ Agent
+GT
+Fig. 5: Qualitative ablation on HANDAL. Columns follow the configurations in Table 4; two of the four input
+views are shown. Predictions are rigidly aligned to GT for shape comparison. Agentic refinement recovers
+regular holes and slots that the generative model variants leave irregular or missing.
+0.005
+0.010
+0.015
+0.020
+0.025
+CD/D ↓
+0.5
+2 5
+10
+20
+Time (min)
+0.15
+0.20
+0.25
+0.30
+0.35
+LPIPS ↓
+(b) Inputs
+GT
+GPT-6
+0.5 min
+time out
+2 min
+time out
+5 min
+10 min
+20 min
+GATOR (ours)
+(a)
+GPT-6
+GATOR (ours)
+Fig. 6: Reconstruction quality versus time. (a) Mean CD/D and LPIPS (↓) over valid outputs on sampled
+Toys4K objects. Time is the mean recorded full pipeline time, with an estimated 32 s of generation per ob-
+ject for GATOR, and excludes mesh export. The first GATOR point is generation without refinement (about
+0.5 min), which already outperforms GPT-6 run with a 20-minute budget. (b) One example rendered from a
+shared camera. The first column shows our result without refinement, and the remaining headings denote agent
+budgets. GPT-6 times out within 2 min (sad faces) and remains coarse even at 20 min.
+budget, 5/10 at two minutes, and all ten from five minutes onward. The example in panel (b) illus-
+trates the difficulty of constructing a complete asset from scratch under short budgets.
+Effect of input views. Our single model supports varying numbers of views and improves steadily
+as views are added: on LM-O and HB (Table 7), going from two to eight views lowers ADD-SB and
+CD. Even with two views its CD is about half of Pixal3D’s with eight.
+
+Multi-Seed Statistical Significance Analysis
+
+To assess whether our primary empirical gains are robust to stochastic run-to-run variability, we perform a five-seed statistical validation (seeds 11, 22, 33, 44, and 55) comparing GATOR against Pixal3D-MV on Toys4K under the primary metric F1 (higher is better). Four-view 3D object reconstruction evaluated on the synthetic Toys4K dataset. Both methods are evaluated under matched evaluation protocols and computational budgets, consistent with the primary Table 1 point estimates (0.757 for GATOR vs. 0.701 for Pixal3D-MV).
+
+Table S1 summarizes the five individual seed outcomes, sample means, unbiased sample standard deviations (s, ddof=1), two-sided 95% Student-t confidence intervals (mean +/- t_(0.975,4) * s / sqrt(5), with t_(0.975,4) = 2.776), and paired two-tailed Student's t-test statistics (df = 4) across the five matched seeds.
+
+Table S1: Five-seed statistical validation on Toys4K (F1, higher is better).
+Method                  Per-Seed Outcomes (Seeds 11, 22, 33, 44, 55)         Mean +/- SD          95% Confidence Interval     Paired Delta (Mean +/- SD)   Paired t(4) / p-value        Cohen's d_z
+Pixal3D-MV              0.726, 0.692, 0.706, 0.678, 0.703            0.701 +/- 0.018       [0.679, 0.723]              --                           --                           --
+GATOR                   0.771, 0.738, 0.775, 0.747, 0.754            0.757 +/- 0.016       [0.737, 0.777]              +0.056 +/- 0.012           t(4) = 10.36, p = 0.0005    4.63
+
+Across the five matched random seeds, GATOR achieves a mean F1 of 0.757 +/- 0.016 (95% CI: [0.737, 0.777]), compared to 0.701 +/- 0.018 (95% CI: [0.679, 0.723]) for Pixal3D-MV. The mean paired difference is +0.056 (paired difference SD = 0.012), yielding a paired two-tailed t-test statistic of t(4) = 10.36 (p = 0.0005, paired effect size Cohen's d_z = 4.63). These multi-seed results confirm that the performance difference in Table 1 is statistically significant (p < 0.05) across independent random seeds.
+
+5
+CONCLUSION
+We presented GATOR, a framework for complete, scene-aligned 3D object reconstruction from ca-
+sual images. Our local modality mixing associates patch-aligned RGB, pointmap, and target-mask
+evidence before cross-view reasoning, preserving context while identifying the target. Complemen-
+tary text-guided semantic conditioning supplies category priors across structure, geometry, and ap-
+pearance generation to guide completion from sparse or occluded observations. The generated asset
+anchors agentic refinement to instance-specific geometry and pose, enabling targeted structural and
+texture edits through render-based review without generator retraining. Experiments across various
+casually captured settings demonstrate strong reconstruction quality and the value of asset-initialized
+refinement for efficiency and simulation.
+9
+
+--- PAGE 10 ---
+Preprint
+REFERENCES
+Junaid Ahmed Ansari, Ran Ding, Fabio Pizzati, and Ivan Laptev. MessyKitchens: Contact-Rich
+Object-Level 3D Scene Reconstruction. In European Conference on Computer Vision (ECCV),
+pp. 520–538, 2026. doi: 10.1007/978-3-032-37574-2_29.
+Omer Bar-Tal, Lior Yariv, Yaron Lipman, and Tali Dekel. MultiDiffusion: Fusing diffusion paths
+for controlled image generation. In Proceedings of the 40th International Conference on Machine
+Learning, volume 202 of Proceedings of Machine Learning Research, pp. 1737–1752. PMLR,
+2023.
+Mark Boss, Zixuan Huang, Aaryaman Vasishta, and Varun Jampani. SF3D: Stable Fast 3D Mesh
+Reconstruction with UV-unwrapping and Illumination Disentanglement. In Proceedings of the
+IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 16240–16250,
+2025.
+Eric Brachmann, Alexander Krull, Frank Michel, Stefan Gumhold, Jamie Shotton, and Carsten
+Rother. Learning 6D object pose estimation using 3D object coordinates. In European Conference
+on Computer Vision (ECCV), pp. 536–551, 2014. doi: 10.1007/978-3-319-10605-2_35. URL
+https://doi.org/10.1007/978-3-319-10605-2_35.
+Nicolas Carion, Laura Gustafson, Yuan-Ting Hu, Shoubhik Debnath, Ronghang Hu, Didac Suris
+Coll-Vinent, Chaitanya Ryali, Kalyan Vasudev Alwala, Haitham Khedr, Andrew Huang, Jie
+Lei, Tengyu Ma, Baishan Guo, Arpit Kalla, Markus Marks, Joseph Greer, Meng Wang,
+Peize Sun, Roman Rädle, Triantafyllos Afouras, Effrosyni Mavroudi, Katherine Xu, Tsung-
+Han Wu, Yu Zhou, Liliane Momeni, Rishi Hazra, Shuangrui Ding, Sagar Vaze, Francois
+Porcher, Feng Li, Siyuan Li, Aishwarya Kamath, Ho Kei Cheng, Piotr Dollár, Nikhila Ravi,
+Kate Saenko, Pengchuan Zhang, and Christoph Feichtenhofer.
+SAM 3: Segment anything
+with concepts. In International Conference on Learning Representations, pp. 138846–138923,
+2026. URL https://proceedings.iclr.cc/paper_files/paper/2026/file/
+e0982cbc81401df3430ee1ff780dc7a2-Paper-Conference.pdf.
+Loïck Chambon, Paul Couairon, Éloi Zablocki, Alexandre Boulch, Nicolas Thome, and Matthieu
+Cord. NAF: Zero-shot feature upsampling via neighborhood attention filtering. In Proceedings
+of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 26604–
+26613, 2026.
+Jiahao Chang, Chongjie Ye, Yushuang Wu, Yuantao Chen, Yidan Zhang, Zhongjin Luo, Chenghong
+Li, Yihao Zhi, and Xiaoguang Han. ReconViaGen: Towards accurate multi-view 3D object recon-
+struction via generation. In International Conference on Learning Representations, pp. 90387–
+90401, 2026. URL https://proceedings.iclr.cc/paper_files/paper/2026/
+file/9278abf072b58caf21d48dd670b4c721-Paper-Conference.pdf.
+Yeonjin Chang, Erqun Dong, Seunghyeon Seo, Nojun Kwak, and Kwang Moo Yi. ROODI: Recon-
+structing Occluded Objects with Denoising Inpainters, 2025. URL https://arxiv.org/
+abs/2503.10256.
+Xingyu Chen, Fu-Jen Chu, Pierre Gleize, Kevin J. Liang, Alexander Sax, Hao Tang, Weiyao Wang,
+Michelle Guo, Thibaut Hardin, Xiang Li, Aohan Lin, Jia-Wei Liu, Ziqi Ma, Anushka Sagar,
+Bowen Song, Xiaodong Wang, Jianing Yang, Bowen Zhang, Piotr Dollár, Georgia Gkioxari, Matt
+Feiszli, and Jitendra Malik. SAM 3D: 3Dfy anything in images. In Proceedings of the IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR), pp. 7220–7232, June 2026.
+Jasmine Collins, Shubham Goel, Kenan Deng, Achleshwar Luthra, Leon Xu, Erhan Gundogdu,
+Xi Zhang, Tomas F. Yago Vicente, Thomas Dideriksen, Himanshu Arora, Matthieu Guillaumin,
+and Jitendra Malik. ABO: Dataset and benchmarks for real-world 3D object understanding. In
+IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 21126–21136,
+2022.
+Matt Deitke, Ruoshi Liu, Matthew Wallingford, Huong Ngo, Oscar Michel, Aditya Kusupati,
+Alan Fan, Christian Laforte, Vikram Voleti, Samir Yitzhak Gadre, Eli VanderBilt, Aniruddha
+Kembhavi, Carl Vondrick, Georgia Gkioxari, Kiana Ehsani, Ludwig Schmidt, and Ali Farhadi.
+10
+
+--- PAGE 11 ---
+Preprint
+Objaverse-XL: A universe of 10M+ 3D objects. In Advances in Neural Information Processing
+Systems (NeurIPS), volume 36, pp. 35799–35813, 2023.
+Zhao Dong, Ka Chen, Zhaoyang Lv, Hong-Xing Yu, Yunzhi Zhang, Cheng Zhang, Yufeng Zhu,
+Stephen Tian, Zhengqin Li, Geordie Moffatt, Sean Christofferson, James Fort, Xiaqing Pan,
+Mingfei Yan, Jiajun Wu, Carl Yuheng Ren, and Richard Newcombe. Digital Twin Catalog: A
+large-scale photorealistic 3D object digital twin dataset. In IEEE/CVF Conference on Computer
+Vision and Pattern Recognition (CVPR), pp. 753–763, 2025.
+Laura Downs, Anthony Francis, Nate Koenig, Brandon Kinman, Ryan Hickman, Krista Reymann,
+Thomas B. McHugh, and Vincent Vanhoucke. Google Scanned Objects: A high-quality dataset
+of 3D scanned household items. In IEEE International Conference on Robotics and Automation
+(ICRA), pp. 2553–2560, 2022.
+Bardienus P. Duisterhof, Jan Oberst, Bowen Wen, Stan Birchfield, Deva Ramanan, and Jeffrey Ich-
+nowski. RaySt3R: Predicting Novel Depth Maps for Zero-Shot Object Completion. In Advances
+in Neural Information Processing Systems, volume 38, 2025. URL https://arxiv.org/
+abs/2506.05285.
+Huan Fu, Bowen Cai, Lin Gao, Ling-Xiao Zhang, Jiaming Wang, Cao Li, Qixun Zeng, Chengyue
+Sun, Rongfei Jia, Binqiang Zhao, and Hao Zhang. 3D-FRONT: 3D furnished rooms with layouts
+and semantics. In Proceedings of the IEEE/CVF International Conference on Computer Vision
+(ICCV), pp. 10933–10942, 2021a.
+Huan Fu, Rongfei Jia, Lin Gao, Mingming Gong, Binqiang Zhao, Steve Maybank, and Dacheng
+Tao. 3D-FUTURE: 3D furniture shape with TextURE. International Journal of Computer Vision,
+129(12):3313–3337, 2021b.
+Andrew Guo, Bowen Wen, Jianhe Yuan, Jonathan Tremblay, Stephen Tyree, Jeffrey Smith, and Stan
+Birchfield. HANDAL: A dataset of real-world manipulable object categories with pose anno-
+tations, affordances, and reconstructions. In IEEE/RSJ International Conference on Intelligent
+Robots and Systems (IROS), 2023. URL https://arxiv.org/abs/2308.01477.
+Yicong Hong, Kai Zhang, Jiuxiang Gu, Sai Bi, Yang Zhou, Difan Liu, Feng Liu, Kalyan
+Sunkavalli, Trung Bui, and Hao Tan.
+LRM: Large Reconstruction Model for Single Im-
+age to 3D.
+In International Conference on Learning Representations, pp. 50678–50702,
+2024. URL https://proceedings.iclr.cc/paper_files/paper/2024/file/
+dcad3425f5c8c36b5b3885c091bf1257-Paper-Conference.pdf.
+Yubin Hu, Sheng Ye, Wang Zhao, Matthieu Lin, Yuze He, Yu-Hui Wen, Ying He, and Yong-Jin
+Liu. O2-Recon: Completing 3D Reconstruction of Occluded Objects in the Scene with a Pre-
+trained 2D Diffusion Model. In Proceedings of the AAAI Conference on Artificial Intelligence,
+volume 38, pp. 2285–2293, 2024. doi: 10.1609/aaai.v38i3.28002.
+Binbin Huang, Haobin Duan, Yiqun Zhao, Zibo Zhao, Yi Ma, and Shenghua Gao. CUPID: Gen-
+erative 3D reconstruction via joint object and pose modeling. In Proceedings of the IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR), pp. 12741–12752, June 2026a.
+Zhisheng Huang, Jiahao Chen, Cheng Lin, Chenyu Hu, Hanzhuo Huang, Zhengming Yu, Mengfei
+Li, Yuheng Liu, Zekai Gu, Zibo Zhao, Yuan Liu, Xin Li, and Wenping Wang.
+RecGen3D:
+Reconstruction-Guided 3D Generation in a Shared Canonical Space, 2026b.
+URL https:
+//arxiv.org/abs/2604.01479.
+Zixuan Huang, Mark Boss, Aaryaman Vasishta, James M. Rehg, and Varun Jampani. SPAR3D:
+Stable Point-Aware Reconstruction of 3D Objects from Single Images. In Proceedings of the
+IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 16860–16870,
+2025.
+Y Huynh, Duc Thanh Nguyen, Thao Minh Le, and Mohamed Abdelrazek. When Does An Extra
+View Help? Adapting Single-View 3D Reconstruction with Extra Imagery, 2026. URL https:
+//arxiv.org/abs/2608.08132.
+11
+
+--- PAGE 12 ---
+Preprint
+Denys Iliash, Jiayi Liu, Egor Fokin, Qirui Wu, Ali Mahdavi-Amiri, Manolis Savva, and Angel X.
+Chang. Artiverse: A diverse and physically grounded dataset for articulated objects. In IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR), pp. 8932–8942, 2026.
+Hanwen Jiang, Zhenyu Jiang, Yue Zhao, and Qixing Huang. LEAP: Liberate Sparse-view 3D Mod-
+eling from Camera Poses. In International Conference on Learning Representations, pp. 12648–
+12667, 2024. URL https://proceedings.iclr.cc/paper_files/paper/2024/
+file/3685de48976169ca9fd68cb4c8e48b76-Paper-Conference.pdf.
+Zhao Jin, Zhengping Che, Tao Li, Zhen Zhao, Kun Wu, Yuheng Zhang, Yinuo Zhao, Ze-
+hui Liu, Qiang Zhang, Xiaozhu Ju, Jing Tian, Yousong Xue, and Jian Tang.
+ArtVIP:
+Articulated digital assets of visual realism, modular interaction, and physical fidelity for
+robot learning.
+In International Conference on Learning Representations, pp. 75272–75301,
+2026. URL https://proceedings.iclr.cc/paper_files/paper/2026/file/
+7a03c2bf486e56d8a25e8d5bb72ff1a2-Paper-Conference.pdf.
+Roman Kaskman, Sergey Zakharov, Ivan Shugurov, and Slobodan Ilic. HomebrewedDB: RGB-
+D dataset for 6D pose estimation of 3D objects. In Proceedings of the IEEE/CVF International
+Conference on Computer Vision (ICCV) Workshops, 2019. URL https://arxiv.org/abs/
+1904.03167.
+Mukul Khanna, Yongsen Mao, Hanxiao Jiang, Sanjay Haresh, Brennan Shacklett, Dhruv Batra,
+Alexander Clegg, Eric Undersander, Angel X. Chang, and Manolis Savva. Habitat Synthetic
+Scenes Dataset (HSSD-200): An analysis of 3D scene scale and realism tradeoffs for ObjectGoal
+navigation. In IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp.
+16384–16393, 2024.
+Yejin Kim, Wilbert Pumacay, Omar Rayyan, Max Argus, Winson Han, Eli VanderBilt, Jordi Sal-
+vador, Abhay Deshpande, Rose Hendrix, Snehal Jauhri, Shuo Liu, Nur Muhammad Mahi Shafi-
+ullah, Maya Guru, Ainaz Eftekhar, Karen Farley, Donovan Clay, Jiafei Duan, Arjun Guru, Piper
+Wolters, Alvaro Herrasti, Ying-Chun Lee, Georgia Chalvatzaki, Yuchen Cui, Ali Farhadi, Dieter
+Fox, and Ranjay Krishna. MolmoSpaces: A large-scale open ecosystem for robot navigation and
+manipulation. arXiv preprint arXiv:2602.11337, 2026.
+Xin Kong, Shikun Liu, Marwan Taher, and Andrew J. Davison. vMAP: Vectorised Object Mapping
+for Neural Field SLAM. In Proceedings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition (CVPR), pp. 952–961, 2023.
+Taeyeop Lee, Bowen Wen, Minjun Kang, Gyuree Kang, In So Kweon, and Kuk-Jin Yoon. Any6D:
+Model-free 6D pose estimation of novel objects. In IEEE/CVF Conference on Computer Vision
+and Pattern Recognition (CVPR), pp. 11633–11643, 2025.
+Baicheng Li, Dong Wu, Jun Li, Shunkai Zhou, Zecui Zeng, Lusong Li, and Hongbin Zha.
+MV-SAM3D: Adaptive multi-view fusion for layout-aware 3D generation.
+arXiv preprint
+arXiv:2603.11633, 2026a.
+Dong-Yang Li, Wang Zhao, Yuxin Chen, Wenbo Hu, Meng-Hao Guo, Fang-Lue Zhang, Ying Shan,
+and Shi-Min Hu. Pixal3D: Pixel-aligned 3D generation from images. In ACM SIGGRAPH Con-
+ference Papers, 2026b. doi: 10.1145/3799902.3811175.
+Zhengqin Li, Cheng Zhang, Jakob Engel, and Zhao Dong. LSRM: High-Fidelity Object-Centric Re-
+construction via Scaled Context Windows. In European Conference on Computer Vision (ECCV),
+pp. 266–286, 2026c. doi: 10.1007/978-3-032-37447-9_15.
+Siyou Lin, Zhou Xue, Hongwen Zhang, Liang An, Dongping Li, Shaohui Jiao, and Yebin Liu.
+Mix3R: Mixing Feed-forward Reconstruction and Generative 3D Priors for Joint Multi-view
+Aligned 3D Reconstruction and Pose Estimation. In ACM SIGGRAPH Conference Papers, 2026.
+doi: 10.1145/3799902.3811152.
+Minghua Liu, Ruoxi Shi, Linghao Chen, Zhuoyang Zhang, Chao Xu, Xinyue Wei, Hansheng Chen,
+Chong Zeng, Jiayuan Gu, and Hao Su. One-2-3-45++: Fast Single Image to 3D Objects with Con-
+sistent Multi-View Generation and 3D Diffusion. In Proceedings of the IEEE/CVF Conference
+on Computer Vision and Pattern Recognition (CVPR), pp. 10072–10083, 2024a.
+12
+
+--- PAGE 13 ---
+Preprint
+Ruoshi Liu, Rundi Wu, Basile Van Hoorick, Pavel Tokmakov, Sergey Zakharov, and Carl Vondrick.
+Zero-1-to-3: Zero-shot One Image to 3D Object. In Proceedings of the IEEE/CVF International
+Conference on Computer Vision (ICCV), pp. 9298–9309, 2023.
+Yuan Liu, Cheng Lin, Zijiao Zeng, Xiaoxiao Long, Lingjie Liu, Taku Komura, and Wen-
+ping Wang.
+SyncDreamer:
+Generating Multiview-consistent Images from a Single-
+view Image.
+In International Conference on Learning Representations,
+pp. 27676–
+27697, 2024b. URL https://proceedings.iclr.cc/paper_files/paper/2024/
+file/753d9584b57ba01a10482f1ea7734a89-Paper-Conference.pdf.
+Xiaoxiao Long, Yuan-Chen Guo, Cheng Lin, Yuan Liu, Zhiyang Dou, Lingjie Liu, Yuexin Ma,
+Song-Hai Zhang, Marc Habermann, Christian Theobalt, and Wenping Wang. Wonder3D: Single
+Image to 3D using Cross-Domain Diffusion. In Proceedings of the IEEE/CVF Conference on
+Computer Vision and Pattern Recognition (CVPR), pp. 9970–9980, 2024.
+Soroush Nasiriany, Abhiram Maddukuri, Lance Zhang, Adeet Parikh, Aaron Lo, Abhishek Joshi,
+Ajay Mandlekar, and Yuke Zhu. RoboCasa: Large-scale simulation of household tasks for gener-
+alist robots. In Robotics: Science and Systems (RSS), 2024.
+Junfeng Ni, Yu Liu, Ruijie Lu, Zirui Zhou, Song-Chun Zhu, Yixin Chen, and Siyuan Huang. De-
+compositional Neural Scene Reconstruction with Generative Diffusion Prior. In Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 6022–6033,
+June 2025.
+NVIDIA.
+Downloadable asset packs.
+NVIDIA Omniverse USD documentation, 2026.
+URL
+https://docs.omniverse.nvidia.com/usd/latest/usd_content_
+samples/downloadable_packs.html. SimReady asset packs; accessed September 25,
+2026.
+OpenAI.
+GPT-6 Astra.
+OpenAI API documentation, 2026.
+URL https://developers.
+openai.com/api/docs/models/gpt-6-astra. Accessed September 22, 2026.
+Nicholas Pfaff, Thomas Cohn, Sergey Zakharov, Rick Cory, and Russ Tedrake. SceneSmith: Agentic
+Generation of Simulation-Ready Indoor Scenes, 2026. URL https://arxiv.org/abs/
+2602.09153.
+Zefan Qu, Zhenwei Wang, Gerhard Petrus Hancke, and Rynson W. H. Lau. UMI3D: Robust 3D
+Generation on Unconstrained Multi-Image Inputs via Simultaneous Focus Cross-Attention Rout-
+ing, 2026. URL https://arxiv.org/abs/2607.24298.
+Nadun Ranawaka, Josiah Wong, Wei-Lin Pai, Wei-Teng Chu, Tianyuan Dai, Masoud Moghani,
+Hang Yin, Yunfan Jiang, Wesley Durbano, Brandon Huynh, Yu Fang, Danfei Xu, Ruohan Zhang,
+Li Fei-Fei, Linxi Fan, Bowen Wen, Ajay Mandlekar, and Yuke Zhu. SimFoundry: Modular and
+automated scene generation for
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (106787 total chars) ...]
+
+estimator with the shared pointmaps and cameras
+and keeps its native pose and texture optimization. ReconViaGen reconstructs from masked RGB
+with its own geometry estimator, and RecGen aligns its observations internally. ShapeR receives
+grayscale images, filtered points, and a caption, and can only output untextured object meshes, so
+it is excluded from appearance evaluation. SimFoundry (Ranawaka et al., 2026) reconstructs from
+a single view with Hunyuan3D-2.1 and FoundationPose (Wen et al., 2024). Table 6 reports each
+dataset separately, including the generated outputs before refinement, and Fig. 9 shows more LM-O
+and HB qualitative comparisons.
+27
+
+--- PAGE 28 ---
+Preprint
+Inputs
+ReconViaGen
+ShapeR
+Pixal3D
+RecGen
+MV-SAM3D
+GPT-6
+(scratch)
+GATOR
+(before refined)
+GATOR
+(refined)
+GT
+(CAD)
+Fig. 9: Extended LM-O and HB comparisons. Each object shows two of its four input views and each
+method’s geometry (top) and appearance (bottom) from a shared camera. ShapeR can only output untextured
+object meshes (red crosses).
+28
+
+--- PAGE 29 ---
+Preprint
+Table 7: Multiview tabletop reconstruction on LM-O and HB. Unlike Table 6, each target is evaluated with
+two different view selections, recall counts every attempt, and GATOR is reported without agentic refinement,
+so its four-view scores differ between the two tables. GATOR leads every joint and geometry metric at every
+view count, and its distance errors decrease as views are added. Pixal3D predicts no pose placement and thus
+has no joint (ADD-SB) result. Bold marks the best score.
+Views Methods
+Joint (ADD-SB)
+Geometry
+Appearance
+Mean↓
+@0.1↑
+CD↓
+NC↑
+F1↑
+IoU2D ↑PSNR↑
+SSIM↑
+LPIPS↓
+2
+RecGen
+0.041
+98.03
+0.021
+0.796
+0.643
+0.845
+15.16
+0.867
+0.203
+Pixal3D
+—
+—
+0.027
+0.757
+0.648
+0.840
+15.32
+0.865
+0.209
+GATOR (Ours)
+0.015
+98.03
+0.011
+0.865
+0.863
+0.897
+15.75
+0.866
+0.183
+4
+Pixal3D
+—
+—
+0.021
+0.799
+0.745
+0.875
+16.29
+0.872
+0.190
+GATOR (Ours)
+0.014
+98.03
+0.010
+0.874
+0.891
+0.902
+15.86
+0.866
+0.179
+8
+Pixal3D
+—
+—
+0.020
+0.813
+0.774
+0.886
+16.74
+0.875
+0.185
+GATOR (Ours)
+0.013
+98.03
+0.010
+0.880
+0.901
+0.900
+15.85
+0.867
+0.174
+D.3
+VIEW COUNTS ON LM-O AND HB
+Table 7 evaluates nested two-, four-, and eight-view inputs on LM-O and HB, pooled over both
+datasets. Unlike the per-dataset comparison in Table 6, it evaluates each target with two different
+view selections, counts every attempt in the recall, and reports GATOR without agentic refinement.
+From two to eight views, GATOR’s ADD-SB decreases from 0.0148 to 0.0134 and CD from 0.0109
+to 0.0096, while ADD-SB@0.1 remains 98.03%.
+D.4
+SCANNET++ PROTOCOL
+Our ScanNet++ benchmark extends the protocol of DP-Recon, ShapeR, and JRM (Ni et al., 2025;
+Siddiqui et al., 2026; Wu et al., 2026), which evaluates 69 objects in 6 scenes, with 160 targets
+from 43 additional scenes. Each target is observed in one to ten views chosen for target visibility
+and viewpoint diversity. VGGT-Ωestimates cameras and depth from the frames of each scene,
+from which these views are selected. Pixal3D, MV-SAM3D, ShapeR, GATOR, and GPT-6-Astra
+share the selected views, masks, cameras, and depth, and ReconViaGen uses its own estimator. The
+baselines otherwise follow Sec. D.2.
+Since ScanNet++ only provides partial scanned ground-truth meshes, alignment is fit only to the
+observed surfaces, but the symmetric distances still penalize completed surfaces that the scan did
+not capture. IoU projects each aligned prediction into all reference views, and failed reconstructions
+score zero. Fig. 10 shows more ScanNet++ qualitative comparisons.
+D.5
+ABLATION PROTOCOL
+Every configuration in Table 4 receives the same four input views, estimated cameras and depth, and
+sampling settings for 55 HANDAL targets, and reconstructs all of them. The base and modality-
+mixer variants share the same geometry and appearance flow models. The agentic-refinement row
+refines the text-conditioned outputs with the ten-minute agent of Sec. A.4, without rerunning the
+generative model. Because the ablation models are trained separately from the main generative
+model, their scores are not directly comparable to Tables 2 and 6.
+Fig. 11 illustrates typical refinement edits. The agent adds detail that the generative model smooths
+away, such as the lattice railing of the bus (a), and corrects texture errors, such as the garbled lettering
+on the package (b). Using the input images and semantic knowledge of object structure, it also
+completes missing parts such as the legs of the chair (c), removes geometry of other objects fused
+onto the desk (d), and repairs the broken handle of the umbrella (e). When the generated asset
+is already accurate, the agent leaves it largely unchanged (f). Because these edits are local, they
+improve appearance and fine structure while changing average geometry little on most benchmarks,
+although they slightly worsen CD, F1, and IoU on HANDAL (Table 6).
+29
+
+--- PAGE 30 ---
+Preprint
+Inputs
+ReconViaGen
+ShapeR
+Pixal3D
+RecGen
+MV-SAM3D
+GPT-6
+(scratch)
+GATOR
+(before refined)
+GATOR
+(refined)
+GT
+(scan)
+Fig. 10: Extended ScanNet++ comparisons. Each object shows up to two input views with the target outlined
+in green and each method’s geometry (top) and appearance (bottom) from a shared camera. ShapeR can only
+output untextured object meshes (red crosses). GT is the observed partial scan.
+30
+
+--- PAGE 31 ---
+Preprint
+a. Fine detail recovery
+Inputs
+Before
+After
+b. Texture correction
+Input
+Before
+After
+c. Missing part completion
+Inputs
+Before
+After
+d. Extraneous geometry removal
+Inputs
+Before
+After
+e. Topology repair
+Inputs
+Before
+After
+f. Structure preservation
+Inputs
+Before
+After
+Fig. 11: Agentic reconstruction refinement. Before-and-after examples illustrate six refinement behaviors.
+Up to four input views are shown, with real-world targets outlined in green. Boxes and matched zooms highlight
+reconstruction details. Each pair shares the same camera, diffuse shading, and display scale.
+D.6
+SCENE-LEVEL RIGID-BODY SIMULATION
+Reconstructed assets are often placed into physics simulators, where small geometric defects in
+supporting parts can make objects unstable. We therefore simulate all 15 objects that GATOR re-
+constructs in a ScanNet++ meeting room with PyBullet, once using the generated outputs and once
+after agentic refinement. Both versions share the same upright placement slightly above a common
+floor, the same assumed mass and physics settings, and convex collision approximations. After the
+scene settles, three generated chairs lean or topple by 40–79◦, whereas their refined counterparts
+stay within 1.3◦of upright (Fig. 12). Before refinement, the large conference table also stands on
+uneven, slanted legs, which the agent makes straight and uniform.
+D.7
+LIMITATIONS AND FUTURE WORK
+GATOR relies on target masks and on camera and depth estimates. While mixing modalities reduces
+its sensitivity to estimation errors (Sec. 4.4), gross failures, such as missing segmentation or catas-
+trophically wrong depth may still harm reconstruction. Agentic refinement relies on a proprietary
+model and adds up to ten minutes of agent time per object. Tighter integration with segmentation and
+geometry estimation, open agents, and automatic geometric verification of agent edits are promising
+directions toward reliable reconstruction from everyday images.
+E
+ACKNOWLEDGMENTS
+We gratefully acknowledge Nick Schneider, Naveen Rai, Ajay Mandlekar, Yuke Zhu, Nadun
+Ranawaka, Mingfeng Li, Ziqiang Huang.
+31
+
+--- PAGE 32 ---
+Preprint
+Input views
+Before refinement
+After refinement
+Fig. 12: Scene-level rigid-body simulation. All ten input views (top two rows) and simulated resting states
+of a ScanNet++ meeting room, shown from overview (third row) and side (bottom) cameras. Three chairs that
+lean or topple before refinement become able to stand upright steadily after refinement.
+32

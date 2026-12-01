@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (GPT-6-astra (max)) per-seed outcomes: [52.4, 56.4, 51.2, 53.9, 54.1]
+   - Recomputed from 5 seeds: mean = 53.6, unbiased SD (ddof=1) = 1.96, 95% Student-t CI (df=4, t_0.975=2.776) = [51.2, 56.0]
+   - Reported in Table S1:    mean = 53.6, SD = 1.96, 95% CI = [51.2, 56.0]
+   - Reported in Table 1:    value = 53.6 (numerical difference Table S1 minus Table 1 = +0.0)
+
+2. Baseline method (GPT-6.1-sol (max)) per-seed outcomes: [43.8, 48.4, 47.7, 44.6, 48.5]
+   - Recomputed from 5 seeds: mean = 46.6, unbiased SD (ddof=1) = 2.23, 95% Student-t CI (df=4, t_0.975=2.776) = [43.8, 49.4]
+   - Reported in Table S1:    mean = 46.6, SD = 2.23, 95% CI = [43.8, 49.4]
+   - Reported in Table 1:    value = 46.6 (numerical difference Table S1 minus Table 1 = +0.0)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +7.0, SD of diffs = 2.40, paired t(4) = 6.52, two-sided p = 0.0029, Cohen's d_z = 2.92
+   - Reported in Table S1:    paired diff = +7.0 +/- 2.40, t(4) = 6.52, p = 0.0029, Cohen's d_z = 2.92
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 6.52: p = 0.0029

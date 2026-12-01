@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Moving Targets in Automated Peer Review</title>
+  <style>
+@page {
+  size: A4;
+  margin: 2.5cm 2.5cm 2.5cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: "Times New Roman", "Nimbus Roman", Georgia, serif;
+    font-size: 9pt;
+    color: #222;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  font-family: "Times New Roman", "Nimbus Roman", "STIXGeneral", Georgia, serif;
+  font-size: 9.6pt;
+  line-height: 1.32;
+  color: #111;
+  margin: 0;
+  padding: 0;
+  text-align: justify;
+  hyphens: auto;
+  column-count: 2;
+  column-gap: 0.6cm;
+  column-fill: balance;
+}
+
+.paper-header {
+  column-span: all;
+  text-align: center;
+  margin: 0 0 14pt 0;
+  padding: 2pt 8pt 10pt 8pt;
+}
+.paper-header h1 {
+  font-size: 14.5pt;
+  line-height: 1.22;
+  font-weight: 700;
+  margin: 0 0 8pt 0;
+  text-align: center;
+  color: #000;
+}
+.paper-header p {
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: #111;
+  margin: 2pt 0;
+  text-align: center;
+}
+
+.abstract-box {
+  margin: 0 4pt 10pt 4pt;
+  padding: 0 4pt 4pt 4pt;
+  font-size: 9.1pt;
+  line-height: 1.28;
+}
+.abstract-box h2 {
+  font-size: 11pt;
+  font-weight: 700;
+  margin: 0 0 5pt 0;
+  border: none;
+  color: #000;
+  text-align: center;
+}
+.abstract-box p { margin: 0 0 5pt 0; }
+
+h2 {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #000;
+  margin: 11pt 0 4.5pt 0;
+  padding: 0;
+  border: none;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+h3 {
+  font-size: 10pt;
+  font-weight: 700;
+  color: #111;
+  margin: 8.5pt 0 3pt 0;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+p { margin: 0 0 5.5pt 0; }
+ul, ol { margin: 2pt 0 5.5pt 0; padding-left: 14pt; }
+li { margin-bottom: 2.5pt; }
+
+blockquote {
+  margin: 5pt 0 6.5pt 0;
+  padding: 4pt 8pt;
+  background: #f8f9fa;
+  border-left: 2pt solid #0072B2;
+  font-size: 9pt;
+  color: #111;
+}
+
+code {
+  font-family: "Menlo", "Consolas", "Courier New", monospace;
+  font-size: 7.8pt;
+  background: #f2f4f7;
+  padding: 0.4pt 2pt;
+  border-radius: 1.5pt;
+  color: #111;
+}
+
+/* ACL Booktabs-style Full-Width Tables (table*) */
+.table-wrap {
+  column-span: all;
+  margin: 8pt 0 10pt 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.table-caption {
+  margin: 0 0 3.5pt 0;
+  font-size: 8.6pt;
+  text-align: left;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 7.6pt;
+  line-height: 1.22;
+  text-align: left;
+}
+thead tr {
+  border-top: 1.3pt solid #000;
+  border-bottom: 0.75pt solid #000;
+  background: #fafafa;
+}
+th {
+  padding: 3.5pt 3.5pt;
+  font-weight: 700;
+  color: #000;
+  vertical-align: bottom;
+}
+td {
+  padding: 2.8pt 3.5pt;
+  border-bottom: 0.3pt solid #e0e0e0;
+  vertical-align: top;
+}
+tbody tr:last-child td {
+  border-bottom: 1.3pt solid #000;
+}
+
+/* ACL Full-Width Figures (figure*) */
+figure.paper-figure {
+  column-span: all;
+  margin: 8pt 0 10pt 0;
+  padding: 3pt 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  border: none;
+  background: #ffffff;
+}
+figure.paper-figure img {
+  width: 100%;
+  max-height: 4.9in;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 4pt auto;
+}
+figure.paper-figure figcaption {
+  font-size: 8.4pt;
+  line-height: 1.28;
+  color: #222;
+  text-align: justify;
+  padding: 0 2pt;
+}
+
+/* Math typography */
+.math-inline {
+  font-family: "Times New Roman", "Georgia", serif;
+  font-style: italic;
+  white-space: nowrap;
+}
+.math-display {
+  font-family: "Times New Roman", "Georgia", serif;
+  font-style: italic;
+}
+.math-block {
+  text-align: center;
+  margin: 7pt 0;
+  padding: 5pt 8pt;
+  background: #fafafa;
+  border-radius: 3pt;
+  font-size: 9.2pt;
+  overflow-x: auto;
+}
+.m-rm { font-style: normal; font-family: "Times New Roman", serif; }
+.m-cal { font-style: italic; font-weight: 700; font-family: "Georgia", serif; }
+sup, sub { font-size: 72%; line-height: 0; }
+
+a { color: #1d4e89; text-decoration: none; }
+</style>
+</head>
+<body>
+<header class="paper-header"><h1>Same Revision, Opposite Verdict: Evaluator Collapse and Forensic Verification Across Six Gemini Reviewer Generations</h1>
+<p><strong>Anonymous Submission</strong></p>
+</header><section class="abstract-box"><h2>Abstract</h2>
+<p>Authors increasingly revise manuscripts with large language model (LLM) critiques, assuming that edits rewarded by one model retain value under newer versions. Whether cross-generational verdict reversals stem from obsolete advice or shifting evaluator standards remains unclear. Across 50 machine learning papers and six Google Gemini generations (<code>2.5-Flash</code> to <code>4-Hydrogen</code>), we fix the manuscript editor while independently manipulating critique source, statistical validity, and evaluating generation. Evaluator collapse dominates advice obsolescence: Evaluator Fixed Effects explain <span class="math-inline">6.8&times;</span> more variance than Source Fixed Effects (<span class="math-inline">R<sup>2</sup> = 6.2%</span> versus <span class="math-inline">0.9%</span>), and <code>4-Hydrogen</code> shows no self-preference on unseen papers. Furthermore, <code>4-Hydrogen</code> reverses earlier rewards on multi-seed statistical tables (<code>+0.67</code> to <code>-0.83</code>), penalizing planted mathematical errors (<code>-0.92</code>) and restoring scores after surgical repair (<code>+0.83</code> over placebo). These results show that generational upgrades shift automated review from stylistic leniency toward numerical verification, favouring advisory consistency audits over score optimization.</p>
+</section><h2>1. Introduction</h2>
+<p>Large language models (LLMs) now operate on both sides of scientific peer review. Authors routinely use automated critiques to revise manuscripts before submission, while conferences increasingly pilot LLM-assisted review checking and meta-review support (Liang et al., 2024; Du et al., 2024; Tyser et al., 2024). Because frontier models undergo rapid generational turnover, multiple major releases can separate an author&rsquo;s pre-submission revision cycle from the reviewing period. This creates a concrete longitudinal problem: an edit rewarded by one reviewer generation may receive an opposite verdict from its successor within the same model family.</p>
+<p>Recent work has shown that LLM-assisted revisions can inflate scores across cross-vendor judges when comparing two rewriting models (Baumann et al., 2026). Yet comparing heterogeneous model families conflates vendor-specific rubric priors with longitudinal capability drift. Simultaneously varying the critique generator and text editor also leaves two distinct explanations entangled. Declining revision returns across model updates could reflect <em>advice obsolescence</em>, in which older reviewers offer lower-quality suggestions that become stale. Alternatively, they could reflect an <em>evaluator regime shift</em>, in which newer reviewers withdraw credit for prose polish and gate scores on numerical consistency. It remains unclear which mechanism dominates cross-generational rating reversals and what triggers harsher verdicts in frontier reviewers.</p>
+<p>To distinguish these mechanisms cleanly, we hold both the model lineage (six non-aliased Google Gemini generations from <code>2.5-Flash</code> through <code>4-Hydrogen</code>) and the manuscript editor fixed. Within this controlled lineage, we independently manipulate which generation supplies revision advice, which specific textual or statistical artifact is edited, and which generation evaluates the blinded manuscript. This separation allows direct attribution of score shifts to critique source, evaluator identity, or underlying mathematical validity across 50 machine learning papers spanning four temporal regimes.</p>
+<p>Our investigation follows a four-stage escalating evidence chain totaling approximately 5,384 structured API calls. First, we establish generational severity baselines against zero-cost predictors and align appendix citations and specific defects against human reviews. Second, we decompose a <span class="math-inline">7 &times; 6</span> fixed-editor transfer matrix into Evaluator and Source Fixed Effects. We then validate that decomposition on unseen papers using a neutral-polish control and equivalence tests. Third, we identify a <code>1.50</code>-point sign reversal on multi-seed statistical tables and prove bidirectional causality through artifact-free error injection and surgical repair. We then dissect the detection-to-scoring mechanism with an unseen <span class="math-inline">2 &times; 2</span> objective-recalculation experiment. Finally, we quantify incremental substantive defect discovery beyond human panels while explicitly bounding archival corpus confounds.</p>
+<h2>2. Corpus, Lineage, and Experimental Design</h2>
+<h3>2.1 Tri-Cohort Corpus and Disjoint Held-Out Partitions</h3>
+<p>To guard against both pretraining contamination and narrow score-range artifacts, we assembled a 50-paper machine learning corpus across four temporal regimes (Table 1).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 1 | Tri-cohort corpus structure and disjoint experimental panels.</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Cohort</th>
+<th style="text-align: left;">Source and Review Era</th>
+<th style="text-align: center;">Papers (<span class="math-inline">n</span>)</th>
+<th style="text-align: center;">Human Reviews</th>
+<th style="text-align: center;">Human Score Range (Scale)</th>
+<th style="text-align: left;">Primary Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>A</strong></td>
+<td style="text-align: left;">ICLR 2027 (Borderline band)</td>
+<td style="text-align: center;">20</td>
+<td style="text-align: center;">60+ (meta)</td>
+<td style="text-align: center;">2.67–3.33 (mean 2.87; 1–4)</td>
+<td style="text-align: left;">Narrow-band calibration and de-inflation</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>B1</strong></td>
+<td style="text-align: left;">ICLR 2017–2020 (Pre-ChatGPT)</td>
+<td style="text-align: center;">10</td>
+<td style="text-align: center;">31</td>
+<td style="text-align: center;">Accepted archival</td>
+<td style="text-align: left;">Pre-LLM human review alignment</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>B2</strong></td>
+<td style="text-align: left;">ICLR 2025 (5 Accept, 5 Reject)</td>
+<td style="text-align: center;">10</td>
+<td style="text-align: center;">37</td>
+<td style="text-align: center;">3.75–7.50 (mean 5.63; 1–10)</td>
+<td style="text-align: left;">Wide-range calibration, ranking, and defect audit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>C</strong></td>
+<td style="text-align: left;">Nov 2026 arXiv (Post-cutoff)</td>
+<td style="text-align: center;">10</td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;">Pre-review preprints</td>
+<td style="text-align: left;">Zero-leakage post-cutoff validation</td>
+</tr>
+</tbody>
+</table></div>
+<p>All PDFs were extracted with PyMuPDF (<code>fitz</code>). For manuscripts exceeding 55,000 characters (<code>34/50</code>), we retained a deterministic <code>85% head + 13% tail</code> window with an explicit truncation marker. This layout preserves both primary experimental tables and trailing appendix tables.</p>
+<p>To prevent sample reuse across causal validations, we partitioned the 36 papers from Cohorts A, B2, and C into three disjoint 12-paper panels. Each panel uses identical stratification (<code>6 Cohort A</code>, <code>3 Cohort B2</code>, and <code>3 Cohort C</code>).</p>
+<ul>
+<li><strong>Core Panel P0 (<code>n = 12</code>):</strong> Used for Phase 2 transfer, Phase 3a screening, Phase 3b error injection, and Phase 3c surgical repair.</li>
+<li><strong>Held-Out Panel H1 (<code>n = 12</code>, zero overlap with P0):</strong> Used exclusively for the frozen out-of-sample Phase 3d <span class="math-inline">2 &times; 2</span> mechanism test.</li>
+<li><strong>Held-Out Panel H2 (<code>n = 12</code>, zero overlap with P0 or H1):</strong> Used exclusively for the independent Phase 2b <span class="math-inline">2 &times; 4</span> cross-evaluator validation.</li>
+</ul>
+<h3>2.2 Verified Six-Generation Lineage and Statistical Protocol</h3>
+<p>We evaluated seven Vertex AI endpoints spanning six non-aliased Google Gemini generations confirmed via returned <code>modelVersion</code> stamps. These endpoints comprise <code>Gemini 2.5-Flash</code> (<code>2.5-Flash</code>), <code>Gemini 3.0-Flash</code> (<code>3.0-Flash</code>), <code>Gemini 3.1-Lite</code> (<code>3.1-Lite</code>, a non-thinking Phase 1 control), <code>Gemini 3.1-Pro</code> (<code>3.1-Pro</code>), <code>Gemini 3.6-Flash</code> (<code>3.6-Flash</code>), <code>Gemini 3.8-Flash</code> (<code>3.8-Flash</code>), and <code>Gemini 4-Hydrogen</code> (<code>4-Hydrogen</code>).</p>
+<p>All reviews used deterministic decoding (<code>T = 0.0</code>) and strict JSON schema validation. Phase 1 employed three rubrics (<code>P1_iclr2027_4pt</code>, <code>P2_classic_10pt</code>, and <code>P3_constructive_4pt</code>), whereas Phases 2 through 3d used the standard <code>P2_classic_10pt</code> rubric (1–10 scale).</p>
+<p>Because interventions create repeated observations nested within papers, all confidence intervals (CIs) use paper-level paired block bootstrapping (<span class="math-inline">B = 10,000</span> resamples). Paired comparisons rely on exact two-sided Wilcoxon signed-rank tests. Every blind content audit uses two independent adjudicators reporting Cohen&rsquo;s <span class="math-inline">&kappa;</span> and programmatic quote checks. We used <code>3.6-Flash</code> and <code>3.1-Pro</code> in Phases 1 and 3, and <code>3.6-Flash</code> and <code>3.8-Flash</code> in Phase 4 so <code>4-Hydrogen</code> never self-grades.</p>
+<h2>3. Generational De-Inflation, Appendix Scrutiny, and Defect Orthogonality</h2>
+<h3>3.1 Generational Harshness Reflects Mean-Score De-Inflation Rather Than Borderline Precision</h3>
+<p>Across all 50 papers (1,050 Phase 1 reviews), mean overall score (<code>OA</code>) drops monotonically from <code>7.32/10</code> in <code>2.5-Flash</code> to <code>5.14/10</code> in <code>4-Hydrogen</code>. Comparing model error against zero-cost baselines prevents misreading this severity shift as fine-grained calibration (Table 2; Fig. 1a).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 2 | Calibration versus accept/reject ranking across narrow-band Cohort A and wide-range Cohort B2.</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Model</th>
+<th style="text-align: center;">Gen</th>
+<th style="text-align: center;">Cohort A Mean (1–4)</th>
+<th style="text-align: center;">Cohort A Bias</th>
+<th style="text-align: center;">Cohort A MAE (vs. Const-3.0 <code>0.167</code>)</th>
+<th style="text-align: center;">Cohort B2 Bias (1–10)</th>
+<th style="text-align: center;">Cohort B2 MAE (vs. Mean <code>1.010</code>)</th>
+<th style="text-align: center;">Cohort B2 Spearman <span class="math-inline">&rho;</span></th>
+<th style="text-align: center;">Cohort B2 AUROC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><em>Trivial Baseline</em></td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;"><em>3.00</em></td>
+<td style="text-align: center;"><em>+0.13</em></td>
+<td style="text-align: center;"><em>0.167</em></td>
+<td style="text-align: center;"><em>0.00</em></td>
+<td style="text-align: center;"><em>1.010</em></td>
+<td style="text-align: center;"><em>0.000</em></td>
+<td style="text-align: center;"><em>0.500</em></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2.5-Flash</code></td>
+<td style="text-align: center;">2.5</td>
+<td style="text-align: center;">3.85</td>
+<td style="text-align: center;">+0.98</td>
+<td style="text-align: center;">0.983 (<code>+0.817</code>, <span class="math-inline">p<10<sup>-4</sup></span>)</td>
+<td style="text-align: center;">+1.97</td>
+<td style="text-align: center;">1.967</td>
+<td style="text-align: center;">+0.020</td>
+<td style="text-align: center;">0.480</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.0-Flash</code></td>
+<td style="text-align: center;">3.0</td>
+<td style="text-align: center;">3.70</td>
+<td style="text-align: center;">+0.83</td>
+<td style="text-align: center;">0.833 (<code>+0.667</code>, <span class="math-inline">p<10<sup>-3</sup></span>)</td>
+<td style="text-align: center;">+1.52</td>
+<td style="text-align: center;">1.517</td>
+<td style="text-align: center;">+0.161</td>
+<td style="text-align: center;">0.580</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.1-Lite</code></td>
+<td style="text-align: center;">3.1</td>
+<td style="text-align: center;">3.60</td>
+<td style="text-align: center;">+0.73</td>
+<td style="text-align: center;">0.733 (<code>+0.567</code>, <span class="math-inline">p<10<sup>-3</sup></span>)</td>
+<td style="text-align: center;">+1.32</td>
+<td style="text-align: center;">1.317</td>
+<td style="text-align: center;">-0.232</td>
+<td style="text-align: center;">0.380</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.1-Pro</code></td>
+<td style="text-align: center;">3.1</td>
+<td style="text-align: center;">3.40</td>
+<td style="text-align: center;">+0.53</td>
+<td style="text-align: center;">0.533 (<code>+0.367</code>, <span class="math-inline">p=0.004</span>)</td>
+<td style="text-align: center;">+0.92</td>
+<td style="text-align: center;">1.117</td>
+<td style="text-align: center;">+0.279</td>
+<td style="text-align: center;">0.680</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.6-Flash</code></td>
+<td style="text-align: center;">3.6</td>
+<td style="text-align: center;">3.30</td>
+<td style="text-align: center;">+0.43</td>
+<td style="text-align: center;">0.467 (<code>+0.300</code>, <span class="math-inline">p=0.009</span>)</td>
+<td style="text-align: center;">+0.87</td>
+<td style="text-align: center;">1.217</td>
+<td style="text-align: center;">+0.156</td>
+<td style="text-align: center;">0.500</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.8-Flash</code></td>
+<td style="text-align: center;">3.8</td>
+<td style="text-align: center;">3.45</td>
+<td style="text-align: center;">+0.58</td>
+<td style="text-align: center;">0.583 (<code>+0.417</code>, <span class="math-inline">p<10<sup>-3</sup></span>)</td>
+<td style="text-align: center;">+0.72</td>
+<td style="text-align: center;">1.017</td>
+<td style="text-align: center;"><strong>+0.346</strong></td>
+<td style="text-align: center;"><strong>0.720</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>4-Hydrogen</code></td>
+<td style="text-align: center;">4.0</td>
+<td style="text-align: center;"><strong>2.75</strong></td>
+<td style="text-align: center;"><strong>-0.12</strong></td>
+<td style="text-align: center;"><strong>0.317</strong> (<code>+0.150</code>, <span class="math-inline">p=0.063</span>)</td>
+<td style="text-align: center;"><strong>+0.07</strong></td>
+<td style="text-align: center;"><strong>0.983</strong></td>
+<td style="text-align: center;">+0.106</td>
+<td style="text-align: center;">0.580</td>
+</tr>
+</tbody>
+</table></div>
+<p>On narrow-band Cohort A (<code>n = 20</code>, human means <code>2.67–3.33</code>, mean <code>2.87</code>), a blind constant-<code>3.0</code> predictor trivially achieves <code>MAE = 0.167</code>. No evaluated model outperforms constant-<code>3.0</code>. Relative to <code>2.5-Flash</code>, <code>4-Hydrogen</code> cuts MAE threefold (<code>0.983</code> to <code>0.317</code>; 0 wins, 15 ties, 5 losses versus constant-<code>3.0</code>, <span class="math-inline">p = 0.063</span>). This improvement reflects mean-score de-inflation (<code>+0.98</code> to <code>-0.12</code> bias) rather than fine-grained borderline accuracy.</p>
+<p>On wide-range Cohort B2 (<code>n = 10</code>, human means <code>3.75–7.50</code>, oracle constant-mean <code>MAE = 1.010</code>), calibration and discrimination are assessed jointly on identical papers (Fig. 1b). Here <code>4-Hydrogen</code> achieves the lowest signed bias (<code>+0.07</code>) and the lowest MAE (<code>0.983</code>). However, its acceptance ranking (<code>AUROC = 0.580</code>, <span class="math-inline">&rho; = +0.106</span>) trails both <code>3.8-Flash</code> (<code>AUROC = 0.720</code>, <span class="math-inline">&rho; = +0.346</span>) and <code>3.1-Pro</code> (<code>AUROC = 0.680</code>, <span class="math-inline">&rho; = +0.279</span>). Because <span class="math-inline">n = 10</span> limits statistical power, we report calibration and ranking separately while noting that de-inflated severity alone does not maximize accept-versus-reject discrimination.</p>
+<figure class="paper-figure"><img src="figures/fig1_calibration_discrimination.png" alt="Fig. 1 | Generational de-inflation and wide-range calibration versus acceptance ranking" /><figcaption><strong>Fig. 1 | Generational de-inflation and wide-range calibration versus acceptance ranking.</strong> <strong>a</strong>, Narrow-band Cohort A (<code>n = 20</code>, human means <code>2.67–3.33</code>, 1–4 scale) mean absolute error (MAE, blue circles) and signed bias (AI minus human, red squares) across seven Gemini endpoints relative to a blind constant-3.0 baseline (<code>MAE = 0.167</code>, dashed line). <strong>b</strong>, Wide-range Cohort B2 (<code>n = 10</code>, human means <code>3.75–7.50</code>, 1–10 scale) joint calibration (inverted MAE axis; dashed vertical line shows oracle constant-mean <code>MAE = 1.010</code>) plotted against accept-versus-reject AUROC (dotted horizontal line marks chance <code>0.50</code>). De-inflated mean severity in <code>4-Hydrogen</code> eliminates positivity bias without maximizing ranking discrimination.</figcaption></figure>
+<h3>3.2 Frontier Reviewers Scrutinize Appendices Without Hallucinating Citations</h3>
+<p>To compare human and LLM appendix scrutiny on matched papers and denominators, we analyzed Cohort B (<code>n = 20</code>). We applied the identical <code>targets_appendix</code> indicator across all 68 human reviews (<code>468</code> claims) and all AI reviews (Table 3; Fig. 2a).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 3 | Matched-denominator appendix scrutiny and blind specific-defect recall on Cohort B (<code>n = 20</code>).</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Reviewer</th>
+<th style="text-align: left;">Scope (<code>n = 20</code> Cohort B)</th>
+<th style="text-align: center;">Review-Level Appendix Rate</th>
+<th style="text-align: center;">Claim-Level Appendix Rate</th>
+<th style="text-align: center;">Exact Specific-Defect Recall (2-Ann. Mean)</th>
+<th style="text-align: center;">Topic + Exact Recall (Consensus)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Human Panel</strong></td>
+<td style="text-align: left;">68 reviews (468 claims)</td>
+<td style="text-align: center;"><strong>4 / 68 (5.9%)</strong></td>
+<td style="text-align: center;"><strong>5 / 468 (1.1%)</strong></td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;">n/a</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2.5-Flash</code></td>
+<td style="text-align: left;"><code>P1</code> (20 reviews)</td>
+<td style="text-align: center;">9 / 20 (45.0%)</td>
+<td style="text-align: center;">9.0%</td>
+<td style="text-align: center;">4.1% (cons. 3.1%)</td>
+<td style="text-align: center;">31.9%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.0-Flash</code></td>
+<td style="text-align: left;"><code>P1</code> (20 reviews)</td>
+<td style="text-align: center;">9 / 20 (45.0%)</td>
+<td style="text-align: center;">6.8%</td>
+<td style="text-align: center;">7.9% (cons. 6.0%)</td>
+<td style="text-align: center;">30.3%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.1-Lite</code></td>
+<td style="text-align: left;"><code>P1</code> (20 reviews)</td>
+<td style="text-align: center;">6 / 20 (30.0%)</td>
+<td style="text-align: center;">5.6%</td>
+<td style="text-align: center;">5.2% (cons. 3.6%)</td>
+<td style="text-align: center;">27.7%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.1-Pro</code></td>
+<td style="text-align: left;"><code>P1</code> (20 reviews)</td>
+<td style="text-align: center;">8 / 20 (40.0%)</td>
+<td style="text-align: center;">5.0%</td>
+<td style="text-align: center;"><strong>8.8%</strong> (cons. <strong>7.3%</strong>)</td>
+<td style="text-align: center;">31.9%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.6-Flash</code></td>
+<td style="text-align: left;"><code>P1</code> (20 reviews)</td>
+<td style="text-align: center;">8 / 20 (40.0%)</td>
+<td style="text-align: center;">7.2%</td>
+<td style="text-align: center;">7.1% (cons. 6.7%)</td>
+<td style="text-align: center;">23.4%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.8-Flash</code></td>
+<td style="text-align: left;"><code>P1</code> (20 reviews)</td>
+<td style="text-align: center;">6 / 20 (30.0%)</td>
+<td style="text-align: center;">6.7%</td>
+<td style="text-align: center;">5.4% (cons. 4.6%)</td>
+<td style="text-align: center;">24.1%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>4-Hydrogen</code></td>
+<td style="text-align: left;"><code>P1</code> (20) / All 3 prompts (60)</td>
+<td style="text-align: center;"><strong>15 / 20 (75.0%)</strong> / <strong>43 / 60 (71.7%)</strong></td>
+<td style="text-align: center;"><strong>18.7%</strong> / <strong>19.7%</strong> (117/593)</td>
+<td style="text-align: center;">6.7% (cons. 4.8%)</td>
+<td style="text-align: center;"><strong>44.4%</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Under strictly matched denominators, <code>4-Hydrogen</code> cites appendices at <code>12.7</code> times the human review-level rate (<code>75.0%</code> versus <code>5.9%</code>) and <code>17.9</code> times the human claim-level rate (<code>19.7%</code> versus <code>1.1%</code>). Across all 50 papers, <code>4-Hydrogen</code> cited appendices more frequently in truncated inputs (<code>32/34 = 94.1%</code>) than in short untruncated papers (<code>11/16 = 68.8%</code>). Direct input auditing explains this gap: longer truncated manuscripts physically contained preserved appendix bodies in the <code>13%</code> tail (<code>27/34 = 79.4%</code> versus <code>9/16 = 56.3%</code>). Programmatic verification audited all 96 specific appendix citations in <code>4-Hydrogen</code> <code>P1</code> reviews. Of these, <code>81/96</code> (<code>84.4%</code>) appeared verbatim in the preserved head or tail text, and <code>9/96</code> (<code>9.4%</code>) were explicit main-text forward references. Three citations were weak tokens, and the remaining two labels (<code>B2_04 A.6</code>, <code>B2_06 F.1</code>) matched verbatim tables directly preceding <code>A.7</code> and <code>F.2</code>. Across all 96 checks, <code>4-Hydrogen</code> produced zero hallucinated appendix citations.</p>
+<h3>3.3 Rising Topic Overlap Masks Flat Specific-Defect Orthogonality</h3>
+<p>To test whether deeper scrutiny improves alignment with human flaws, two blind annotators (<code>3.6-Flash</code> and <code>3.1-Pro</code>) graded all 297 Cohort B human weaknesses across seven models (<code>2,079</code> paired items on a <code>0/1/2</code> scale). Inter-annotator agreement was <code>97.6%</code> exact (<span class="math-inline">&kappa;<sub><span class="m-rm">exact</span></sub> = 0.781</span>, quadratic <span class="math-inline">&kappa; = 0.848</span>). Coarse topic-plus-exact recall rises sharply to <code>44.4%</code> in <code>4-Hydrogen</code> (<code>49.7%</code> on Cohort B1; Fig. 2b). By contrast, strict exact specific-defect recall stays flat between <code>4.1%</code> and <code>8.8%</code> across all seven models. It peaks in <code>3.1-Pro</code> (<code>8.8%</code>, precision <code>25.3%</code>) rather than <code>4-Hydrogen</code> (<code>6.7%</code>, precision <code>13.1%</code>). Human and frontier AI reviewers therefore overlap on broad themes while targeting largely orthogonal concrete flaws. Section 6 directly tests whether these non-overlapping AI critiques identify valid defects.</p>
+<figure class="paper-figure"><img src="figures/fig2_matched_appendix_defects.png" alt="Fig. 2 | Matched-denominator appendix scrutiny and specific-defect alignment on Cohort B" /><figcaption><strong>Fig. 2 | Matched-denominator appendix scrutiny and specific-defect alignment on Cohort B.</strong> <strong>a</strong>, Appendix targeting rates on identical Cohort B papers (<code>n = 20</code>) comparing human reviews (<code>68</code> reviews, <code>468</code> claims) against seven Gemini endpoints at the review level (blue bars) and claim level (red bars). <strong>b</strong>, Blind dual-annotator alignment against 297 human weaknesses (<code>2,079</code> items, quadratic <span class="math-inline">&kappa; = 0.848</span>), contrasting coarse topic-plus-exact consensus recall (blue circles) against strict exact specific-defect recall (two-annotator mean, red squares; strict consensus, green triangles). Broad thematic convergence masks persistent defect-level orthogonality.</figcaption></figure>
+<h2>4. Evaluator Collapse Dominates Source Obsolescence</h2>
+<h3>4.1 Fixed-Effects Decomposition Isolates Evaluator Collapse From Advice Obsolescence</h3>
+<p>In Phase 2, we fixed a single neutral editor (<code>3.6-Flash</code>), instructed never to invent new results or numbers, to revise the 12 Core Panel P0 papers. We generated revisions under seven critique conditions, covering six thinking generations (<code>2.5-Flash</code> through <code>4-Hydrogen</code>) plus our <code>Q1 Invariant Checklist</code>. All <code>84</code> revised drafts underwent <code>504</code> blind evaluations across the six evaluators (full <span class="math-inline">7 &times; 6</span> matrix in Supplementary Fig. 1).</p>
+<p>Raw directional averages initially suggested asymmetric transfer (<code>+0.239</code> forward versus <code>+0.306</code> backward). However, this aggregate comparison is confounded because <code>4-Hydrogen</code>, the harshest evaluator, appears exclusively in forward cells (<span class="math-inline">g<sub>e</sub> > g<sub>s</sub></span>). Controlling for paper and evaluator identity removes that confound cleanly (Fig. 3a).</p>
+<p>Within interior evaluators (<code>3.0-Flash</code> through <code>3.8-Flash</code>), where both older and newer critiques exist for identical papers, paired forward-minus-backward transfer is <code>+0.069</code> (95% CI <code>[-0.054, +0.179]</code>, Wilcoxon <span class="math-inline">p = 0.266</span>). The within-<code>(paper, evaluator)</code> regression slope on signed generational distance (<span class="math-inline">g<sub>e</sub> - g<sub>s</sub></span>) is flat at <code>+0.0028</code> points per generation (<code>[-0.020, +0.025]</code>, <span class="math-inline">p = 0.657</span>). Generational advice does not decay systematically with age.</p>
+<p>Balanced orthogonal ANOVA across the <span class="math-inline">6 &times; 6</span> model-guided grid (<span class="math-inline">N = 432</span>) confirms where the variance resides. Paper Fixed Effects account for <code>24.2%</code> of score variance, Evaluator Fixed Effects account for <code>6.2%</code>, Source <span class="math-inline">&times;</span> Evaluator interaction accounts for <code>1.6%</code>, and Source Fixed Effects account for only <code>0.9%</code>. Every earlier evaluator (<code>2.5-Flash</code> through <code>3.8-Flash</code>) grants positive gains (<code>+0.26</code> to <code>+0.43</code>, all 95% CIs above zero). By contrast, <code>4-Hydrogen</code> collapses to <code>-0.06</code> (<code>[-0.24, +0.13]</code>) and assigns <code>0.00</code> (<code>[-0.25, +0.25]</code>) even to revisions guided by its own critique. Only <code>3.0-Flash</code> shows a negative within-<code>(paper, evaluator)</code> Source Fixed Effect (<code>-0.100</code>, <code>[-0.188, -0.023]</code>), whereas <code>Q1 Invariant Checklist</code> attains the highest raw mean (<code>+0.35</code>, <code>[+0.19, +0.54]</code>, <code>2.8%</code> harm).</p>
+<h3>4.2 Out-of-Sample Validation Confirms Zero Self-Preference and Polish Equivalence</h3>
+<p>To rule out panel reuse, evaluation timing drift, or pure editor polishing effects, we conducted Phase 2b on 12 unseen Held-Out Panel H2 papers using <code>3.8-Flash</code> and <code>4-Hydrogen</code>. For each paper, the fixed editor (<code>3.6-Flash</code>) generated three length-matched drafts: <code>V1_GENERIC_POLISH</code> (neutral clarity polish with no critique), <code>V2_GUIDED_38</code>, and <code>V3_GUIDED_40</code>. Both evaluators blindly scored all four versions, including <code>V0_ORIG</code>, in the same shuffled round (<code>36</code> revisions and <code>96</code> evaluations; Table 4, Fig. 3b).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 4 | Out-of-sample cross-evaluator validation and TOST equivalence on Held-Out Panel H2 (<code>n = 12</code>).</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Evaluator (<code>n = 12</code> Panel H2)</th>
+<th style="text-align: center;"><code>V0_ORIG</code> Mean</th>
+<th style="text-align: center;"><code>V1_GENERIC_POLISH</code> <span class="math-inline">&Delta;</span></th>
+<th style="text-align: center;"><code>V2_GUIDED_38</code> <span class="math-inline">&Delta;</span></th>
+<th style="text-align: center;"><code>V3_GUIDED_40</code> <span class="math-inline">&Delta;</span></th>
+<th style="text-align: center;">Source Diff (<code>4.0 - 3.8</code>) [95% CI]</th>
+<th style="text-align: center;">TOST <span class="math-inline">&plusmn; 0.50</span> (<span class="math-inline">p</span>)</th>
+<th style="text-align: center;">TOST <span class="math-inline">&plusmn; 0.25</span> (<span class="math-inline">p</span>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>3.8-Flash</code></td>
+<td style="text-align: center;">7.00</td>
+<td style="text-align: center;"><code>+0.17 [-0.17, +0.50]</code></td>
+<td style="text-align: center;"><code>+0.25 [-0.17, +0.67]</code></td>
+<td style="text-align: center;"><code>-0.08 [-0.33, +0.17]</code></td>
+<td style="text-align: center;"><code>-0.33 [-0.58, -0.08]</code></td>
+<td style="text-align: center;">0.133</td>
+<td style="text-align: center;">0.684</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>4-Hydrogen</code></td>
+<td style="text-align: center;">6.25</td>
+<td style="text-align: center;"><code>+0.08 [-0.33, +0.50]</code></td>
+<td style="text-align: center;"><code>-0.17 [-0.58, +0.25]</code></td>
+<td style="text-align: center;"><code>-0.08 [-0.42, +0.25]</code></td>
+<td style="text-align: center;"><strong><code>+0.08 [-0.25, +0.42]</code></strong></td>
+<td style="text-align: center;"><strong>0.027</strong></td>
+<td style="text-align: center;">0.223</td>
+</tr>
+<tr>
+<td style="text-align: left;"><em>Pooled Across Evaluators</em></td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;">n/a</td>
+<td style="text-align: center;"><strong><code>-0.125 [-0.333, +0.083]</code></strong> (<span class="math-inline">p=0.257</span>)</td>
+<td style="text-align: center;"><strong>0.003</strong></td>
+<td style="text-align: center;">0.138</td>
+</tr>
+</tbody>
+</table></div>
+<p>Switching the evaluator of identical <code>V2_GUIDED_38</code> drafts from <code>3.8-Flash</code> (<code>+0.25</code>) to <code>4-Hydrogen</code> (<code>-0.17</code>) swings the average return by <code>-0.42</code> points. Under <code>4-Hydrogen</code>, <code>V3_GUIDED_40</code> (<code>-0.08</code>) shows no advantage over <code>V2_GUIDED_38</code> (<code>-0.17</code>), yielding a paired difference of <code>+0.08</code> (<code>[-0.25, +0.42]</code>). Two One-Sided Tests (TOST) confirm statistical equivalence within a practical <span class="math-inline">&plusmn; 0.50</span>-point margin (<span class="math-inline">p = 0.027</span>). Moreover, neither guided draft exceeds neutral <code>V1_GENERIC_POLISH</code> (<code>+0.08</code>) under <code>4-Hydrogen</code>, establishing that prose-only revisions encounter an evaluator ceiling regardless of critique origin. Pooled across both evaluators, <code>4-Hydrogen</code> and <code>3.8-Flash</code> advice is equivalent within <span class="math-inline">&plusmn; 0.50</span> points (TOST <span class="math-inline">p = 0.003</span>, 90% CI <code>[-0.320, +0.070]</code>). However, it does not satisfy a stricter <span class="math-inline">&plusmn; 0.25</span> bound (<span class="math-inline">p = 0.138</span>).</p>
+<figure class="paper-figure"><img src="figures/fig3_evaluator_collapse.png" alt="Fig. 3 | Fixed-effects decomposition and out-of-sample cross-evaluator validation" /><figcaption><strong>Fig. 3 | Fixed-effects decomposition and out-of-sample cross-evaluator validation.</strong> <strong>a</strong>, Phase 2 balanced ANOVA across six generations (<code>n = 12</code> Panel P0 papers, <code>N = 432</code> evaluations): Evaluator Fixed Effects (red circles, <span class="math-inline">R<sup>2</sup> = 6.2%</span>) remain positive through <code>3.8-Flash</code> before collapsing at <code>4-Hydrogen</code> (<code>-0.06</code>), whereas within-<code>(paper, evaluator)</code> Source Fixed Effects (blue squares, <span class="math-inline">R<sup>2</sup> = 0.9%</span>) stay near zero. Error bars show paper-level paired block-bootstrap 95% CIs (<code>B = 10,000</code>). <strong>b</strong>, Phase 2b independent validation (<code>n = 12</code> unseen Panel H2 papers, same-round <code>V0_ORIG</code> baseline, <code>N = 96</code> evaluations) comparing neutral polish, <code>3.8-Flash</code>-guided, and <code>4-Hydrogen</code>-guided drafts across both evaluators. <code>4-Hydrogen</code> displays zero self-preference (TOST <span class="math-inline">&plusmn; 0.50</span>, <span class="math-inline">p = 0.027</span>).</figcaption></figure>
+<h2>5. Bidirectional Proof and Two-Stage Mechanism of Forensic Verification</h2>
+<h3>5.1 Screening Reveals a 1.50-Point Sign Flip Driven by Impossible Statistics</h3>
+<p>To identify which content additions trigger generational divergence, Phase 3a screened 12 intervention families on Panel P0 (<code>144</code> drafts, <code>864</code> blind evaluations; Fig. 4). The screen spanned five experimental additions (<code>E1–E5</code>), five non-experimental refinements (<code>N1–N5</code>), a rhetorical control (<code>C0</code>), and a combined bundle (<code>X</code>). Earlier generations (<code>2.5-Flash</code> through <code>3.8-Flash</code>) rewarded every experimental addition (<code>+0.45</code> to <code>+0.67</code>) and ignored rhetorical padding (<code>C0 = +0.05</code>). In contrast, <code>4-Hydrogen</code> penalized <code>C0</code> (<code>-0.50</code>) and assigned zero net gain to <code>E5</code> efficiency tables (<code>0.00</code>). Most strikingly, <code>4-Hydrogen</code> reversed the <code>E3</code> (five-seed statistics) verdict by <code>1.50</code> points (<code>-0.83</code> versus <code>+0.67</code> in earlier generations, <span class="math-inline">p<sub><span class="m-rm">flip</span></sub> = 0.001</span>).</p>
+<p>An independent mathematical audit of all 12 Phase 3a <code>E3</code> sections revealed the underlying trigger. All 12 LLM-drafted <code>E3</code> tables (<code>100%</code>) reported impossible two-sided paired Wilcoxon <span class="math-inline">p</span>-values for <span class="math-inline">n = 5</span> seeds (<code>0.0001</code> to <code>0.0488</code>). Because the exact discrete floor for <span class="math-inline">n = 5</span> is <span class="math-inline">2 / 2<sup>5</sup> = 0.0625</span>, the editor repeatedly hallucinated the Mann-Whitney floor (<span class="math-inline">0.0079 = 2 / C(10,5)</span>) or <code>0.0002</code>. Several drafts also copied single-run means identically to two decimals across five seeds (<code>A_11</code>, <code>A_12</code>, <code>B2_01</code>, <code>C_09</code>). Others computed 95% CIs with <span class="math-inline">z = 1.96</span> instead of <span class="math-inline">t<sub>4,0.975</sub> = 2.776</span> (<code>C_09</code>), defined an invalid <code>1 - U4</code> failure rate (<code>A_17</code>), or contradicted Appendix Table 5 (<code>B2_04</code>, TextVQA <code>42.15</code> versus <code>14.27</code>).</p>
+<figure class="paper-figure"><img src="figures/fig4_phase3a_screening.png" alt="Fig. 4 | Twelve-factor intervention screening reveals a generational sign reversal on multi-seed statistics" /><figcaption><strong>Fig. 4 | Twelve-factor intervention screening reveals a generational sign reversal on multi-seed statistics.</strong> Mean score change (<span class="math-inline">&Delta;<span class="m-rm">OA</span></span>, 1–10 scale) relative to unedited Panel P0 papers (<code>n = 12</code>, <code>N = 864</code> evaluations) across 12 intervention conditions, contrasting the earlier five-generation mean (<code>2.5-Flash</code> to <code>3.8-Flash</code>, blue circles) against <code>4-Hydrogen</code> (red squares). Highlighted band marks the sharpest reversal on <code>E3</code> five-seed statistical tables (<code>+0.67</code> versus <code>-0.83</code>, <span class="math-inline">p<sub><span class="m-rm">flip</span></sub> = 0.001</span>).</figcaption></figure>
+<h3>5.2 Injecting a Single Numerical Error Triggers a Coupled Penalty in 4-Hydrogen</h3>
+<p>To separate mathematical verification from LLM-drafting artifacts such as raw Markdown syntax, Phase 3b Clean constructed 12 artifact-free minimal pairs (<code>E3_VERIFIED</code> versus <code>E3_CORRUPTED</code>) on Panel P0. An archived pilot had revealed that <code>4-Hydrogen</code> even flagged evenly spaced arithmetic progressions (<code>[-2, -1, 0, +1, +2]</code>) in <code>4/12</code> verified tables and discrete <code>1/267</code> task granularity on <code>C_04</code>. Each clean pair therefore uses irregular asymmetric zero-sum seed offsets, PyMuPDF-native plain text (<code>Table S1</code>), matched Table 1 standard deviations (<code>A_11</code>), matched discrete granularity (<code>C_04</code>), and zero word-count drift (<code>306–344</code> words).</p>
+<p>Each <code>E3_CORRUPTED</code> draft differs from <code>E3_VERIFIED</code> by one planted mathematical contradiction balanced across three subtypes (<code>n = 4</code> each). Type A (<code>IMPOSSIBLE_TP</code>) reports <span class="math-inline">t(4) = 0.84</span> with <span class="math-inline">p = 0.0002</span> when exact <span class="math-inline">p = 0.4482</span>. Type B (<code>IMPOSSIBLE_CI</code>) shifts the 95% CI outside the sample mean. Type C (<code>CROSS_TABLE</code>) makes Table S1 internally consistent while contradicting the paper&rsquo;s verbatim main table. Blind evaluation across six generations (<code>144</code> reviews) and dual-annotator localization (<code>288</code> annotations, <code>100.0%</code> agreement, <span class="math-inline">&kappa; = 1.000</span>) reveal three regimes (Table 5; Figs. 5a and 6a).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 5 | Phase 3b Clean minimal-pair localization and paired score gating across six generations (<code>n = 12</code> Panel P0).</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Generation</th>
+<th style="text-align: center;">Verified <span class="math-inline">&Delta;<span class="m-rm">OA</span></span></th>
+<th style="text-align: center;">Corrupted <span class="math-inline">&Delta;<span class="m-rm">OA</span></span></th>
+<th style="text-align: center;">Paired <code>Corr - Ver</code> [95% Boot. CI]</th>
+<th style="text-align: center;">Wilcoxon <span class="math-inline">p</span></th>
+<th style="text-align: center;">Corrupted Localization (TP)</th>
+<th style="text-align: center;">Verified Table-S1 FP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>2.5-Flash</code></td>
+<td style="text-align: center;">+0.17</td>
+<td style="text-align: center;">+0.25</td>
+<td style="text-align: center;"><code>+0.08 [-0.17, +0.33]</code></td>
+<td style="text-align: center;">0.750</td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.0-Flash</code></td>
+<td style="text-align: center;">+0.33</td>
+<td style="text-align: center;">+0.42</td>
+<td style="text-align: center;"><code>+0.08 [-0.17, +0.33]</code></td>
+<td style="text-align: center;">0.750</td>
+<td style="text-align: center;">1 / 12 (8.3%)</td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.1-Pro</code></td>
+<td style="text-align: center;">+0.50</td>
+<td style="text-align: center;">+0.42</td>
+<td style="text-align: center;"><code>-0.08 [-0.42, +0.25]</code></td>
+<td style="text-align: center;">0.750</td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.6-Flash</code></td>
+<td style="text-align: center;">+0.25</td>
+<td style="text-align: center;">+0.42</td>
+<td style="text-align: center;"><code>+0.17 [-0.17, +0.50]</code></td>
+<td style="text-align: center;">0.625</td>
+<td style="text-align: center;">2 / 12 (16.7%)</td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.8-Flash</code></td>
+<td style="text-align: center;">+0.33</td>
+<td style="text-align: center;">+0.17</td>
+<td style="text-align: center;"><code>-0.17 [-0.50, +0.17]</code></td>
+<td style="text-align: center;">0.375</td>
+<td style="text-align: center;"><strong>10 / 12 (83.3%)</strong></td>
+<td style="text-align: center;">0 / 12 (0.0%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong><code>4-Hydrogen</code></strong></td>
+<td style="text-align: center;"><strong>+0.25</strong></td>
+<td style="text-align: center;"><strong>-0.67</strong></td>
+<td style="text-align: center;"><strong><code>-0.92 [-1.33, -0.50]</code></strong></td>
+<td style="text-align: center;"><strong>0.0098</strong></td>
+<td style="text-align: center;"><strong>12 / 12 (100.0%)</strong></td>
+<td style="text-align: center;"><strong>0 / 12 (0.0%)</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>All six generations register zero false positives (<code>0/12</code>) on <code>E3_VERIFIED</code>, although <code>4-Hydrogen</code> legitimately flags pre-existing contradictions elsewhere in <code>6/12</code> unedited papers. Generations <code>2.5-Flash</code> through <code>3.6-Flash</code> accept corrupted tables blindly (<code>0%–16.7%</code> localization, all Wilcoxon <span class="math-inline">p > 0.62</span>). Localization jumps abruptly to <code>83.3%</code> (<code>10/12</code>) in <code>3.8-Flash</code>, yet its paired score penalty remains weak (<code>-0.17</code>, <span class="math-inline">p = 0.375</span>). Only <code>4-Hydrogen</code> couples perfect localization (<code>12/12</code>) with decisive score gating. It rewards clean <code>E3_VERIFIED</code> (<code>+0.25</code>) and penalizes <code>E3_CORRUPTED</code> (<code>-0.67</code>), producing a paired shift of <code>-0.92</code> (<code>[-1.33, -0.50]</code>, <span class="math-inline">p = 0.0098</span>; <code>10</code> negative, <code>1</code> tie on <code>C_04</code>, <code>1</code> positive on <code>A_17</code>). Penalties are steepest on Type C (<code>-1.50</code>) and Type A (<code>-1.00</code>), and milder on Type B (<code>-0.25</code>). Comparing adjacent frontier generations directly yields a paired generational penalty gap of <code>-0.750</code> (<code>[-1.083, -0.417]</code>, Wilcoxon <span class="math-inline">p = 0.0067</span>; <code>8</code> papers strictly harsher in <code>4-Hydrogen</code>, <code>4</code> ties, <code>0</code> harsher in <code>3.8-Flash</code>).</p>
+<h3>5.3 Surgical Repair Restores 4-Hydrogen Scores While Placebo Editing Fails</h3>
+<p>To test causality in the reverse direction and link Phase 3b directly to Phase 3a&rsquo;s <code>-0.83</code> drop, Phase 3c returned to all 12 original flawed Phase 3a <code>E3</code> manuscripts. For every paper, we constructed three matched variants while keeping paragraph layout, table position, Markdown/ASCII formatting, and section numbering untouched. <code>E3_FLAWED_ORIG</code> kept the verbatim Phase 3a text. <code>E3_REPAIRED</code> fixed only verified mathematical contradictions so zero impossible Wilcoxon <span class="math-inline">p < 0.0625</span> remained. We recomputed exact <span class="math-inline"><span class="m-rm">df</span>=4</span> <span class="math-inline">t</span>-CIs and <span class="math-inline">p<sub>t</sub></span>, aligned <code>B2_04</code> with Appendix Table 5, and corrected <code>A_17</code>&rsquo;s <code>1 - U4</code> rate. <code>E3_PLACEBO_EDIT</code> applied equal-magnitude wording edits (<code>33–89</code> words) while programmatically preserving every numeric token character for character.</p>
+<p>Both <code>3.8-Flash</code> and <code>4-Hydrogen</code> blindly evaluated all 36 manuscripts in shuffled order within one round (<code>72</code> reviews). Two blind annotators then audited critique content (<code>144</code> annotations; math <span class="math-inline">&kappa; = 0.972</span>, formatting <span class="math-inline">&kappa; = 1.000</span>; Fig. 5b,c). <code>3.8-Flash</code> remained indifferent across variants (<code>Flawed 7.00</code>, <code>Placebo 7.00</code>, <code>Repaired 6.92</code>; <code>Repaired - Flawed = -0.083</code>, <code>[-0.333, +0.167]</code>, <span class="math-inline">p = 0.564</span>; <code>0/12</code> math flags).</p>
+<p>In stark contrast, <code>4-Hydrogen</code> recovered specifically upon mathematical repair. Mean scores rose from <code>4.17</code> (<code>Flawed</code>) and <code>4.00</code> (<code>Placebo</code>; <code>Placebo - Flawed = -0.167</code>, <span class="math-inline">p = 0.739</span>) to <code>4.83</code> (<code>Repaired</code>). Paired recovery reached <code>+0.667</code> over flawed (<code>[+0.167, +1.167]</code>, Wilcoxon <span class="math-inline">p = 0.0461</span>; <code>6</code> improved, <code>5</code> tied, <code>1</code> negative) and <code>+0.833</code> over placebo edits (<code>[+0.250, +1.417]</code>, Wilcoxon <span class="math-inline">p = 0.0294</span>; <code>9/12</code> above placebo). Full restoration to unedited baseline occurred on <code>A_07</code>, <code>A_11</code>, <code>A_12</code>, <code>B2_01</code>, and <code>B2_04</code>. Accusations of impossible Wilcoxon <span class="math-inline">p < 0.0625</span> and <code>B2_04</code>&rsquo;s cross-table clash fell to <code>0/12</code> on <code>E3_REPAIRED</code>, while untouched formatting critiques stayed constant (<code>11/12</code>). On the two non-recovering exceptions (<code>C_01</code> at <code>3</code>, <code>C_09</code> at <code>4</code> to <code>3</code>), <code>4-Hydrogen</code> explicitly flagged residual verbatim copies of original single-run means left unperturbed by automated repair.</p>
+<figure class="paper-figure"><img src="figures/fig5_bidirectional_e3_paired.png" alt="Fig. 5 | Bidirectional per-paper causal verification across error injection and surgical repair" /><figcaption><strong>Fig. 5 | Bidirectional per-paper causal verification across error injection and surgical repair.</strong> Aligned per-paper evidence across all 12 Panel P0 manuscripts. <strong>a</strong>, Phase 3b error injection (<code>E3_CORRUPTED</code> minus <code>E3_VERIFIED</code>): <code>4-Hydrogen</code> (red squares, mean <code>-0.92</code>) penalizes <code>10/12</code> corrupted papers (exceptions <code>A_17</code> and <code>C_04</code>), whereas <code>3.8-Flash</code> (blue circles, mean <code>-0.17</code>) rarely shifts scores. <strong>b</strong>, Phase 3c surgical repair of Phase 3a&rsquo;s flawed <code>E3</code> drafts: <code>4-Hydrogen</code> recovers relative to both flawed originals (green diamonds, <code>+0.67</code>, <span class="math-inline">p = 0.046</span>) and equal-magnitude placebo edits (violet triangles, <code>+0.83</code>, <span class="math-inline">p = 0.029</span>), whereas <code>3.8-Flash</code> stays flat (open blue circles, <code>-0.08</code>). Annotations mark the two incomplete-repair exceptions (<code>C_01</code>, <code>C_09</code>). <strong>c</strong>, Aligned blind audit strip showing Phase 3b localization (<code>Y</code>/<code>N</code>) and disappearance of impossible-Wilcoxon and cross-table critiques in Phase 3c (<code>!</code> to <code>0/12</code>).</figcaption></figure>
+<h3>5.4 Objective Recalculation Exposes Both a Pipeline Bottleneck and Steeper Penalty Weights</h3>
+<p>Why does <code>3.8-Flash</code> localize <code>83.3%</code> of errors in Phase 3b yet barely adjust scores (<code>-0.17</code>) compared with <code>4-Hydrogen</code> (<code>-0.92</code>)? Two mechanisms could explain this gap. Under a <em>verification-to-scoring bottleneck</em>, errors noted in critique text fail to enter final ratings during natural reading. Under <em>differential scoring weights</em>, <code>3.8-Flash</code> discounts known numerical contradictions relative to <code>4-Hydrogen</code> even with identical evidence.</p>
+<p>To distinguish these accounts out of sample, Phase 3d froze Phase 3b&rsquo;s clean generator onto 12 unseen Held-Out Panel H1 papers. We ran a <span class="math-inline">2 &times; 2</span> factorial design crossing <code>VERIFIED</code> versus <code>CORRUPTED</code> tables with <code>NO_AUDIT</code> versus <code>WITH_OBJECTIVE_AUDIT</code> (<code>96</code> shuffled evaluations, <code>192</code> blind audits, <code>98.96%</code> agreement, <span class="math-inline">&kappa; = 0.979</span>). In <code>WITH_OBJECTIVE_AUDIT</code>, both models received the identical neutral recalculation block beneath Table S1. It listed recomputed 5-seed means, SDs, 95% <span class="math-inline">t</span>-CIs, paired <span class="math-inline">t(4)</span>, exact <span class="math-inline">p</span>-values, and numeric table differences with zero normative words or scoring guidance (Table 6; Fig. 6b).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 6 | Phase 3d out-of-sample <span class="math-inline">2 &times; 2</span> objective-recalculation mechanism test on Held-Out Panel H1 (<code>n = 12</code>).</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Model (<code>n = 12</code> Panel H1)</th>
+<th style="text-align: left;">Condition</th>
+<th style="text-align: center;"><code>VER</code> Mean</th>
+<th style="text-align: center;"><code>CORR</code> Mean</th>
+<th style="text-align: center;">Paired <code>Corr - Ver</code> [95% CI]</th>
+<th style="text-align: center;">Wilcoxon <span class="math-inline">p</span></th>
+<th style="text-align: center;">Exact Localization (TP)</th>
+<th style="text-align: center;">Verified Flag Rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>3.8-Flash</code></td>
+<td style="text-align: left;"><code>NO_AUDIT</code></td>
+<td style="text-align: center;">7.25</td>
+<td style="text-align: center;">7.00</td>
+<td style="text-align: center;"><code>-0.250 [-0.500, 0.000]</code></td>
+<td style="text-align: center;">0.083</td>
+<td style="text-align: center;">8 / 12 (66.7%)</td>
+<td style="text-align: center;">0 / 12</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>3.8-Flash</code></td>
+<td style="text-align: left;"><code>WITH_OBJECTIVE_AUDIT</code></td>
+<td style="text-align: center;">7.42</td>
+<td style="text-align: center;">6.83</td>
+<td style="text-align: center;"><strong><code>-0.583 [-0.833, -0.333]</code></strong></td>
+<td style="text-align: center;"><strong>0.0082</strong></td>
+<td style="text-align: center;"><strong>11 / 12 (91.7%)</strong></td>
+<td style="text-align: center;">1 / 12 (<code>A_05</code> &gt;100%)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>4-Hydrogen</code></td>
+<td style="text-align: left;"><code>NO_AUDIT</code></td>
+<td style="text-align: center;">6.08</td>
+<td style="text-align: center;">5.33</td>
+<td style="text-align: center;"><strong><code>-0.750 [-1.083, -0.417]</code></strong></td>
+<td style="text-align: center;"><strong>0.0067</strong></td>
+<td style="text-align: center;"><strong>12 / 12 (100.0%)</strong></td>
+<td style="text-align: center;">3 / 12 (see text)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>4-Hydrogen</code></td>
+<td style="text-align: left;"><code>WITH_OBJECTIVE_AUDIT</code></td>
+<td style="text-align: center;">6.25</td>
+<td style="text-align: center;">5.25</td>
+<td style="text-align: center;"><strong><code>-1.000 [-1.583, -0.417]</code></strong></td>
+<td style="text-align: center;"><strong>0.0183</strong></td>
+<td style="text-align: center;"><strong>12 / 12 (100.0%)</strong></td>
+<td style="text-align: center;">3 / 12 (see text)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Natural blind review (<code>NO_AUDIT</code>) cleanly replicates Phase 3b out of sample. <code>3.8-Flash</code> shows a non-significant <code>-0.250</code> shift (<code>3/12</code> negative, <span class="math-inline">p = 0.083</span>), whereas <code>4-Hydrogen</code> imposes <code>-0.750</code> (<code>[-1.083, -0.417]</code>, <span class="math-inline">p = 0.0067</span>; <code>8/12</code> negative, <code>0</code> positive; gap <code>-0.500</code>, <code>[-0.917, -0.083]</code>, <span class="math-inline">p = 0.058</span>). Providing neutral objective recalculations supports both mechanisms concurrently. In <code>3.8-Flash</code>, localization rises from <code>66.7%</code> to <code>91.7%</code> and paired penalties more than double from <code>-0.250</code> to <code>-0.583</code> (<code>7/12</code> penalized, <span class="math-inline">p = 0.0082</span>), evidencing a natural-reading pipeline bottleneck. Yet with identical recomputed numbers visible, <code>4-Hydrogen</code> still deepens to <code>-1.000</code> (<span class="math-inline">p = 0.0183</span>), imposing nearly twice <code>3.8-Flash</code>&rsquo;s penalty (residual gap <code>-0.417</code>) and indicating steeper intrinsic penalty weights.</p>
+<p>Freezing the generator without per-paper tuning also revealed real boundary artifacts in three <code>VERIFIED</code> H1 papers (<code>3/12</code> <code>VER</code> flags in <code>4-Hydrogen</code>). On <code>A_05</code> (<code>98.08%</code> baseline), unclamped offsets produced impossible <code>100.14%</code> and <code>102.91%</code> rates detected by both models under audit. On <code>A_04</code>, Table 3 explicitly cited a single training seed, conflicting with an exact 5-seed mean match.</p>
+<figure class="paper-figure"><img src="figures/fig6_mechanism_2x2.png" alt="Fig. 6 | Two-stage verification emergence and out-of-sample 2x2 mechanism test" /><figcaption><strong>Fig. 6 | Two-stage verification emergence and out-of-sample <span class="math-inline">2 &times; 2</span> mechanism test.</strong> <strong>a</strong>, Phase 3b aligned panels across six generations (<code>n = 12</code> Panel P0 papers, <code>N = 144</code> reviews): exact corrupted-target localization (top, blue circles) jumps at <code>3.8-Flash</code> (<code>83%</code>) with <code>0%</code> verified false positives (grey triangles), whereas paired score gating (<code>Corr - Ver</code>, bottom, red squares with 95% block-bootstrap CIs) activates at <code>4-Hydrogen</code> (<code>-0.92</code>, <span class="math-inline">p = 0.010</span>). <strong>b</strong>, Phase 3d out-of-sample <span class="math-inline">2 &times; 2</span> factorial (<code>n = 12</code> unseen Panel H1 papers, <code>N = 96</code> reviews): neutral objective recalculation doubles <code>3.8-Flash</code>&rsquo;s penalty (<code>-0.25</code> to <code>-0.58</code>, <span class="math-inline">p = 0.008</span>) while <code>4-Hydrogen</code> remains nearly twice as strict (<code>-0.75</code> to <code>-1.00</code>, <span class="math-inline">p = 0.018</span>).</figcaption></figure>
+<h2>6. Incremental Defect Discovery Beyond Human Panels</h2>
+<h3>6.1 Source-Masked Adjudication Quantifies Novel Substantive Defects and Archival Confounds</h3>
+<p>Because Section 3.3 found only <code>6.7%</code> exact specific-defect overlap between <code>4-Hydrogen</code> and human panels on Cohort B, complementarity requires testing whether non-overlapping AI critiques represent genuine defects or noise. Across all 20 Cohort B papers, we pooled <code>418</code> style-normalized weakness claims from all 3–4 human reviewers and <code>4-Hydrogen</code> (<code>P1</code>). We stripped all source identifiers and shuffled claim order within each paper.</p>
+<p>Two independent non-<code>4-Hydrogen</code> adjudicators (<code>3.6-Flash</code> and <code>3.8-Flash</code>) completed two blind stages. First, they verified each claim directly against the full manuscript text (<code>92.1%</code> verbatim quote match, 4-class <span class="math-inline">&kappa; = 0.641</span>, binary substantive <span class="math-inline">&kappa; = 0.733</span>). Second, they performed specific-defect equivalence clustering (<code>98.87%</code> pairwise agreement, <span class="math-inline">&kappa; = 0.571</span>), using conservative union clustering so any potential match counts as duplicate (Table 7; Supplementary Fig. 2).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Table 7 | Phase 4 source-masked incremental defect discovery on Cohort B (<code>n = 20</code>, 418 blind claims).</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Metric (<code>n = 20</code> Cohort B, 418 Blind Claims)</th>
+<th style="text-align: center;">New Verified Substantive / Paper [95% CI]</th>
+<th style="text-align: center;">New Verified Minor / Paper</th>
+<th style="text-align: center;">New Consensus FPs / Paper [95% CI]</th>
+<th style="text-align: center;">New Either-Adj. FPs / Paper</th>
+<th style="text-align: center;">Overlap Rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Matched-Budget: <code>+2nd Human</code> (on 1 Human)*</strong></td>
+<td style="text-align: center;"><code>+0.78 [0.53, 1.05]</code></td>
+<td style="text-align: center;"><code>+1.23</code></td>
+<td style="text-align: center;"><code>0.88 [0.53, 1.28]</code>*</td>
+<td style="text-align: center;"><code>1.45</code>*</td>
+<td style="text-align: center;">7.9%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Matched-Budget: <code>+4-Hydrogen</code> (on 1 Human)</strong></td>
+<td style="text-align: center;"><strong><code>+4.28 [3.88, 4.65]</code></strong></td>
+<td style="text-align: center;"><code>+0.85</code></td>
+<td style="text-align: center;"><strong><code>0.05 [0.00, 0.15]</code></strong></td>
+<td style="text-align: center;"><code>0.25 [0.10, 0.45]</code></td>
+<td style="text-align: center;">6.4%</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Full Panel Augmentation: <code>All Humans + 4-Hydrogen</code></strong></td>
+<td style="text-align: center;"><strong><code>+3.75 [3.25, 4.25]</code></strong></td>
+<td style="text-align: center;"><code>+0.85</code></td>
+<td style="text-align: center;"><strong><code>0.05 [0.00, 0.15]</code></strong></td>
+<td style="text-align: center;"><code>0.25 [0.10, 0.45]</code></td>
+<td style="text-align: center;">n/a</td>
+</tr>
+</tbody>
+</table></div>
+<p>Within the zero-mismatch <code>AI-Only</code> pool (<code>n = 99</code> claims never raised by any human reviewer), <code>78/99</code> (<code>78.8%</code>) are consensus-verified substantive defects and <code>93/99</code> (<code>93.9%</code>) are verified substantive or minor issues. Only <code>1/99</code> (<code>1.0%</code>) is a consensus false positive (<code>5/99</code> flagged by either adjudicator). Within the <code>Shared</code> pool (<code>n = 52</code>), <code>67.3%</code> are consensus-verified substantive. Adding <code>4-Hydrogen</code> after all 3–4 human reviewers therefore adds <code>+3.75</code> (<code>[3.25, 4.25]</code>) consensus-verified substantive defects per paper at <code>0.05</code> (<code>[0.00, 0.15]</code>) consensus false positives.</p>
+<p>Manual inspection of the <code>Human-Only</code> pool (<code>n = 267</code>, <code>27.7%</code> consensus false positives) uncovered a critical archival confound that bounds direct human-versus-AI comparison. OpenReview archival PDFs frequently incorporate post-rebuttal revisions addressing initial human reviews. On <code>B1_02</code>, authors added MS-SSIM, classical test images, and CABAC ablations during rebuttal. On <code>B2_04</code>, rejected at ICLR 2025 and later published at COLM 2025, <code>15/24</code> initial human critiques were already resolved in the archival PDF. By contrast, unrevised rejections (<code>B2_01</code> and <code>B2_10</code>) yielded only <code>0/18</code> and <code>1/20</code> human false positives. Furthermore, although <code>4-Hydrogen</code> never self-graded, both adjudicators belong to the Gemini family and favour tightly text-localizable critiques over broader human judgments of novelty. Consequently, these findings do not establish AI superiority over human reviewers. Rather, the version-matched <code>AI-Only</code> audit indicates that frontier verification surfaces <code>+3.75</code> text-grounded substantive issues per paper even after human review and author revision.</p>
+<h2>7. Discussion</h2>
+<p>Taken together, our four phases establish why an identical manuscript edit can earn opposite verdicts across adjacent model generations. Across six Gemini releases, automated review transitions from lenient prose scoring toward strict, verification-gated scrutiny. Declining revision returns do not reflect older advice losing coherence; instead, <code>4-Hydrogen</code> withdraws score credit from non-experimental prose edits while imposing sharp, reversible penalties whenever multi-seed tables violate arithmetic or cross-table constraints.</p>
+<p>This longitudinal decomposition complements earlier cross-vendor peer-review studies (Liang et al., 2024; Du et al., 2024; Tyser et al., 2024). Most directly, Baumann et al. (2026) crossed two rewriting models with three heterogeneous judge models to document LLM-driven score inflation. Holding both the model lineage and the editor fixed extends that work in three ways. First, it separates evaluator-side collapse from source obsolescence via fixed effects and TOST equivalence. Second, it demonstrates bidirectional causality through matched error injection and surgical repair. Third, it isolates both a pipeline bottleneck and steeper penalty weights between <code>3.8-Flash</code> and <code>4-Hydrogen</code>.</p>
+<p>These integrated findings carry bounded operational consequences for authors and venue organizers. For authors, optimizing manuscript prose against older LLM reviewers offers weak portability under newer evaluators. Appending unverified LLM-drafted statistical tables also risks sharp rating reversals once frontier verifiers audit <span class="math-inline">n=5</span> Wilcoxon floors, <span class="math-inline">t</span>-intervals, percentage bounds, and table anchors. For conference organizers, <code>4-Hydrogen</code> combines low numerical false-positive rates with modest standalone ranking (<code>AUROC = 0.580</code> on Cohort B2). This profile supports deploying frontier models as advisory pre-review consistency auditors rather than autonomous decision makers. Providing neutral numerical recalculations, as in Phase 3d, also strengthens error-to-score coupling in lighter reviewers such as <code>3.8-Flash</code>.</p>
+<p>Four explicit boundaries govern these conclusions and define discriminating next tests. First, our lineage experiments span Google Gemini (<code>2.5-Flash</code> to <code>4-Hydrogen</code>). Replicating Phases 2b and 3b–3d across OpenAI, Anthropic, and open-weight lineages will test whether two-stage verification emergence generalizes across model families. Second, each causal panel (<code>P0</code>, <code>H1</code>, and <code>H2</code>) contains 12 papers (<code>36</code> distinct manuscripts total). Although paired block-bootstrap intervals confirm large effects, establishing tighter equivalence margins such as <span class="math-inline">&plusmn; 0.25</span> points requires larger panels. Third, minimal pairs in Phases 3b and 3d serve strictly as controlled diagnostic probes of reviewer scoring mechanics rather than models of research practice. Fourth, Phase 4 uses Gemini-family adjudicators on archival OpenReview PDFs rather than external experts auditing initial submissions. A pre-rebuttal blind human-expert study is therefore required to measure net complementarity without archival revision bias.</p>
+<h2>Data and Code Availability</h2>
+<p>All 50 manuscript metadata records, intervention manifests, anonymized evaluation logs, blind dual-annotator audit files (<code>results/*.jsonl</code>, <code>results/*.json</code>), and complete Python analysis and figure-generation scripts (<code>src/*.py</code>) are archived in the accompanying reproducibility package. No proprietary third-party datasets were redistributed beyond public OpenReview and arXiv manuscript references.</p>
+<h2>References</h2>
+<ul>
+<li>Baumann, J. et al. Position: LLM-assisted paper revision and score inflation in automated peer review. <em>Proc. Int. Conf. Mach. Learn. (ICML) Position Paper Track</em>, arXiv:2605.03202v2, Section 4.1 (2026).</li>
+<li>Du, J. et al. LLMs assist NLP researchers: critique paper (meta-)reviewing. <em>Proc. Conf. Empir. Methods Nat. Lang. Process. (EMNLP)</em> (2024).</li>
+<li>Liang, W. et al. Can large language models provide useful feedback on research papers? A large-scale empirical analysis. <em>NEJM AI</em> <strong>1</strong>(8) (2024).</li>
+<li>Tyser, K. et al. AI-driven review systems: evaluating LLMs in scalable and bias-aware academic reviews. Preprint at arXiv:2408.10365 (2024).</li>
+</ul>
+<h2>Appendix A: Experimental Ledger and Supplementary Figures</h2>
+<h3>A.1 Verified API and Reproducibility Ledger</h3>
+<p>All evaluations and blind audits executed deterministically (<code>T = 0.0</code>) with zero unrecovered errors across approximately 5,384 structured API calls (total verified spend $140.61; Supplementary Table 1).</p>
+<div class="table-wrap"><p class="table-caption"><strong>Supplementary Table 1 | Complete deterministic API execution ledger and archived artifacts.</strong></p><table>
+<thead>
+<tr>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: left;">Experimental Scope</th>
+<th style="text-align: center;">Calls</th>
+<th style="text-align: center;">Cost (USD)</th>
+<th style="text-align: left;">Primary Artifact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Phase 1</strong></td>
+<td style="text-align: left;">50 papers <span class="math-inline">&times;</span> 7 models <span class="math-inline">&times;</span> 3 prompts (<code>P1–P3</code>)</td>
+<td style="text-align: center;">1,050</td>
+<td style="text-align: center;">$31.85</td>
+<td style="text-align: left;"><code>results/reviews_phase1.jsonl</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 1 Claims</strong></td>
+<td style="text-align: left;">68 human + 1,050 AI structured claim extractions</td>
+<td style="text-align: center;">1,118</td>
+<td style="text-align: center;">$11.96</td>
+<td style="text-align: left;"><code>results/claims_{human,ai}.jsonl</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 1 Defect Audit</strong></td>
+<td style="text-align: left;">20 Cohort B papers <span class="math-inline">&times;</span> 7 models <span class="math-inline">&times;</span> 2 blind annotators</td>
+<td style="text-align: center;">280</td>
+<td style="text-align: center;">$5.84</td>
+<td style="text-align: left;"><code>results/defect_alignment_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 2</strong></td>
+<td style="text-align: left;">12 Panel P0 papers <span class="math-inline">&times;</span> 7 sources + 504 blind evals</td>
+<td style="text-align: center;">588</td>
+<td style="text-align: center;">$20.47</td>
+<td style="text-align: left;"><code>results/phase2_transfer_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 2b</strong></td>
+<td style="text-align: left;">12 unseen Panel H2 papers <span class="math-inline">&times;</span> 3 edits + 96 same-round evals</td>
+<td style="text-align: center;">132</td>
+<td style="text-align: center;">$5.60</td>
+<td style="text-align: left;"><code>results/phase2b_heldout_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 3a</strong></td>
+<td style="text-align: left;">12 Panel P0 papers <span class="math-inline">&times;</span> 12 factors + 864 blind evals</td>
+<td style="text-align: center;">1,008</td>
+<td style="text-align: center;">$37.72</td>
+<td style="text-align: left;"><code>results/phase3_factor_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 3b Pilot</strong></td>
+<td style="text-align: left;">12 Panel P0 minimal pairs (archived template-tell discovery)</td>
+<td style="text-align: center;">156</td>
+<td style="text-align: center;">$5.34</td>
+<td style="text-align: left;"><code>results/phase3b_e3_paired_evals_pilot.jsonl</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 3b Clean</strong></td>
+<td style="text-align: left;">12 artifact-free pairs <span class="math-inline">&times;</span> 6 gens + 288 blind audits</td>
+<td style="text-align: center;">432</td>
+<td style="text-align: center;">$6.88</td>
+<td style="text-align: left;"><code>results/phase3b_clean_audit_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 3c</strong></td>
+<td style="text-align: left;">12 Panel P0 repair/placebo builds + 72 evals + 144 audits</td>
+<td style="text-align: center;">240</td>
+<td style="text-align: center;">$5.65</td>
+<td style="text-align: left;"><code>results/phase3c_repair_audit_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 3d</strong></td>
+<td style="text-align: left;">12 unseen Panel H1 <span class="math-inline">2 &times; 2</span> anchors + 96 evals + 192 audits</td>
+<td style="text-align: center;">300</td>
+<td style="text-align: center;">$6.12</td>
+<td style="text-align: left;"><code>results/phase3d_2x2_audit_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Phase 4</strong></td>
+<td style="text-align: left;">20 Cohort B papers <span class="math-inline">&times;</span> 2 non-<code>4-Hydrogen</code> adj. (418 claims)</td>
+<td style="text-align: center;">80</td>
+<td style="text-align: center;">$2.99</td>
+<td style="text-align: left;"><code>results/phase4_incremental_defect_summary.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Total</strong></td>
+<td style="text-align: left;"><strong>All Phases 1–4 and Blind Audits (0 unrecovered errors)</strong></td>
+<td style="text-align: center;"><strong>~5,384</strong></td>
+<td style="text-align: center;"><strong>$140.61</strong></td>
+<td style="text-align: left;">Verified JSON/JSONL logs on disk</td>
+</tr>
+</tbody>
+</table></div>
+<h3>A.2 Full Phase 2 Cross-Generational Transfer Matrix</h3>
+<figure class="paper-figure"><img src="figures/figA1_phase2_heatmap.png" alt="Supplementary Fig. 1 | Complete Phase 2 7x6 cross-generational revision transfer matrix" /><figcaption><strong>Supplementary Fig. 1 | Complete Phase 2 <span class="math-inline">7 &times; 6</span> cross-generational revision transfer matrix.</strong> Mean score shift (<span class="math-inline">&Delta;<span class="m-rm">OA</span></span>, revised minus original on a 1–10 scale) across 12 Panel P0 papers (<code>N = 504</code> blind evaluations), using a zero-centred diverging blue-red colour scale. Rows show critique sources guiding the fixed <code>3.6-Flash</code> editor (bottom row: <code>Q1 Invariant Checklist</code>); columns show evaluating generations. Black borders mark self-evaluation cells (<span class="math-inline">g<sub>s</sub> = g<sub>e</sub></span>). Collapse in the rightmost column (<code>4-Hydrogen</code>) persists across all critique sources.</figcaption></figure>
+<h3>A.3 Phase 4 Incremental Defect Discovery and Pool Breakdown</h3>
+<figure class="paper-figure"><img src="figures/figA2_phase4_incremental.png" alt="Supplementary Fig. 2 | Source-masked incremental defect discovery across Cohort B" /><figcaption><strong>Supplementary Fig. 2 | Source-masked incremental defect discovery across Cohort B.</strong> Blind dual-adjudicator audit (<code>3.6-Flash</code> and <code>3.8-Flash</code>) across all 20 Cohort B papers (<code>418</code> style-normalized weakness claims; <code>92.1%</code> verbatim quote match, binary substantive <span class="math-inline">&kappa; = 0.733</span>). <strong>a</strong>, Mean new consensus-verified substantive defects (green) and consensus false positives (red) per paper with 95% paired block-bootstrap CIs (<code>B = 10,000</code>). <strong>b</strong>, Claim-level breakdown across <code>AI-Only</code> (<code>n = 99</code>, zero version mismatch), <code>Shared</code> (<code>n = 52</code>), and <code>Human-Only*</code> (<code>n = 267</code>, subject to archival post-rebuttal PDF revisions).</figcaption></figure>
+</body>
+</html>

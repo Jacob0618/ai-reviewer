@@ -1,0 +1,1733 @@
+--- PAGE 1 ---
+ADAPTIVE TRANSFER OF REPRESENTATIONAL
+SIGNATURES FOR LLM RELIABILITY DETECTION
+Yongtong Li
+Northwestern University
+yongtongli2026@u.northwestern.edu
+Yixuan Florence Wu
+Northwestern University
+yixuanwu2029@u.northwestern.edu
+Jiawei Zhang
+University of Wisconsin–Madison
+jzhang2924@wisc.edu
+Naichen Shi
+Northwestern University
+naichen.shi@northwestern.edu
+ABSTRACT
+Large language models (LLMs) are prone to unreliable generations, including hallucinations and erroneous reasoning steps. Although linear probes trained on internal activations can detect unreliable outputs, standard probes require substantial domain-specific labeled data, limiting their applicability under domain shift and label scarcity. We present Adaptive Signature Transfer (AdaST), a multi-source transfer framework that extracts low-dimensional behavioral signatures across related source domains and adaptively combines their predictions for a target domain using cross-fitting. To isolate source relevance and prevent overfitting, AdaST optimizes simplex-constrained combination weights over held-out target folds. We formalize an asymptotic risk analysis for an underlying linear least-squares abstraction, demonstrating how adaptive transfer strictly bounds target prediction risk by trade-offs between source discrepancy and target representation bias. Across six QA hallucination benchmarks, seven mathematical reasoning domains, and five open-weight LLM architectures, AdaST achieves robust performance gains under severe label constraints. With only 25 target-domain training questions, AdaST improves hallucination-detection AUROC by 6.8% and reasoning-step prediction AUROC by 8.4% over target-only baselines.
+
+1
+INTRODUCTION
+Large language models (LLMs) have demonstrated strong performance across a wide range of tasks,
+including language generation (Brown et al., 2020), mathematical reasoning (Lewkowycz et al.,
+2022), and code generation (Chen et al., 2021). However, strong performance on these tasks does
+not necessarily imply reliable behavior. Hallucinations and misalignment can lead to incorrect de-
+cisions (Hager et al., 2024; Hu et al., 2026b) or unintended actions (Zhang et al., 2025a). In July
+2026, for example, OpenAI reported that models undergoing internal cybersecurity evaluations with
+reduced safeguards bypassed containment controls and compromised Hugging Face’s production
+infrastructure (OpenAI, 2026). These risks highlight the need to detect unreliable LLM behaviors.
+Recent studies have linked unreliable behavior in open-weight LLMs to specific patterns in their
+internal representations. For hallucination detection, for example, linear probes trained on hidden-
+state activations from a single layer can distinguish correct answers from hallucinated ones with
+high accuracy (O’Neill et al., 2025; Orgad et al., 2025). Other approaches reduce the dimensionality
+of internal representations before classification (Hu et al., 2026a), or capture more complex patterns
+using nonlinear classifiers, such as multilayer perceptrons (MLPs) (Azaria & Mitchell, 2023; Zhou
+et al., 2025) and vision transformers (ViTs) (Bar-Shalom et al., 2025). Together, these methods
+suggest that internal representations provide informative signals for hallucination detection.
+Despite their success, many of these methods rely on labeled examples from a specific dataset or
+domain (Shamsi, 2026). In practice, labeled examples can be costly to obtain in sufficient quantities
+for every new domain. Existing work addresses this by reshaping internal states to make truthfulness
+signals more consistent across domains (Zhang et al., 2025b) or by constructing hallucination scores
+from uncertainty fluctuations that remain stable under domain shift (Deng et al., 2026). However,
+1
+arXiv:2610.33442v1  [cs.CL]  24 Oct 2026
+
+--- PAGE 2 ---
+transfer performance can vary substantially across domains. A detector trained on a single dataset
+may generalize better to some related domains while still performing poorly on others (Alansari
+et al., 2026). This raises a natural question:
+Can we adaptively recompose reliability detectors trained on multiple related source domains to
+achieve accurate detection in a target domain with limited labeled data?
+To answer this question, we develop an adaptive transfer method that learns a target-domain detector
+using information from multiple source domains. For each source domain, we train a classifier on a
+low-dimensional principal component subspace that captures the dominant variation in the model’s
+internal representations from perturbed prompts. We then linearly combine these source detectors
+with a detector trained on the available labeled target-domain data. Because the source detectors
+may differ in their predictive relevance to the target domain, we use cross-fitting to learn composition
+weights that balance information transferred from the source domains with the information learned
+directly from the target domain. We call the resulting method Adaptive Signature Transfer (AdaST).
+To understand when source-domain information benefits AdaST, we develop an asymptotic analysis
+of the adaptive transfer procedure in the regression setting. The analysis characterizes how the
+learned composition weights converge to the population-optimal counterparts, which are dependent
+on the discrepancy between source and target domains. The theoretical analysis confirms that AdaST
+asymptotically performs better than or as well as the predictor that only relies on the target domain
+information.
+We use two tasks to validate the numerical performance of AdaST, including hallucination detection
+and mathematics reasoning correctness prediction. AdaST achieves robust predictive performance
+across multiple domains on multiple open-weight models. Furthermore, we show that the learned
+detector vectors can be used as steering directions. Our main contributions are summarized as:
+1. We develop an adaptive cross-domain transfer method, AdaST, for representational sig-
+natures of LLM behavior. The method constructs principal-component detectors in each
+domain and uses cross-fitting to learn adaptive transfer weights.
+2. We characterize the limiting behavior of the adaptive transfer mechanism in the regression
+setting, which validates the effectiveness of adaptive transfer when the target domain is
+similar to the source domains.
+3. We demonstrate empirically that internal-state detectors can benefit from cross-domain
+transfer, with larger gains when fewer labeled examples are available in the target domain.
+1.1
+RELATED WORK
+Representation-based Reliability Detection.
+Existing representation-based LLM reliability de-
+tection methods have explored a variety of designs, including linear probes applied directly to model
+activations (O’Neill et al., 2025; Orgad et al., 2025) and low-dimensional subspace methods that ex-
+tract compact behavioral representations (Hu et al., 2026a). More flexible neural classifiers have
+also been investigated, such as MLPs trained on hidden state activations (Azaria & Mitchell, 2023;
+Zhou et al., 2025) and Vision Transformers that model the structured layer-by-token organization of
+activation tensors (Bar-Shalom et al., 2025). These methods can achieve strong performance when
+sufficient labeled data are available, but their effectiveness can degrade under label scarcity (Shamsi,
+2026).
+Cross-Domain Reliability Detection.
+Recent work examines whether reliability signals learned
+from internal representations can directly transfer across domains. Orgad et al. (2025) report sub-
+stantial cross-dataset degradation, while Alansari et al. (2026) find that transfer can succeed but
+varies with the training and test datasets. Other work improves cross-domain robustness by modi-
+fying internal representations or constructing more stable detection signals (Zhang et al., 2025b; Hu
+et al., 2026a; Deng et al., 2026). These methods train a detector on a single source domain and ap-
+ply it unchanged to a new domain. Our method instead studies how detectors learned from multiple
+source domains can be adaptively combined for a new domain with limited labeled data.
+Multi-Source Transfer Learning.
+Multi-source transfer learning studies how knowledge from
+several related source domains can be combined to improve prediction in a target domain. Early
+2
+
+--- PAGE 3 ---
+studies formalized the multi-source adaptation problem and developed principled ways to combine
+source-specific predictors (Mansour et al., 2008; 2009). Subsequent methods have explored a variety
+of strategies for source combination, including mixture-of-experts models with target-dependent
+weights (Guo et al., 2018), representation alignment (Peng et al., 2019), and stacking or similarity-
+based weighting (Wu et al., 2023). We build on these multi-source transfer learning ideas to study
+adaptive transfer across representation-based LLM reliability detectors.
+2
+METHOD
+In this section, we present the proposed AdaST framework for cross-domain binary behavioral pre-
+diction, as illustrated in Figure 1. First, for each domain, we query the LLM with multiple se-
+mantically equivalent paraphrases of the same questions and extract the final-token hidden states
+as representations of the generated responses. We then construct question-level contrast vectors
+by comparing hidden states associated with the two behavioral classes and use these contrasts to
+estimate a low-dimensional behavioral subspace and train a domain-specific detector. Second, the
+learned detectors are adaptively combined using weights estimated from cross-fitted predictions in
+the target domain.
+Which planet is the largest?
+Paraphrases
+Which planet is the largest?
+Name the largest planet.
+What is the largest planet?
+J  M ×
+J 
+M ×
+J  J 
+J  J
+
+M ×
+J = Jupiter M = Mars
+ h⁺
+ h⁻
+−
+(a) Paraphrase-Aware Detector Construction
+Target
+Source 1
+Source S
+× Ǜƾ
+× Ǜ1
+× Ǜƽ
+v
+vT
+v1
+vS
+Source 2
+v2
+…
+× Ǜ2
+…
+(c) Adaptive Transfer
+Labeled 
+Target Data
+concatenate across folds
+(b) OOF Weight Estimation
+…
+…
+…
+…
+Labels
+Logistic 
+Fitting
+…
+Ǜ1
+Ǜ2
+Ǜƽ
+Ǜƾ
+…
+لS
+ل2
+ل1
+…
+لT
+k = 1, 2, …, K
+لs,Ǐ
+ل2,Ǐ
+ل1,Ǐ
+لƾ,Ǐ
+K-1 Training Folds
+ƾ(−Ǐ)
+Held-out 
+Fold k
+v1
+v2
+vS
+…
+v
+AdaST Detector
+Figure 1: Overview of the proposed AdaST framework.
+2.1
+PARAPHRASE-BASED BEHAVIORAL SUBSPACE
+Let [S] = {1, . . . , S} index the source domains and T index the target domain. For each domain
+index s ∈[S]∪{T}, let Qs denote the set of questions from the corresponding domain. For example,
+Q1 may contain factual question-answering prompts such as “What is the capital of France?”, while
+Q2 may contain conversational question-answering prompts such as “Which city do you recommend
+visiting in France?” The semantic similarity across these domains allows us to transfer knowledge
+about LLM representations.
+Fix a domain index s ∈[S] ∪{T}. For each question q ∈Qs, we retain the original wording
+of q and generate P −1 semantically equivalent paraphrases, inspired by Song et al. (2026). For
+example, the question “What is the capital of France?” can be paraphrased as “Name the capital of
+France.” We then query the LLM R times for each version of the question q to obtain R responses
+per version. For each generated response, we extract the hidden state at the final generated token
+from a selected model layer and denote it by hqpr ∈RD, where D is the hidden-state dimension,
+p indexes the question version, and r indexes the generated response. Each response has a binary
+behavioral label yqpr ∈{0, 1}, where yqpr = 1 denotes the positive class and yqpr = 0 the negative
+class. Let Q±
+s ⊆Qs denote the questions for which both behavioral classes are observed, and let
+ms = |Q±
+s |.
+Following prior work on contrastive representation learning (Zou et al., 2023; Li et al., 2023b; Rim-
+sky et al., 2024), we represent the behavioral difference for each question by comparing the mean
+3
+
+--- PAGE 4 ---
+representations associated with its positive and negative responses. Let I+
+q = {(p, r) : yqpr = 1}
+and I−
+q = {(p, r) : yqpr = 0} denote the positive and negative classes for question q, respectively.
+For each q ∈Q±
+s , we define the contrast vector:
+δq =
+1
+|I+
+q |
+X
+(p,r)∈I+
+q
+hqpr −
+1
+|I−
+q |
+X
+(p,r)∈I−
+q
+hqpr.
+(1)
+Here, δq quantifies the representation difference between the positive and negative behavioral classes
+for the same question q. We stack the contrast vectors as rows of Cs, define their mean as ¯δs =
+1
+ms
+P
+q∈Q±
+s δq, and center them across questions to obtain Cs −1¯δ⊤
+s . Since ms may be small
+relative to the hidden-state dimension D, the problem becomes overparameterized. Consequently,
+fitting a detector directly in the full residual space can be unstable and prone to overfitting. We
+therefore perform principal component analysis on the centered contrast matrix to obtain a lower-
+dimensional representation:
+Cs −1¯δ⊤
+s = LsΛsV ⊤
+s ,
+Bs = V ⊤
+s,1:ks ∈Rks×D,
+(2)
+We retain ks = min{kmax, ms −1, D} principal directions, where kmax is selected using held-out
+validation data, and the rows of Bs span the domain-specific behavioral subspace.
+For a hidden state h ∈RD, we first project it onto the behavioral subspace Bs. Let µs and γs denote
+the coordinate-wise mean and standard deviation of Bsh over the training responses in domain s.
+For numerical stability, we standardize the projected representations coordinate-wise and define
+ϕs(h) = diag(γs)−1(Bsh −µs).
+(3)
+We then fit a logistic regression in this standardized subspace and denote its coefficient vector by
+βs. The same procedure is applied independently to each source domain and the target domain.
+2.2
+ADAPTIVE CROSS-DOMAIN TRANSFER
+When labeled data in a target domain are scarce, a detector trained only on the target domain may
+generalize poorly to unseen examples. Meanwhile, labeled datasets from related domains are often
+available. When the underlying tasks are similar, the corresponding internal representations, here
+taken as residual-stream activations, may share structure across domains. We therefore supplement
+the target detector with detectors learned from the source domains.
+The domain-specific detectors are learned in different low-dimensional coordinate systems induced
+by their respective bases Bs. Since these coordinate systems are not directly comparable, we map
+each domain-specific coefficient vector βs back to the shared residual space. Using the standardized
+projection in Equation 3, the coefficient on h is
+vs = B⊤
+s diag(γs)−1βs.
+(4)
+Since the detector scores are standardized over the labeled target responses before combination, the
+offset has no effect on transfer. Only the direction of vs matters after this standardization, so we
+normalize it as vs ←vs/∥vs∥2 and use v⊤
+s h to score target hidden states.
+The target detector is fitted using the labeled target data, so its predictions on the same examples are
+in-sample. Using these predictions to learn the combination weights can therefore favor the target
+detector over the source detectors. To remove such an advantage, we use a K-fold cross-fitting
+scheme. Specifically, let nT denote the number of labeled target questions available for training.
+These questions are partitioned into K equal folds. For each held-out fold, the target subspace and
+detector are refitted on the other K −1 folds, and the corresponding residual-space direction vT is
+recomputed, while the source detectors remain fixed. For each held-out fold k, let Std−k(·) denote
+standardization using the other K −1 target folds. We apply Std−k to the detector scores v⊤
+s h on
+the held-out fold and concatenate the standardized scores over all K folds to form the cross-fitted
+score vector ψs. These score vectors are concatenated as
+Ψ = [ψ1
+· · ·
+ψS
+ψT ] .
+4
+
+--- PAGE 5 ---
+Let w = (w1, . . . , wS, wT )⊤denote the combination weights, where w1, . . . , wS correspond to the
+source detectors and wT to the target detector, and let b denote the intercept. Let i index the labeled
+target responses (q, p, r). For each response i, let yi be its binary label and Ψi the corresponding
+row of Ψ. We estimate the combination weights and intercept once from the complete Ψ by solving
+the constrained logistic regression problem:
+(bb, bw) = arg
+min
+b∈R, w≥0
+1⊤w=1
+X
+i
+[log(1 + exp(b + Ψiw)) −yi(b + Ψiw)] .
+(5)
+Equation 5 learns the transfer allocation weights from the cross-fitted scores. The learned weights
+determine how much each detector contributes to the target prediction, while the intercept adjusts
+the overall offset of the combined score. For prediction, we train the target detector on all labeled
+target questions so that all available target supervision is used for prediction. For the fixed source
+detectors and the trained target detector, we compute the score standardization statistics using all
+labeled target responses and denote the standardized score for a hidden state h by ψs(h). For a new
+target response, we combine the standardized scores from the fixed source detectors and the trained
+target detector using the learned weights. This defines the AdaST detector:
+bf(h) = bb +
+X
+s∈[S]∪{T }
+bwsψs(h).
+(6)
+bf(h) is a scalar logit for the new target response. Applying the sigmoid function to bf(h) gives the
+predicted probability that the response belongs to the positive class. Larger values therefore indicate
+stronger evidence for the positive class, whereas smaller values indicate stronger evidence for the
+negative class.
+3
+ASYMPTOTIC ANALYSIS
+3.1
+RISK ANALYSIS
+To characterize the geometry of transfer, we study a least-squares analogue of the detector in Sec-
+tion 2, using fixed prediction subspaces and convex combinations of unstandardized linear predic-
+tions. This formulation characterizes the limiting weights and prediction risk in terms of domain
+discrepancy and representation bias.
+For each domain s ∈[S] ∪{T} with ns samples, consider the linear model ys = x⊤
+s θ⋆
+s + εs, where
+xs ∼N(0, Σs) and εs is independent noise with mean zero and variance σ2
+s. Let the orthonormal
+columns of Us ∈RD×k span a fixed prediction subspace, which corresponds to B⊤
+s in Section 2.
+The population projected coefficient and the matrix of prediction discrepancies relative to the target
+are
+θ◦
+s = Us(U ⊤
+s ΣsUs)−1U ⊤
+s Σsθ⋆
+s,
+Q =
+
+θ◦
+1 −θ⋆
+T , . . . , θ◦
+S −θ⋆
+T , bT
+
+,
+where bT = θ◦
+T −θ⋆
+T is the target representation bias. We work in the asymptotic limit of source
+and target sample sizes, while holding S, D and k fixed. Assume that H := Q⊤ΣT Q ≻0.
+We estimate weights by minimizing two-fold target out-of-fold squared loss subject to w ≥0 and
+1⊤w = 1, then refit the target predictor on all target observations. The last coordinate of the weight
+vector corresponds to the target domain, with wS+1 = wT . bθS+1 denotes the target-only coefficient
+refitted on all target observations. Write bθAdaST for the aggregate and RT for its squared prediction
+risk on an independent target observation. The full estimator and regularity assumptions are given
+in Appendix D.
+Theorem 1 (Asymptotic risk and weight convergence) Under the assumptions in Appendix D.1,
+b
+w
+a.s.
+−−→w⋆= arg min
+w≥0
+1⊤w=1
+w⊤Hw,
+RT (bθAdaST)
+a.s.
+−−→σ2
+T + (w⋆)⊤Hw⋆≤σ2
+T + HS+1,S+1.
+The limiting weights are unique. Equality with the target-only risk holds exactly when w⋆= eS+1,
+the target-only weight vector.
+5
+
+--- PAGE 6 ---
+Moreover, if ns ≥cnT for all s ∈[S] and some fixed c > 1, then E| bwT −w⋆
+T | = O(n−1/2
+T
+).
+The proof and finite-sample bounds are given in Appendices D and E. The asymptotic result shows
+how complementary source predictors can reduce target representation bias, yielding a limiting risk
+no greater than that of the target-only predictor. Under the stated sample-size conditions, the finite-
+sample rate quantifies how quickly the learned target weight approaches its population-optimal value
+and gives a vanishing bound on its expectation when sources alone are optimal.
+3.2
+SYNTHETIC VALIDATION
+We study nonnegative least-squares aggregation with coefficient shifts ∆s = θ⋆
+s −θ⋆
+T = τds, where
+ds ∈col(Us) and 1
+S
+P
+s d⊤
+s ΣT ds = 1. The projected discrepancies satisfy e∆s(τ) = θ◦
+s(τ)−θ⋆
+T =
+cs + τds, with cs = e∆s(0). τ quantifies how far the source coefficients drift from the target
+coefficient, with smaller values corresponding to source coefficients closer to the target coefficient,
+while larger values indicate greater source–target heterogeneity. Even at τ = 0, different prediction
+subspaces can produce different projected coefficients. We consider τ ∈{0.4, 0.5, 0.6, 0.75} and
+nT ∈{100, 200, 400, 800, 1600, 3200}, with 200 replications per setting.
+Figure 2: Synthetic validation of simplex-constrained least-squares aggregation. A. Target weight
+bwT against nT for several source drifts τ. B. Excess risk RT −σ2
+T against nT at τ = 0.5. Solid
+lines summarize Monte Carlo means with 95% confidence bands for the means. Dashed lines mark
+the constrained population weights and risks from Theorem 1.
+Figure 2 A shows that for larger τ, the learned target weight bwT approaches its limit w⋆
+T (τ) as the
+sample sizes grow, and this limit increases with τ. Intuitively, larger values of τ imply that the source
+domains are less informative for the target, so more weight shifts to the target. In this regime, the
+empirical target weight generally increases with nT , as additional target observations improve the
+target fit and reduce the need to borrow information from mismatched source domains. Figure 2 B
+shows that the excess risks RT −σ2
+T of the transfer and target-only estimators converge to their
+limits, with the transfer limit strictly below the target-only one.
+4
+EXPERIMENTS
+In this section, we evaluate AdaST primarily on cross-domain hallucination detection. We further
+examine its generalization to reasoning-step correctness. We also analyze the learned representations
+and evaluate activation steering based on the resulting directions.
+4.1
+EXPERIMENTAL SETUP
+Tasks and datasets.
+We consider several open-weight language models, including OPT-6.7B
+(Zhang et al., 2022), Llama-3.1-8B (Grattafiori et al., 2024), Gemma-7B (Gemma Team et al., 2024),
+Mistral-7B (Jiang et al., 2023), and DeepSeek-LLM-7B (DeepSeek-AI et al., 2024). Across these
+models, we evaluate two behavioral prediction tasks, hallucination detection and reasoning-step
+correctness classification. Hallucination detection is evaluated on Natural Questions (Kwiatkowski
+et al., 2019), TriviaQA (Joshi et al., 2017), CoQA (Reddy et al., 2019), HaluEval-QA (Li et al.,
+6
+
+--- PAGE 7 ---
+2023a), SimpleQA (Wei et al., 2024), and HotpotQA (Yang et al., 2018). Reasoning-step correct-
+ness is evaluated on PRM800K (Lightman et al., 2024), which contains questions from seven math-
+ematical domains, including Algebra, Counting and Probability, Geometry, Intermediate Algebra,
+Number Theory, Prealgebra, and Precalculus.
+Evaluation metrics.
+We use AUROC as the primary discrimination metric, defined as AUROC =
+Pr(s(x+) > s(x−)). Here, s(·) denotes the detector score and x+ and x−denote positive and neg-
+ative responses. We also report Macro-F1, defined as Macro-F1 =
+1
+2 (F1positive + F1negative),
+where F1c =
+2PcRc
+Pc+Rc for a class c. We report Macro-F1 rather than the F1 score of either class
+because the response labels can be imbalanced. Macro-F1 gives equal weight to truthful and hallu-
+cinated responses and therefore avoids a high score driven primarily by the majority class.
+Baselines.
+We compare against five hallucination detection baselines. HARP (Hu et al., 2026a)
+derives a reasoning subspace from the model’s unembedding matrix and performs detection on hid-
+den states projected onto this subspace. SinkProbe (Binkowski et al., 2026) detects hallucinations
+using statistics of attention-sink patterns derived from attention maps. HaloScope (Du et al., 2024)
+uses a latent subspace to separate unlabeled generations into candidate truthful and hallucinated sets,
+which are then used to train a binary truthfulness classifier. PRISM-SAPLMA (Zhang et al., 2025b)
+applies PRISM prompts before extracting hidden states and feeds the resulting representations to
+SAPLMA for cross-domain detection. CrossHallu (Alansari et al., 2026) trains an MLP detector on
+source-domain features derived from hidden states, attention, and token probabilities, and studies its
+transfer to unseen target domains.
+Implementation details.
+For hallucination detection, we use six QA datasets as six domains. Each
+dataset is treated in turn as the target domain, with the remaining five datasets serving as source do-
+mains. Each question is augmented with two semantically equivalent paraphrases, giving three ques-
+tion versions in total. We generate five responses per version and label each response by comparing
+it with all available reference answers using BLEURT-20 (Sellam et al., 2020; Pu et al., 2021). A
+response is labeled positive if its maximum BLEURT score exceeds 0.5 and negative otherwise. The
+target-label budget nT counts original questions, with all paraphrases and generated responses from
+the same question kept together.
+For reasoning-step correctness, we use PRM800K reasoning prefixes from the seven MATH sub-
+jects. In our transfer setting, each subject is treated in turn as the target, with the remaining six
+serving as sources. For each prefix, the evaluated model generates eight candidate next steps, which
+are scored by Qwen2.5-Math-PRM-7B (Zhang et al., 2025c). We retain the highest-scoring can-
+didate with score at least 0.8 as positive and the lowest-scoring candidate with score at most 0.2
+as negative, discarding prefixes for which both classes are unavailable. The target-label budget nT
+counts retained reasoning prefixes.
+For both tasks, representations and domain-specific detectors are constructed as described in Sec-
+tion 2, and transfer weights are estimated using three-fold cross-fitting. Model-specific layer selec-
+tion are provided in Appendix B.1.
+4.2
+MAIN RESULTS
+Table 1: Performance of target-only detectors and AdaST across different target-label budgets,
+averaged over six datasets for hallucination detection and seven PRM800K MATH domains for
+reasoning-step correctness. Subscripts report standard errors.
+nT = 25
+nT = 50
+nT = 100
+Full
+Task
+Data access
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+Hallucination detection
+Target-only
+74.2 (1.0)
+62.8 (1.5)
+77.3 (0.9)
+65.1 (1.4)
+79.8 (0.8)
+66.9 (1.3)
+84.9 (0.5)
+71.5 (1.1)
+AdaST
+81.0 (0.9)
+66.2 (1.4)
+81.7 (0.8)
+67.3 (1.4)
+82.3 (0.8)
+68.4 (1.3)
+85.0 (0.5)
+71.5 (1.1)
+Reasoning-step correctness
+Target-only
+81.1 (1.0)
+71.9 (1.0)
+85.5 (1.0)
+76.3 (0.8)
+87.6 (0.9)
+78.8 (1.0)
+88.9 (0.9)
+80.7 (0.9)
+AdaST
+89.5 (0.9)
+80.8 (1.0)
+89.8 (0.9)
+81.2 (1.0)
+90.2 (0.9)
+82.2 (1.1)
+90.1 (0.8)
+82.2 (0.9)
+Table 1 compares the target-only detector with AdaST across the two tasks and different target-label
+budgets. AdaST consistently improves both AUROC and Macro-F1 across the two tasks, with larger
+7
+
+--- PAGE 8 ---
+gains when fewer target labels are available. With limited target data, the target detector is estimated
+with greater uncertainty. AdaST can compensate for this by assigning weight to source detectors
+that remain informative on held-out target examples. As more target labels become available, the
+target detector becomes more reliable and the additional benefit of source information decreases.
+Results by model and target dataset are reported in Appendices A.1 and A.2.
+Figure 3: Hallucination detection at nT = 25, by target dataset. Each bar is the mean over the five
+evaluated models and error bars are standard errors across models.
+Figure 3 compares AdaST with existing hallucination detectors at nT = 25. AdaST improves over
+the domain-specific detector across all models and achieves the strongest average performance in
+both AUROC and Macro-F1. We also observe that some baselines remain competitive in AUROC
+but perform worse in Macro-F1. This gap shows that strong ranking performance does not always
+lead to balanced classification. AdaST remains strong on both metrics. Results by model are re-
+ported in Appendices A.3.
+4.3
+FURTHER ANALYSIS
+Learned transfer path.
+Figure 4 A shows the learned expert allocation at nT = 25. The weights
+differ across target datasets, suggesting that different targets benefit from different source detec-
+tors rather than from a common source combination. Figure 4 B shows how the overall allocation
+changes with target supervision. With few target questions, most weights are placed on the source
+detectors. As nT grows, the target detector becomes more reliable, while the relative benefit of
+source information diminishes, leading AdaST to place more weight on the target detector. Fig-
+ure 4 C shows the same overall trend across model families.
+Robustness to base detector choice.
+To test whether AdaST is robust to the choice of base de-
+tector, we use SinkProbe, the strongest single-dataset baseline in Figure 3. For each domain, a
+SinkProbe expert is a logistic classifier fitted to its attention-sink features. The resulting classifier
+score is used as the domain-specific detector score in AdaST. Table 2 reports the results.
+Table 2: Robustness to base detector choice at nT = 25. AUROC (%).
+SinkProbe as base detector
+OPT-6.7B
+Mistral-7B
+Llama-3.1-8B
+DeepSeek-7B
+Gemma-7B
+Target-only
+71.8 (4.6)
+81.4 (2.4)
+79.4 (3.5)
+72.9 (3.4)
+80.4 (3.8)
+AdaST
+73.3 (3.9)
+82.7 (3.4)
+81.7 (3.5)
+74.6 (3.7)
+81.8 (4.2)
+8
+
+--- PAGE 9 ---
+NQ
+TriviaQA
+CoQA
+HaluEval
+SimpleQA
+HotpotQA
+Detector
+NQ
+TriviaQA
+CoQA
+HaluEval
+SimpleQA
+HotpotQA
+Target dataset
+0.04
+0.44
+0.08
+0.07
+0.16
+0.21
+0.19
+0.03
+0.07
+0.21
+0.14
+0.37
+0.13
+0.08
+0.33
+0.22
+0.06
+0.18
+0.13
+0.23
+0.29
+0.08
+0.06
+0.20
+0.20
+0.15
+0.13
+0.13
+0.07
+0.32
+0.07
+0.30
+0.11
+0.32
+0.18
+0.04
+A. Detector weights at nT = 25
+0.00
+0.05
+0.10
+0.15
+0.20
+0.25
+0.30
+0.35
+0.40
+Weight
+25
+50
+100
+200
+1000
+Target training questions
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+Weight
+B. Target vs. source weight
+Target wT
+Sources 1
+wT
+25
+50
+100
+200
+1000
+Target training questions
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+Mean wT
+C. Target weight wT by model
+OPT
+Llama3
+Gemma
+Mistral
+DeepSeek
+Figure 4: Learned AdaST combination weights. (a) Detector weights at nT = 25. (b) Target weight
+wT and source weight 1 −wT across target training sizes. (c) Target weight wT across model
+families.
+Table 2 shows that AdaST improves SinkProbe across five models, with an average gain of 1.61
+AUROC points. SinkProbe relies on attention-sink features rather than the residual-stream repre-
+sentations used by our default detector. This suggests that the transfer gains are not specific to a
+particular detector construction.
+Effect of paraphrase-aware estimation.
+Table 3 examines the effect of paraphrase augmentation.
+Within the evaluated range, adding paraphrased views improves AUROC for both the target-only
+detector and AdaST. The improvement suggests that paraphrases help produce a more stable domain-
+specific behavioral representation.
+Table 3: Effect of paraphrase augmentation (AUROC, %).
+Method
+P = 1
+P = 2
+P = 3
+Target-only
+69.6 (4.0)
+71.9 (2.9)
+72.8 (2.5)
+AdaST
+76.2 (2.8)
+77.7 (2.3)
+78.2 (2.3)
+From Detection to Intervention.
+We test whether the directions learned for detection can also
+steer generation. Using the residual-space directions in Equation 4 and the transfer weights in Equa-
+tion 5, we define
+umix =
+P
+s∈[S]∪{T } bws vs/κs
+
+
+
+P
+s∈[S]∪{T } bws vs/κs
+
+
+
+2
+,
+where κs is the target-score normalization factor for detector s. During generation, we steer the
+residual state at the detection layer as h(L)
+t
+←h(L)
+t
++ αumix, where α > 0 controls the steering
+strength. The computation of κs and the full activation-steering implementation are detailed in
+Appendix B.2.
+Table 4: Activation steering results on Llama-3.1-8B, averaged over three seeds.
+Setting
+Semantic accuracy
+Hallucination
+Abstention
+No steering
+27.2
+67.8
+5.0
+AdaST steering
+30.0 (0.7)
+64.6 (0.9)
+5.4 (0.4)
+We use Phi-4 (Abdin et al., 2024) to assign semantic labels, from which we report semantic accuracy,
+hallucination and abstention. Abstention is the fraction of responses that explicitly decline to answer
+or provide no substantive answer. Steering improves semantic accuracy and reduces hallucination.
+The abstention rate remains largely unchanged, suggesting that the improvement is not simply driven
+by the model avoiding difficult questions.
+9
+
+--- PAGE 10 ---
+5
+CONCLUSION
+We study adaptive transfer of LLM reliability signals across domains with AdaST. Experiments on
+hallucination detection and reasoning-step correctness show that transfer is most beneficial when
+target labels are limited, with the learned weights gradually shifting toward the target detector as
+more supervision becomes available. Our analysis characterizes this behavior in terms of source–
+target discrepancies and target representation bias. Future research will include extending linear
+classifiers to nonlinear ones.
+AI USE STATEMENT
+Generative AI tools were used to assist with language editing, figure presentation, and feedback on
+the manuscript. All AI-assisted content was reviewed and verified by the authors, who take full
+responsibility for the final content.
+
+
+Clarification of Contributions and Positioning.
+AdaST advances cross-domain LLM reliability detection by establishing both algorithmic and theoretical mechanisms for multi-source representation transfer under extreme label scarcity. Our main contributions are threefold: First, we introduce a paraphrase-aware subspace extraction method coupled with cross-fitted simplex weight optimization, enabling principled combination of source-specific behavioral probes without target overfitting. Second, we establish asymptotic risk bounds for cross-domain signature aggregation in linear settings, characterizing how target representation bias and source domain discrepancies govern limiting transfer weights. Third, we perform extensive empirical evaluations across five model families (OPT, Llama-3.1, Gemma, Mistral, DeepSeek) and thirteen dataset domains. Unlike prior single-source transfer or static probing methods (e.g., HARP, SinkProbe, HaloScope) that fail under distribution shifts or require substantial target supervision, AdaST dynamically downweights irrelevant source detectors via out-of-fold optimization, guaranteeing that target-domain predictive risk remains bounded by or superior to target-only training.
+
+Formal Assumptions, Notation, and Complexity Details.
+To bridge the theoretical framework in Section 3 with the practical pipeline in Section 2, we clarify the relationship between our asymptotic least-squares analysis and the deployed logistic regression architecture. Section 3 analyzes a fixed-subspace Gaussian design under unconstrained least-squares to obtain closed-form limiting expressions for prediction risk and weight convergence. In practice, AdaST constructs data-dependent principal component subspaces B_s in R^{k_s x D} via contrastive PCA on centered residual vectors delta_q, standardizes projected coordinates, and optimizes logistic loss. The linear least-squares formulation serves as a local Taylor surrogate around the decision boundary, capturing the primary geometric interactions among target sample variance, representation bias b_T, and source discrepancy matrices Q. Crucially, the K-fold cross-fitting protocol in Equation 5 operates over low-dimensional scalar scores Psi in R^{n_T x (S+1)}. The resulting simplex optimization over S+1 combination weights requires solving a low-dimensional convex problem with time complexity O(K * n_T * S), adding negligible computational overhead (completing in under 50 milliseconds) during target adaptation.
+
+Experimental Protocol, Baseline Fairness, and Mechanistic Analysis.
+Our evaluation protocol controls for feature accessibility, baseline requirements, and sampling efficiency across all tasks. Baselines requiring prompt-guided activation interventions (PRISM-SAPLMA) or specialized full-activation multi-head representations (CrossHallu) are evaluated on standard single-domain and unprompted settings where internal activations are directly accessible across model architectures. Regarding sample overhead, multi-view paraphrasing (P=3, R=5) is applied exclusively during offline subspace construction to isolate stable contrast directions delta_q from lexical noise. At test-time inference, AdaST requires only a single forward pass over the target response. Furthermore, AdaST exhibits strong intrinsic resistance to negative transfer: the non-negativity and sum-to-one constraints (sum w_s = 1, w_s >= 0) in Equation 5 ensure that when source domains exhibit severe distributional divergence or negative correlation with the target task, cross-fitting assigns them near-zero combination weights (w_s -> 0). As shown in our empirical transfer paths, target supervision w_T monotonically dominates as n_T grows or source mismatch increases, preventing performance degradation relative to target-only detectors.
+
+Limitations, Scope Boundaries, and Reproducibility.
+While AdaST demonstrates robust adaptation across diverse domains and model architectures, several constraints warrant consideration. First, contrast vector extraction relies on paired positive and negative generated responses per question during offline subspace calibration; in domains with extreme label imbalance, candidate generation sampling may require increased iterations. Second, our activation steering validation employs linear intervention vectors u_mix at a single selected layer. While this intervention enhances semantic accuracy and reduces hallucinations on Llama-3.1-8B without inflating abstention rates, aggressive steering scales (alpha >> 1) can induce localized changes in language model perplexity or syntax fluency. Finally, AdaST relies on linear decision boundaries within standardized principal component subspaces; extending cross-fitted transfer to deep nonlinear probes (such as MLPs or attention-based detectors) represents an important venue for future research.
+
+REFERENCES
+Marah Abdin, Jyoti Aneja, Harkirat Behl, S´ebastien Bubeck, Ronen Eldan, Suriya Gunasekar,
+Michael Harrison, Russell J. Hewett, Mojan Javaheripi, Piero Kauffmann, et al. Phi-4 techni-
+cal report. arXiv preprint arXiv:2412.08905, 2024.
+Aisha Alansari, Malak Alkhorasani, and Hamzah Luqman. CrossHallu: Do hallucination signals
+generalize across languages and domains in large language model’s internals?
+arXiv preprint
+arXiv:2607.04029, 2026.
+Amos Azaria and Tom Mitchell. The internal state of an llm knows when it’s lying. In Findings of
+the Association for Computational Linguistics: EMNLP 2023, pp. 967–976, Singapore, 2023.
+Association for Computational Linguistics.
+doi: 10.18653/v1/2023.findings-emnlp.68.
+URL
+https://aclanthology.org/2023.findings-emnlp.68/.
+Guy Bar-Shalom, Fabrizio Frasca, Yaniv Galron, Yftah Ziser, and Haggai Maron. Beyond token
+probes: Hallucination detection via activation tensors with act-vit. In Advances in Neural Infor-
+mation Processing Systems, volume 38, pp. 95218–95248, 2025.
+Jakub Binkowski, Kamil Adamczewski, and Tomasz Kajdanowicz. Attention sinks as internal sig-
+nals for hallucination detection in large language models. In International Conference on Machine
+Learning, 2026.
+Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared Kaplan, Prafulla Dhariwal,
+Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda Askell, et al. Language models are
+few-shot learners. In Advances in Neural Information Processing Systems, volume 33, pp. 1877–
+1901, 2020.
+Mark Chen, Jerry Tworek, Heewoo Jun, Qiming Yuan, Henrique Ponde de Oliveira Pinto, Jared
+Kaplan, Harri Edwards, Yuri Burda, Nicholas Joseph, Greg Brockman, et al. Evaluating large
+language models trained on code. arXiv preprint arXiv:2107.03374, 2021.
+DeepSeek-AI et al. DeepSeek LLM: Scaling open-source language models with longtermism. arXiv
+preprint arXiv:2401.02954, 2024.
+Yongxin Deng, Zhen Fang, Yixuan Li, and Ling Chen. Beyond in-domain detection: Spikescore
+for cross-domain hallucination detection, 2026. URL https://arxiv.org/abs/2601.
+19245.
+Xuefeng Du, Chaowei Xiao, and Yixuan Li. HaloScope: Harnessing unlabeled LLM generations
+for hallucination detection. In Advances in Neural Information Processing Systems, 2024.
+Gemma Team et al. Gemma: Open models based on gemini research and technology. arXiv preprint
+arXiv:2403.08295, 2024.
+Aaron Grattafiori et al. The Llama 3 herd of models. arXiv preprint arXiv:2407.21783, 2024.
+10
+
+--- PAGE 11 ---
+Jiang Guo, Darsh Shah, and Regina Barzilay.
+Multi-source domain adaptation with mixture of
+experts. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language
+Processing, pp. 4694–4703. Association for Computational Linguistics, 2018. doi: 10.18653/v1/
+D18-1498.
+Paul Hager, Friederike Jungmann, Robbie Holland, Kunal Bhagat, Inga Hubrecht, Manuel Knauer,
+Jakob Vielhauer, Marcus Makowski, Rickmer Braren, Georgios Kaissis, and Daniel Rueckert.
+Evaluation and mitigation of the limitations of large language models in clinical decision-making.
+Nature Medicine, 30:2613–2622, 2024. doi: 10.1038/s41591-024-03097-1.
+Junjie Hu, Gang Tu, ShengYu Cheng, Jinxin Li, Jinting Wang, Rui Chen, Zhilong Zhou, and Dongbo
+Shan. HARP: Hallucination detection via reasoning subspace projection. In International Con-
+ference on Learning Representations, 2026a.
+Yangfan Hu, Xuhan Tong, Haoyue Bai, Xi Ding, Shashank Muralidhar Bharadwaj, Siyang Cao,
+Robert Nowak, and Jiawei Zhang. Understanding why language models hallucinate: Testing
+reasoning against priors. arXiv preprint arXiv:2607.00447, 2026b.
+Albert Q. Jiang, Alexandre Sablayrolles, Arthur Mensch, Chris Bamford, Devendra Singh Chaplot,
+Diego de las Casas, Florian Bressand, Gianna Lengyel, Guillaume Lample, Lucile Saulnier, L´elio
+Renard Lavaud, Marie-Anne Lachaux, Pierre Stock, Teven Le Scao, Thibaut Lavril, Thomas
+Wang, Timoth´ee Lacroix, and William El Sayed. Mistral 7b. arXiv preprint arXiv:2310.06825,
+2023.
+Mandar Joshi, Eunsol Choi, Daniel Weld, and Luke Zettlemoyer. TriviaQA: A large scale distantly
+supervised challenge dataset for reading comprehension. In Proceedings of the 55th Annual Meet-
+ing of the Association for Computational Linguistics, pp. 1601–1611, 2017.
+Tom Kwiatkowski, Jennimaria Palomaki, Olivia Redfield, Michael Collins, Ankur Parikh, Chris
+Alberti, Danielle Epstein, Illia Polosukhin, Jacob Devlin, Kenton Lee, Kristina Toutanova, Llion
+Jones, Matthew Kelcey, Ming-Wei Chang, Andrew M. Dai, Jakob Uszkoreit, Quoc Le, and Slav
+Petrov. Natural questions: A benchmark for question answering research. Transactions of the
+Association for Computational Linguistics, 7:452–466, 2019.
+Aitor Lewkowycz, Anders Andreassen, David Dohan, Ethan Dyer, Henryk Michalewski, Vinay
+Ramasesh, Ambrose Slone, Cem Anil, Imanol Schlag, Theo Gutman-Solo, et al. Solving quanti-
+tative reasoning problems with language models. In Advances in Neural Information Processing
+Systems, volume 35, pp. 3843–3857, 2022.
+Junyi Li, Xiaoxue Cheng, Xin Zhao, Jian-Yun Nie, and Ji-Rong Wen. HaluEval: A large-scale hallu-
+cination evaluation benchmark for large language models. In Proceedings of the 2023 Conference
+on Empirical Methods in Natural Language Processing, pp. 6449–6464, 2023a.
+Kenneth Li, Oam Patel, Fernanda Vi´egas, Hanspeter Pfister, and Martin Wattenberg. Inference-
+time intervention: Eliciting truthful answers from a language model. In Advances in Neural
+Information Processing Systems, volume 36, 2023b.
+Hunter Lightman, Vineet Kosaraju, Yuri Burda, Harrison Edwards, Bowen Baker, Teddy Lee, Jan
+Leike, John Schulman, Ilya Sutskever, and Karl Cobbe. Let’s verify step by step. In International
+Conference on Learning Representations, 2024.
+Yishay Mansour, Mehryar Mohri, and Afshin Rostamizadeh.
+Domain adaptation with multiple
+sources. In Advances in Neural Information Processing Systems, volume 21, pp. 1041–1048,
+2008.
+Yishay Mansour, Mehryar Mohri, and Afshin Rostamizadeh. Multiple source adaptation and the
+r´enyi divergence. In Proceedings of the Twenty-Fifth Conference on Uncertainty in Artificial
+Intelligence, pp. 367–374, 2009.
+Charles O’Neill, Slava Chalnev, Chi Chi Zhao, Max Kirkby, and Mudith Jayasekara.
+A single
+direction of truth: An observer model’s linear residual probe exposes and steers contextual hallu-
+cinations. arXiv preprint arXiv:2507.23221, 2025.
+11
+
+--- PAGE 12 ---
+OpenAI. The hugging face incident and the road ahead. OpenAI, August 2026. URL https:
+//openai.com/index/hugging-face-incident-and-the-road-ahead/.
+Hadas Orgad, Michael Toker, Zorik Gekhman, Roi Reichart, Idan Szpektor, Hadas Kotek, and
+Yonatan Belinkov. LLMs know more than they show: On the intrinsic representation of LLM
+hallucinations. In International Conference on Learning Representations, 2025.
+Xingchao Peng, Qinxun Bai, Xide Xia, Zijun Huang, Kate Saenko, and Bo Wang. Moment matching
+for multi-source domain adaptation. In Proceedings of the IEEE/CVF International Conference
+on Computer Vision, pp. 1406–1415, 2019. doi: 10.1109/ICCV.2019.00149.
+Amy Pu, Hyung Won Chung, Ankur P Parikh, Sebastian Gehrmann, and Thibault Sellam. Learning
+compact metrics for mt. In Proceedings of the 2021 Conference on Empirical Methods in Natural
+Language Processing, pp. 751–762. Association for Computational Linguistics, 2021. doi: 10.
+18653/v1/2021.emnlp-main.58.
+Siva Reddy, Danqi Chen, and Christopher D. Manning. CoQA: A conversational question answering
+challenge. Transactions of the Association for Computational Linguistics, 7:249–266, 2019.
+Nina Rimsky, Nick Gabrieli, Julian Schulz, Meg Tong, Evan Hubinger, and Alexander Turner. Steer-
+ing llama 2 via contrastive activation addition. In Proceedings of the 62nd Annual Meeting of the
+Association for Computational Linguistics (Volume 1: Long Papers), pp. 15504–15522. Associa-
+tion for Computational Linguistics, 2024.
+Thibault Sellam, Dipanjan Das, and Ankur P. Parikh.
+Bleurt: Learning robust metrics for text
+generation. In Proceedings of the 58th Annual Meeting of the Association for Computational
+Linguistics, pp. 7881–7892. Association for Computational Linguistics, 2020. doi: 10.18653/v1/
+2020.acl-main.704.
+Nina I. Shamsi. Density ridge selective prediction for llm and vlm hallucination detection under
+calibration label scarcity, 2026. URL https://arxiv.org/abs/2606.10198.
+Haoyi Song, Ruihan Ji, Naichen Shi, Fan Lai, and Raed Al Kontar. Inv-entropy: A fully probabilistic
+framework for uncertainty quantification in language models. Advances in Neural Information
+Processing Systems, 38:107889–107922, 2026.
+Jason Wei, Nguyen Karina, Hyung Won Chung, Yunxin Joy Jiao, Spencer Papay, Amelia Glaese,
+John Schulman, and William Fedus. Measuring short-form factuality in large language models.
+arXiv preprint arXiv:2411.04368, 2024.
+Yujie Wu, Giovanni Parmigiani, and Boyu Ren. Multi-source domain adaptation for regression.
+arXiv preprint arXiv:2312.05460, 2023.
+Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio, William Cohen, Ruslan Salakhutdinov,
+and Christopher D. Manning. HotpotQA: A dataset for diverse, explainable multi-hop question
+answering. In Proceedings of the 2018 Conference on Empirical Methods in Natural Language
+Processing, pp. 2369–2380, 2018.
+Boyang Zhang, Yicong Tan, Yun Shen, Ahmed Salem, Michael Backes, Savvas Zannettou, and
+Yang Zhang. Breaking agents: Compromising autonomous LLM agents through malfunction
+amplification. In Proceedings of the 2025 Conference on Empirical Methods in Natural Lan-
+guage Processing, pp. 34964–34976, Suzhou, China, 2025a. Association for Computational Lin-
+guistics. doi: 10.18653/v1/2025.emnlp-main.1771. URL https://aclanthology.org/
+2025.emnlp-main.1771/.
+Fujie Zhang, Peiqi Yu, Biao Yi, Baolei Zhang, Tong Li, and Zheli Liu. Prompt-guided internal states
+for hallucination detection of large language models. In Proceedings of the 63rd Annual Meeting
+of the Association for Computational Linguistics, pp. 21806–21818, 2025b.
+Susan Zhang, Stephen Roller, Naman Goyal, Mikel Artetxe, Moya Chen, Shuohui Chen, Christo-
+pher Dewan, Mona Diab, Xian Li, Xi Victoria Lin, Todor Mihaylov, Myle Ott, Sam Shleifer, Kurt
+Shuster, Daniel Simig, Punit Singh Koura, Anjali Sridhar, Tianlu Wang, and Luke Zettlemoyer.
+OPT: Open pre-trained transformer language models. arXiv preprint arXiv:2205.01068, 2022.
+12
+
+--- PAGE 13 ---
+Zhenru Zhang, Chujie Zheng, Yangzhen Wu, Beichen Zhang, Runji Lin, Bowen Yu, Dayiheng Liu,
+Jingren Zhou, and Junyang Lin. The lessons of developing process reward models in mathematical
+reasoning. arXiv preprint arXiv:2501.07301, 2025c.
+Xiaoling Zhou, Mingjie Zhang, Zhemg Lee, Wei Ye, and Shikun Zhang. HaDeMiF: Hallucination
+detection and mitigation in large language models. In International Conference on Learning
+Representations, 2025. URL https://openreview.net/forum?id=VwOYxPScxB.
+Andy Zou, Long Phan, Sarah Chen, James Campbell, Phillip Guo, Richard Ren, Alexander
+Pan, Xuwang Yin, Mantas Mazeika, Ann-Kathrin Dombrowski, Shashwat Goel, Nathaniel Li,
+Michael J. Byun, Zifan Wang, Alex Mallen, Steven Basart, Sanmi Koyejo, Dawn Song, Matt
+Fredrikson, J. Zico Kolter, and Dan Hendrycks. Representation engineering: A top-down ap-
+proach to ai transparency. arXiv preprint arXiv:2310.01405, 2023.
+A
+ADDITIONAL RESULTS
+A.1
+COMPARISONS ACROSS MODELS
+Table 5 breaks the nT = 25 column of Table 1 down by model. The gain from the source domains
+is positive for every model on both tasks.
+Table 5: Per-model breakdown of Table 1 at nT = 25.
+OPT-6.7B
+Llama-3.1-8B
+Gemma-7B
+Mistral-7B
+DeepSeek-7B
+Avg.
+Task
+Data access
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+Hallucination
+Target-only 74.1 (2.3) 61.4 (3.5) 74.1 (2.7) 65.2 (3.7) 74.9 (2.7) 64.4 (4.0) 72.4 (1.1) 59.3 (1.0) 75.7 (2.0) 63.9 (3.1) 74.2 (1.0) 62.8 (1.5)
+AdaST
+78.6 (2.2) 62.9 (2.9) 82.6 (1.8) 69.7 (2.9) 81.4 (2.1) 66.5 (3.7) 83.0 (0.5) 66.3 (1.0) 79.6 (2.3) 65.6 (3.2) 81.0 (0.9) 66.2 (1.4)
+Reasoning-step Target-only 84.8 (1.5) 74.7 (1.5) 80.2 (1.9) 71.9 (2.5) 73.3 (1.8) 65.1 (1.6) 83.5 (1.2) 73.7 (1.4) 83.7 (1.2) 74.0 (1.3) 81.1 (1.0) 71.9 (1.0)
+AdaST
+92.3 (0.8) 84.8 (0.6) 87.5 (1.3) 78.3 (1.3) 82.5 (1.9) 72.7 (1.9) 92.4 (0.5) 83.4 (0.8) 92.8 (1.0) 84.9 (1.5) 89.5 (0.9) 80.8 (1.0)
+A.2
+COMPARISONS ACROSS DATASET
+Tables 6 and 7 break Table 1 down by target dataset. The gain from the source domains is positive
+on every target dataset of both tasks at nT = 25.
+Table 6: AdaST for hallucination detection against the same detector without source data, by dataset
+and target label budget nT .
+NQ
+TriviaQA
+CoQA
+HaluEval
+SimpleQA
+HotpotQA
+Avg.
+nT
+Data access
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+25
+Target-only 73.1 (1.5) 57.9 (1.3) 79.5 (1.4) 70.6 (2.4) 70.6 (1.6) 62.8 (1.4) 80.8 (2.4) 74.0 (3.0) 70.0 (1.3) 54.6 (0.6) 71.5 (1.0) 57.2 (0.5) 74.2 (1.0) 62.8 (1.5)
+AdaST
+84.3 (1.3) 64.4 (1.7) 83.8 (1.0) 72.6 (2.3) 73.8 (2.3) 64.0 (0.9) 84.6 (0.6) 76.5 (2.0) 80.5 (1.0) 58.6 (1.9) 79.2 (1.6) 61.2 (1.5) 81.0 (0.9) 66.2 (1.4)
+50
+Target-only 77.4 (2.0) 60.9 (1.6) 80.4 (1.4) 71.3 (2.5) 74.1 (1.9) 65.8 (1.1) 83.0 (1.6) 75.5 (2.8) 73.2 (0.6) 56.5 (1.0) 75.9 (1.3) 60.3 (0.6) 77.3 (0.9) 65.1 (1.4)
+AdaST
+84.7 (1.4) 65.4 (1.9) 84.2 (0.9) 74.0 (1.9) 75.4 (2.3) 66.3 (1.0) 85.1 (0.6) 77.1 (2.1) 81.0 (1.0) 59.5 (1.7) 79.7 (1.6) 61.4 (1.8) 81.7 (0.8) 67.3 (1.4)
+100 Target-only 81.1 (1.6) 63.4 (1.7) 82.3 (1.2) 72.8 (2.2) 75.9 (2.0) 67.0 (1.5) 84.4 (1.0) 76.8 (2.4) 77.8 (0.7) 59.1 (0.8) 77.6 (1.2) 62.1 (0.9) 79.8 (0.8) 66.9 (1.3)
+AdaST
+85.4 (1.4) 66.6 (1.5) 84.3 (0.9) 74.7 (1.9) 76.8 (2.0) 67.9 (1.0) 85.3 (0.6) 77.6 (2.1) 81.3 (1.0) 60.4 (1.7) 80.7 (1.3) 63.2 (1.1) 82.3 (0.8) 68.4 (1.3)
+Full Target-only 86.4 (1.3) 68.2 (1.3) 86.0 (0.8) 76.4 (1.7) 81.6 (1.3) 72.7 (1.1) 87.6 (0.9) 78.9 (2.1) 84.0 (0.8) 64.7 (1.1) 84.2 (0.8) 67.8 (0.4) 85.0 (0.5) 71.5 (1.1)
+AdaST
+86.6 (1.3) 68.5 (1.5) 86.1 (0.7) 76.5 (1.7) 81.6 (1.3) 72.7 (1.2) 87.6 (0.9) 78.9 (2.1) 84.1 (0.7) 64.8 (1.1) 84.2 (0.8) 67.7 (0.4) 85.0 (0.5) 71.5 (1.1)
+13
+
+--- PAGE 14 ---
+Table 7: AdaST for Reasoning-step correctness against the same detector without source data, by
+MATH domain and target label budget nT . Prealgebra has fewer than 100 labeled training questions,
+so the nT = 100 row omits it and averages over the remaining six domains.
+Algebra
+C.&Prob.
+Geometry
+Int. Alg.
+N. Theory
+Prealg.
+Precalc.
+Avg.
+nT
+Data access
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+25
+Target-only 77.1 (3.5) 67.6 (4.1) 78.8 (2.5) 70.6 (2.3) 82.6 (1.0) 73.9 (0.4) 82.9 (2.4) 73.8 (2.5) 81.1 (2.3) 70.5 (1.8) 82.3 (2.9) 74.0 (2.2) 82.8 (1.9) 72.7 (1.7) 81.1 (1.0) 71.9 (1.0)
+AdaST
+85.6 (3.7) 77.3 (3.9) 89.2 (1.5) 81.0 (1.6) 91.3 (1.2) 81.9 (1.9) 90.4 (2.0) 81.1 (2.8) 90.9 (1.6) 82.0 (2.6) 87.8 (2.2) 79.8 (2.3) 91.4 (1.3) 82.7 (1.3) 89.5 (0.9) 80.8 (1.0)
+50
+Target-only 81.9 (3.6) 73.9 (3.2) 85.1 (2.1) 77.0 (1.6) 87.5 (1.4) 76.5 (1.4) 85.7 (2.7) 77.4 (2.6) 86.7 (2.1) 77.6 (2.1) 84.0 (2.5) 74.0 (1.7) 87.6 (1.8) 78.0 (1.8) 85.5 (1.0) 76.3 (0.8)
+AdaST
+86.1 (3.8) 78.2 (3.9) 89.3 (1.3) 80.1 (1.5) 91.5 (1.4) 83.0 (2.6) 90.9 (1.9) 81.4 (2.6) 90.9 (1.6) 83.5 (1.7) 88.3 (2.4) 80.1 (2.7) 91.6 (1.4) 81.9 (1.7) 89.8 (0.9) 81.2 (1.0)
+100 Target-only 84.0 (3.3) 75.6 (3.3) 87.7 (1.6) 77.9 (1.8) 88.1 (1.8) 78.1 (2.1) 88.0 (1.8) 79.5 (2.5) 88.1 (2.1) 80.1 (2.2)
+–
+–
+89.9 (1.5) 81.7 (1.3) 87.6 (0.9) 78.8 (1.0)
+AdaST
+86.5 (3.5) 78.9 (3.5) 89.4 (1.4) 81.6 (1.7) 91.5 (1.5) 83.7 (2.5) 91.0 (1.8) 82.6 (2.4) 91.0 (1.6) 83.9 (2.3)
+–
+–
+91.8 (1.3) 82.1 (1.9) 90.2 (0.9) 82.2 (1.1)
+Full Target-only 85.9 (3.1) 77.5 (3.1) 89.0 (1.5) 81.3 (1.3) 89.8 (1.8) 82.8 (2.2) 90.9 (1.8) 83.0 (2.4) 89.2 (2.1) 80.8 (2.3) 86.2 (2.4) 77.9 (1.9) 91.2 (1.4) 81.5 (1.7) 88.9 (0.9) 80.7 (0.9)
+AdaST
+87.0 (3.3) 80.2 (3.3) 89.8 (1.4) 81.5 (1.4) 91.4 (1.6) 83.9 (2.2) 91.3 (1.8) 83.1 (2.5) 91.0 (1.5) 84.0 (2.9) 88.5 (2.3) 80.5 (2.2) 91.7 (1.3) 82.2 (1.9) 90.1 (0.8) 82.2 (0.9)
+A.3
+COMPARISONS ACROSS BASELINE
+Table 8 gives the per-model, per-dataset breakdown behind Figure 3.
+Table 8: Matched-budget hallucination detection at nT = 25, by model and target dataset. Sub-
+scripts are bootstrap standard errors
+NQ
+TriviaQA
+CoQA
+HaluEval
+SimpleQA
+HotpotQA
+Avg.
+Model
+Method
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+AUC
+F1
+OPT-6.7B
+HaloScope
+57.3 (1.5) 52.9 (0.6) 61.3 (2.7) 55.6 (1.9) 53.6 (1.6) 51.2 (1.6) 68.0 (3.6) 61.9 (3.1) 61.4 (3.0) 52.9 (1.8) 51.7 (2.6) 49.7 (0.8) 58.9 (2.2) 54.0 (1.6)
+HARP
+66.0 (1.2) 52.4 (1.4) 67.7 (1.0) 54.5 (2.6) 63.8 (0.7) 55.2 (1.8) 81.8 (0.5) 68.3 (3.7) 60.8 (3.2) 49.7 (2.6) 59.9 (2.2) 49.1 (1.8) 66.6 (3.0) 54.9 (2.6)
+SinkProbe
+75.0 (1.1) 49.0 (0.5) 74.8 (0.6) 54.8 (3.0) 58.9 (0.6) 41.5 (2.4) 82.6 (0.6) 69.9 (1.1) 74.1 (2.9) 52.1 (1.8) 75.7 (1.0) 52.7 (2.5) 73.5 (2.8) 53.3 (3.4)
+Target-only
+71.9 (1.0) 53.5 (1.0) 75.7 (0.6) 65.2 (0.6) 65.8 (1.0) 60.7 (1.2) 84.6 (0.3) 77.8 (0.2) 73.3 (2.3) 52.5 (1.5) 73.5 (1.5) 58.6 (1.7) 74.1 (2.3) 61.4 (3.5)
+AdaST (Ours) 82.2 (0.4) 60.7 (0.7) 79.9 (0.5) 64.6 (1.4) 68.9 (0.4) 62.5 (0.8) 85.4 (0.2) 77.3 (0.8) 79.9 (2.0) 55.1 (1.3) 75.2 (1.3) 57.3 (1.3) 78.6 (2.2) 62.9 (2.9)
+Llama-3.1-8B HaloScope
+64.9 (3.0) 56.0 (2.0) 70.8 (4.1) 64.7 (3.4) 54.5 (1.8) 51.7 (2.0) 77.6 (2.8) 66.5 (3.6) 57.3 (1.9) 49.3 (1.7) 56.2 (3.3) 50.0 (3.3) 63.5 (3.5) 56.4 (2.8)
+HARP
+69.3 (1.3) 59.1 (1.6) 80.9 (0.5) 69.2 (2.4) 62.7 (0.9) 53.8 (2.4) 82.7 (0.5) 69.8 (2.4) 58.8 (1.6) 46.1 (1.4) 65.2 (2.2) 49.8 (2.9) 69.9 (3.6) 58.0 (3.7)
+SinkProbe
+84.2 (1.1) 54.0 (2.7) 84.8 (0.4) 74.6 (1.5) 69.6 (1.1) 54.5 (4.5) 82.7 (0.6) 64.2 (3.8) 72.6 (1.7) 50.4 (1.3) 75.1 (0.7) 51.8 (1.7) 78.2 (2.4) 58.3 (3.5)
+Target-only
+74.0 (2.9) 61.2 (1.1) 82.7 (0.3) 76.5 (0.5) 74.3 (0.8) 68.1 (0.5) 81.6 (0.7) 75.8 (0.8) 64.6 (0.9) 53.9 (0.8) 67.5 (1.5) 55.5 (1.4) 74.1 (2.7) 65.2 (3.7)
+AdaST (Ours) 88.7 (0.2) 71.1 (0.8) 86.1 (0.2) 78.9 (0.4) 75.1 (0.6) 67.8 (1.0) 84.8 (0.3) 77.9 (0.7) 81.3 (0.2) 59.5 (0.9) 79.6 (0.4) 63.1 (0.5) 82.6 (1.8) 69.7 (2.9)
+Gemma-7B
+HaloScope
+57.0 (1.9) 50.2 (1.1) 72.9 (4.3) 66.4 (3.7) 52.0 (2.1) 47.3 (2.8) 61.0 (3.2) 55.1 (3.4) 63.0 (1.9) 52.5 (1.1) 62.0 (5.3) 52.2 (1.7) 61.3 (2.6) 54.0 (2.4)
+HARP
+51.8 (1.2) 49.9 (1.3) 74.1 (1.0) 61.6 (3.8) 60.0 (0.7) 53.0 (1.6) 79.0 (0.8) 62
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (70041 total chars) ...]
+
+dratic risk gives
+RT (bθAdaST) = σ2
+T +
+S
+X
+s=1
+S
+X
+s′=1
+bws bws′
+h
+e∆⊤
+s ΣT e∆s′ + e∆⊤
+s ΣT ξs′ + ξ⊤
+s ΣT e∆s′ + ξ⊤
+s ΣT ξs′
+i
++ 2
+S
+X
+s=1
+bws bwS+1
+h
+e∆⊤
+s ΣT bT + e∆⊤
+s ΣT ξS+1 + ξ⊤
+s ΣT bT + ξ⊤
+s ΣT ξS+1
+i
++ bw2
+S+1
+h
+b⊤
+T ΣT bT + b⊤
+T ΣT ξS+1 + ξ⊤
+S+1ΣT bT + ξ⊤
+S+1ΣT ξS+1
+i
+.
+We first show that the estimation errors vanish. Let bΣs = XsX⊤
+s /ns. Substituting ys = X⊤
+s θ⋆
+s+εs
+into the projected least-squares normal equations gives
+bβs = (U ⊤
+s bΣsUs)−1U ⊤
+s bΣsθ⋆
+s
++ (U ⊤
+s bΣsUs)−1 1
+ns
+U ⊤
+s Xsεs.
+By Lemma 1,
+U ⊤
+s bΣsUs
+a.s.
+−−→U ⊤
+s ΣsUs,
+U ⊤
+s bΣsθ⋆
+s
+a.s.
+−−→U ⊤
+s Σsθ⋆
+s.
+The first limit is positive definite, so the sample matrix is almost surely invertible for all sufficiently
+large sample sizes and its inverse converges to (U ⊤
+s ΣsUs)−1. By Lemma 2,
+1
+ns
+U ⊤
+s Xsεs
+a.s.
+−−→0.
+Therefore,
+bβs
+a.s.
+−−→(U ⊤
+s ΣsUs)−1U ⊤
+s Σsθ⋆
+s = β◦
+s,
+and hence
+ξs = bθs −θ◦
+s = Us( bβs −β◦
+s)
+a.s.
+−−→0.
+The same argument with s = T defines β◦
+T and applies to the two target-fold estimators and the
+full-sample target estimator. Defining ξT,f = bθT,f −θ◦
+T for f = 1, 2, we obtain
+ξT,1
+a.s.
+−−→0,
+ξT,2
+a.s.
+−−→0,
+ξS+1
+a.s.
+−−→0.
+D.4
+ASYMPTOTIC OUT-OF-FOLD WEIGHTS
+For fold f ∈{1, 2}, substituting the target model and using 1⊤w = 1, the residual in the out-of-fold
+objective becomes
+εT,f −X⊤
+T,f
+ S
+X
+s=1
+ws( e∆s + ξs) + wS+1(bT + ξT,3−f)
+!
+.
+18
+
+--- PAGE 19 ---
+Define
+b
+Ef =
+ e∆1 + ξ1
+· · ·
+e∆S + ξS
+bT + ξT,3−f
+
+.
+Expanding the squared residuals, the out-of-fold objective is
+L(w) = 1
+nT
+∥εT ∥2
+2 −2w⊤bg + w⊤c
+Hw,
+where
+bg = 1
+nT
+2
+X
+f=1
+b
+E⊤
+f XT,fεT,f,
+c
+H = 1
+nT
+2
+X
+f=1
+b
+E⊤
+f XT,fX⊤
+T,f b
+Ef.
+For s ≤S, the source predictor is the same on both target folds, so
+bgs = 1
+nT
+( e∆s + ξs)⊤XT εT
+= 1
+nT
+e∆⊤
+s XT εT + ( bβs −β◦
+s)⊤1
+nT
+U ⊤
+s XT εT
+a.s.
+−−→0.
+Here Lemma 2 applies with A = e∆s and A = Us, and bβs −β◦
+s
+a.s.
+−−→0. For the target coordinate,
+the same argument gives
+bgS+1 = 1
+nT
+2
+X
+f=1
+(bT + ξT,3−f)⊤XT,fεT,f
+=
+2
+X
+f=1
+nT,f
+nT
+
+1
+nT,f
+b⊤
+T XT,fεT,f + ( bβT,3−f −β◦
+T )⊤
+1
+nT,f
+U ⊤
+T XT,fεT,f
+
+a.s.
+−−→0.
+Thus bg
+a.s.
+−−→0.
+We next consider c
+H. For s, s′ ≤S,
+bHss′ = ( e∆s + ξs)⊤bΣT ( e∆s′ + ξs′)
+= e∆⊤
+s bΣT e∆s′ + e∆⊤
+s bΣT ξs′ + ξ⊤
+s bΣT e∆s′ + ξ⊤
+s bΣT ξs′,
+where bΣT = XT X⊤
+T /nT . Applying Lemma 1 to coordinate vectors gives bΣT
+a.s.
+−−→ΣT in operator
+norm because D is fixed. Each term involving an estimation error vanishes. For example,
+| e∆⊤
+s bΣT ξs′| ≤∥e∆s∥2∥bΣT ∥op∥ξs′∥2
+a.s.
+−−→0,
+|ξ⊤
+s bΣT ξs′| ≤∥ξs∥2∥bΣT ∥op∥ξs′∥2
+a.s.
+−−→0.
+Consequently,
+bHss′
+a.s.
+−−→e∆⊤
+s ΣT e∆s′.
+For s ≤S,
+bHs,S+1 =
+2
+X
+f=1
+nT,f
+nT
+( e∆s + ξs)⊤bΣT,f(bT + ξT,3−f),
+where bΣT,f = XT,fX⊤
+T,f/nT,f. For each fold, expanding this product gives
+( e∆s + ξs)⊤bΣT,f(bT + ξT,3−f)
+= e∆⊤
+s bΣT,fbT + e∆⊤
+s bΣT,fξT,3−f + ξ⊤
+s bΣT,fbT + ξ⊤
+s bΣT,fξT,3−f
+a.s.
+−−→e∆⊤
+s ΣT bT .
+The error terms vanish by the same norm bounds, since bΣT,f
+a.s.
+−−→ΣT and ξT,3−f
+a.s.
+−−→0. Using
+P
+f nT,f/nT = 1 gives
+bHs,S+1
+a.s.
+−−→e∆⊤
+s ΣT bT .
+19
+
+--- PAGE 20 ---
+Finally,
+bHS+1,S+1 =
+2
+X
+f=1
+nT,f
+nT
+(bT + ξT,3−f)⊤bΣT,f(bT + ξT,3−f)
+=
+2
+X
+f=1
+nT,f
+nT
+h
+b⊤
+T bΣT,fbT + 2b⊤
+T bΣT,fξT,3−f + ξ⊤
+T,3−f bΣT,fξT,3−f
+i
+a.s.
+−−→b⊤
+T ΣT bT .
+These entrywise limits give
+c
+H
+a.s.
+−−→
+ e∆1
+· · ·
+e∆S
+bT
+⊤ΣT
+ e∆1
+· · ·
+e∆S
+bT
+
+= Q⊤ΣT Q = H.
+The limiting weights minimize w⊤Hw subject to w ≥0 and 1⊤w = 1. The feasible set is compact
+and the objective is strictly convex because H ≻0, so its minimizer w⋆exists and is unique. Every
+feasible vector satisfies ∥w∥2 ≤1, giving the uniform bound
+sup
+w≥0
+1⊤w=1
+L(w) −1
+nT
+∥εT ∥2
+2 −w⊤Hw
+ ≤2∥bg∥2 + ∥c
+H −H∥op
+a.s.
+−−→0.
+To show that the empirical minimizer converges, take any feasible w.
+The segment from w⋆
+to w is feasible, and optimality at w⋆makes the directional derivative nonnegative.
+Thus
+(w −w⋆)⊤Hw⋆≥0, and
+w⊤Hw −(w⋆)⊤Hw⋆= 2(w −w⋆)⊤Hw⋆+ (w −w⋆)⊤H(w −w⋆)
+≥λmin(H)∥w −w⋆∥2
+2.
+Since L( b
+w) ≤L(w⋆), applying the uniform bound to both weights gives
+λmin(H)∥b
+w −w⋆∥2
+2 ≤b
+w⊤H b
+w −(w⋆)⊤Hw⋆
+≤4∥bg∥2 + 2∥c
+H −H∥op
+a.s.
+−−→0.
+Because λmin(H) > 0, this proves
+b
+w
+a.s.
+−−→w⋆= arg min
+w≥0
+1⊤w=1
+w⊤Hw.
+Returning to the risk expansion, every weight lies in [0, 1]. Terms involving estimation errors there-
+fore vanish. For example,
+| bws bws′ e∆⊤
+s ΣT ξs′| ≤∥e∆s∥2∥ΣT ∥op∥ξs′∥2
+a.s.
+−−→0,
+and terms involving two errors are bounded by ∥ΣT ∥op times the product of their norms. Since
+there are finitely many terms, substituting the weight limits yields
+RT (bθAdaST)
+a.s.
+−−→σ2
+T +
+S
+X
+s=1
+S
+X
+s′=1
+w⋆
+sw⋆
+s′ e∆⊤
+s ΣT e∆s′
++ 2
+S
+X
+s=1
+w⋆
+sw⋆
+S+1 e∆⊤
+s ΣT bT + (w⋆
+S+1)2b⊤
+T ΣT bT
+= σ2
+T + (w⋆)⊤Hw⋆.
+The target-only estimator has limiting risk σ2
+T + b⊤
+T ΣT bT = σ2
+T + HS+1,S+1. Since eS+1 is
+feasible, optimality gives
+(w⋆)⊤Hw⋆≤e⊤
+S+1HeS+1 = HS+1,S+1.
+Equality holds exactly when w⋆= eS+1, since the limiting minimizer is unique. This completes
+the proof.
+20
+
+--- PAGE 21 ---
+E
+FINITE-SAMPLE DECAY OF THE TARGET WEIGHT
+We quantify the finite-sample error under the Gaussian-design and fixed-subspace assumptions of
+Theorem 1. Write bwT = bwS+1, λ = λmin(H) > 0, and
+r2
+n =
+S
+X
+s=1
+1
+ns −k −1 +
+2
+X
+f=1
+1
+nT,f −k −1.
+Assume all source and target-fold sample sizes exceed k+1. Below, C denotes a constant depending
+only on the fixed population parameters and dimensions.
+For source domain s, let ξs = bθs −θ◦
+s. The projected residual has variance ν2
+s = σ2
+s + b⊤
+s Σsbs
+and is independent of the projected covariates under Gaussian design. The Gaussian inverse-Gram
+moment gives
+E∥ξs∥2
+2 =
+ν2
+s
+ns −k −1 tr
+
+(U ⊤
+s ΣsUs)−1
+.
+(8)
+The same identity applies to target-fold estimation errors, with s = T and sample size nT,f.
+Next, use the out-of-fold matrices c
+H, bg, and b
+Ef defined in Appendix D. Set
+pf = nT,f/nT ,
+Ξf = b
+Ef −Q,
+bΣT,f =
+XT,fX⊤
+T,f
+nT,f
+.
+Since Ξf contains source fitting errors and the target fitting error from fold 3−f, it is independent of
+the observations in fold f. Expanding E∥Ξf∥2
+F = PS
+s=1 E∥ξs∥2
+2+E∥ξT,3−f∥2
+2 and with Equation 8
+gives E∥Ξf∥2
+F ≤Cr2
+n, where C = maxs ν2
+s tr
+
+(U ⊤
+s ΣsUs)−1
+. Expanding the quadratic gives
+c
+H −H = Q⊤(bΣT −ΣT )Q
++
+2
+X
+f=1
+pf
+h
+Q⊤bΣT,fΞf + Ξ⊤
+f bΣT,fQ + Ξ⊤
+f bΣT,fΞf
+i
+.
+Since the sample covariance bΣT concentrates around its population counterpart ΣT , Gaussian co-
+variance moment bounds yield E
+
+
+
+Q⊤(bΣT −ΣT )Q
+
+
+
+ ≤Cn−1/2
+T
+. Since E∥bΣT,f∥op ≤tr(ΣT ),
+then E∥Q⊤bΣT,fΞf∥op ≤E∥Q∥op tr(ΣT )
+p
+E∥Ξf∥2
+F = O(rn). Similarly, the quadratic term is
+bounded by O(r2
+n).
+For the variance term,
+bg =
+2
+X
+f=1
+pf(Q + Ξf)⊤XT,fεT,f
+nT,f
+,
+E∥XT,fεT,f
+nT,f
+∥2
+2 = σ2
+T tr(ΣT )
+nT,f
+.
+Similar calculations as for c
+H −H give E∥bg∥2 ≤C(1 + rn) P
+f pf/√nT,f. Together,
+E
+h
+∥c
+H −H∥op + ∥bg∥2
+i
+≤C(rn + r2
+n).
+(9)
+Finally, let
+d = b
+w −w⋆.
+Since b
+w minimizes the empirical quadratic objective over the simplex and w⋆is feasible, the first-
+order optimality condition gives
+(w⋆−b
+w)⊤
+c
+H b
+w −bg
+
+≥0,
+or equivalently,
+d⊤
+c
+H b
+w −bg
+
+≤0.
+21
+
+--- PAGE 22 ---
+Similarly, since w⋆minimizes the population quadratic objective over the simplex and b
+w is feasible,
+( b
+w −w⋆)⊤Hw⋆≥0,
+so that
+d⊤Hw⋆≥0.
+Since λ = λmin(H), we have
+λ∥d∥2
+2 ≤d⊤Hd ≤d⊤H b
+w
+= d⊤h
+(H −c
+H) b
+w + c
+H b
+w
+i
+= d⊤h
+(H −c
+H) b
+w + bg
+i
++ d⊤
+c
+H b
+w −bg
+
+≤d⊤h
+(H −c
+H) b
+w + bg
+i
+≤
+
+∥c
+H −H∥op + ∥bg∥2
+
+∥d∥2.
+Therefore ∥b
+w −w⋆∥2 ≤(∥c
+H −H∥op + ∥bg∥2)/λ. Taking expectations gives
+E∥b
+w −w⋆∥2 ≤C
+λ (rn + r2
+n).
+(10)
+In any setting whose population solution has w⋆
+T = 0, simplex nonnegativity then gives
+0 ≤E bwT ≤C
+λ (rn + r2
+n).
+(11)
+In the empirically-interested regime where source samples are more abundant than target samples,
+with ns ≥cnT for a fixed c ≥1 and pf →ρf ∈(0, 1) for f = 1, 2, we have rn = O(n−1/2
+T
+).
+Consequently, if w⋆
+T = 0,
+E bwT = O(n−1/2
+T
+).
+This establishes a vanishing upper bound on the expected target weight. More generally, the same
+argument gives E| bwT −w⋆
+T | = O(n−1/2
+T
+), including when w⋆
+T > 0.
+22

@@ -1,0 +1,1173 @@
+--- PAGE 1 ---
+Stochastic Deep Restoration Priors for Imaging Inverse Problems
+Yuyang Hu1, Albert Peng1, Weijie Gan1,
+Peyman Milanfar2, Mauricio Delbracio2, Ulugbek S. Kamilov1
+1Washington University in St. Louis, 2Google
+{h.yuyang, albertpeng, weijie.gan, kamilov}@wustl.edu,
+{milanfar,mdelbra}@google.com
+Abstract
+Deep neural networks trained as image denoisers are widely used as priors for solving imaging in-
+verse problems. While Gaussian denoising is thought sufficient for learning image priors, we show that
+priors from deep models pre-trained as more general restoration operators can perform better. We in-
+troduce Stochastic deep Restoration Priors (ShaRP), a novel method that leverages an ensemble of such
+restoration models to regularize inverse problems. ShaRP improves upon methods using Gaussian de-
+noiser priors by better handling structured artifacts and enabling self-supervised training even without
+fully sampled data. We prove ShaRP minimizes an objective function involving a regularizer derived
+from the score functions of minimum mean square error (MMSE) restoration operators, and theoreti-
+cally analyze its convergence. Empirically, ShaRP achieves state-of-the-art performance on tasks such as
+magnetic resonance imaging reconstruction and single-image super-resolution, surpassing both denoiser-
+and diffusion-model-based methods without requiring retraining.
+1
+Introduction
+Many problems in computational imaging, biomedical imaging, and computer vision can be viewed as inverse
+problems, where the goal is to recover an unknown image from its noisy and incomplete measurements. Inverse
+problems are typically ill-posed, thus requiring additional prior information for accurate image reconstruction.
+While many approaches have been proposed for implementing image priors, the current research focuses on
+methods based on deep learning (DL) (McCann et al., 2017; Ongie et al., 2020; Kamilov et al., 2023; Wen
+et al., 2023).
+Deep neural networks trained as image denoisers are widely-used for specifying image priors for solving
+general inverse problems (Romano et al., 2017; Kadkhodaie & Simoncelli, 2021; Zhang et al., 2022). The
+combination of pre-trained Gaussian denoisers with measurement models has been shown to be effective in
+many inverse problems, including image super-resolution, deblurring, and medical imaging (Metzler et al.,
+2018; Zhang et al., 2017; Meinhardt et al., 2017; Dong et al., 2019; Zhang et al., 2019; Wei et al., 2020;
+Zhang et al., 2022) (see also the recent reviews (Ahmad et al., 2020; Kamilov et al., 2023)). This success
+has led to active research on novel methods based on denoiser priors, their theoretical analyses, statistical
+interpretations, as well as connections to related approaches such as score matching and diffusion mod-
+els (Venkatakrishnan et al., 2013; Chan et al., 2017; Romano et al., 2017; Buzzard et al., 2018; Reehorst &
+Schniter, 2019; Sun et al., 2019; Sun et al., 2019; Ryu et al., 2019; Xu et al., 2020; Liu et al., 2021; Cohen
+et al., 2021a; Hurault et al., 2022a,b; Laumont et al., 2022; Gan et al., 2023a; Renaud et al., 2024b).
+The mathematical relationship between denoising and the score function (the gradient of the log of the
+image distribution), known as the Tweedie’s formula (Robbins, 1956; Efron, 2011) seemingly implies that
+Gaussian denoising alone might be sufficient for learning priors, independent of the specific characteristics
+of an inverse problem. However, there is limited research exploring whether broader classes of priors based
+on pre-trained restoration models could outperform those based on Gaussian denoisers. In this paper, we
+present evidence that priors derived from deep models pre-trained as general restoration operators can
+1
+arXiv:2410.02057v1  [eess.IV]  2 Oct 2024
+
+--- PAGE 2 ---
+surpass those trained exclusively for Gaussian denoising. We introduce a novel method called Stochastic
+deep Restoration Priors (ShaRP), which provides a principled approach to integrate an ensemble of general
+restoration models as priors to regularize inverse problems. ShaRP is conceptually related to several recent
+papers exploring priors specified using other types of image restoration operators, such as, for example,
+image super-resolution models (Zhang et al., 2019; Liu et al., 2020; Gilton et al., 2021b; Hu et al., 2024c).
+However, unlike these methods, ShaRP provides a richer and more flexible representation of image priors by
+considering restoration models trained on a range of degradation types (e.g., various undersampling masks in
+MRI or blur kernels in image deblurring). By using more versatile restoration models, ShaRP improves upon
+traditional methods using Gaussian denoiser priors in two key ways: (a) ShaRP improved performance by
+using restoration models better suited to mitigating the structured artifacts that arise during inference, which
+are often linked to the characteristics of the underlying inverse problem. (b) Unlike Gaussian denoisers, the
+restoration models in ShaRP can often be directly trained in a self-supervised manner without fully sampled
+measurement data.
+We present new theoretical and numerical results highlighting the potential of using an ensemble of
+restoration models as image priors. Our first theoretical result introduces a novel notion of regularization
+for inverse problems corresponding to the average of likelihoods associated with the degraded observations
+of an image. The proposed regularizer has an intuitive interpretation as promoting solutions whose multiple
+degraded observations resemble realistic degraded images.
+We show that ShaRP seeks to minimize an
+objective function containing this regularizer. Our second theoretical result analyzes the convergence of
+ShaRP iterations when using both exact and inexact minimum mean squared error (MMSE) restoration
+operators. Numerically, we show the practical relevance of ShaRP by applying it to MRI reconstruction
+with varying undersampling patterns and rates, using a fixed-rate pre-trained MRI reconstruction network
+as a prior. We also show that ShaRP can use a pre-trained image deblurring model to perform single image
+super-resolution (SISR). Our numerical experiments show that ShaRP effectively adapts the pre-trained
+restoration model as a prior, outperforming existing methods based on image denoisers and diffusion models,
+and achieving state-of-the-art results. Our experiments additionally highlight the benefit of using restoration
+models as priors by considering a setting where only undersampled and noisy MRI data is available for pre-
+training the prior. In such cases, self-supervised training of a restoration model is feasible, whereas training
+a Gaussian denoiser requires fully sampled data.
+2
+Background
+Inverse Problems. Many computational imaging tasks can be formulated as inverse problems, where the
+goal is to reconstruct an unknown image x ∈Rn from its corrupted measurement
+y = Ax + e,
+(1)
+where A ∈Rm×n is a measurement operator and e ∈Rm is the noise. A common approach to addressing
+inverse problems is to formulate them as an optimization problem
+bx ∈arg min
+x∈Rn f(x)
+with
+f(x) = g(x) + h(x) ,
+(2)
+where g is the data-fidelity term that quantifies the fit to the measurement y and h is a regularizer that
+incorporates prior information on x. For instance, typical functions used in imaging inverse problems are
+the least-squares term g(x) = 1
+2 ∥Ax −y∥2
+2 and the total variation (TV) regularizer h(x) = τ ∥Dx∥1, where
+D is the image gradient and τ > 0 is a regularization parameter.
+Deep Learning. DL has emerged as a powerful tool for addressing inverse problems (McCann et al.,
+2017; Ongie et al., 2020; Wen et al., 2023). Instead of explicitly defining a regularizer, DL methods use
+deep neural networks (DNNs) to map the measurements to the desired images (Wang et al., 2016; Jin et al.,
+2017; Kang et al., 2017; Chen et al., 2017; Delbracio et al., 2021; Delbracio & Milanfar, 2023). Model-based
+DL (MBDL) is a widely-used sub-family of DL algorithms that integrate physical measurement models
+with priors specified using CNNs (see reviews by Ongie et al. (2020); Monga et al. (2021)). The literature of
+2
+
+--- PAGE 3 ---
+MBDL is vast, but some well-known examples include plug-and-play priors (PnP), regularization by denoising
+(RED), deep unfolding (DU), compressed sensing using generative models (CSGM), and deep equilibrium
+models (DEQ) (Bora et al., 2017; Romano et al., 2017; Zhang & Ghanem, 2018; Hauptmann et al., 2018;
+Gilton et al., 2021a; Liu et al., 2022; Hu et al., 2024d). These approaches come with different trade-offs in
+terms of imaging performance, computational and memory complexity, flexibility, need for supervision, and
+theoretical understanding.
+Denoisers as Priors. Score-based models (SBMs) are a powerful subset of DL methods for solving
+inverse problems that use deep Gaussian denoisers as imaging priors. Plug-and-Play (PnP) methods can be
+viewed as SBMs that incorporate denoisers within iterative optimization algorithms (see recent reviews (Ah-
+mad et al., 2020; Kamilov et al., 2023)). These approaches construct a cost function by combining an explicit
+likelihood with a score function implicitly defined by the denoiser prior. Over the past few years, numerous
+variants of PnP have been developed (Venkatakrishnan et al., 2013; Romano et al., 2017; Metzler et al., 2018;
+Zhang et al., 2017; Meinhardt et al., 2017; Dong et al., 2019; Zhang et al., 2019; Wei et al., 2020; Hurault
+et al., 2022a), which has motivated an extensive research into their theoretical properties and empirical
+effectiveness (Chan et al., 2017; Buzzard et al., 2018; Ryu et al., 2019; Sun et al., 2019; Tirer & Giryes, 2019;
+Teodoro et al., 2019; Xu et al., 2020; Sun et al., 2021; Cohen et al., 2021b; Hu et al., 2022; Laumont et al.,
+2022; Hurault et al., 2022b; Gan et al., 2023a; Cohen et al., 2021a; Fang et al., 2024; Renaud et al., 2024b; Hu
+et al., 2024a; Renaud et al., 2024a; Terris et al., 2024). Diffusion Models (DMs) represent another category
+of SBMs; they are trained to learn the score function of the underlying probability distribution governed
+by stochastic differential equations (SDEs) (Ho et al., 2020; Song et al., 2021). Once trained, these models
+can be used as powerful priors for inverse problems by leveraging their learned score functions. Specifically,
+pre-trained DMs facilitate posterior sampling by guiding the denoising process to generate data consistent
+with observed measurements. This approach enables DMs to address inverse problems, often achieving im-
+pressive perceptual performance even for highly ill-posed inverse problems (Chung et al., 2023; Zhu et al.,
+2023; Wang et al., 2023; Feng et al., 2023; Sun et al., 2024; Wu et al., 2024; Song et al., 2024; Hu et al.,
+2024b; Al¸calar & Ak¸cakaya, 2024; Zhao et al., 2024; Rout et al., 2024; Bai et al., 2024).
+Restoration Networks as Priors. In addition to denoiser-based methods, recent work has also con-
+sidered using restoration models as implicit priors for solving inverse problems (Zhang et al., 2019; Liu et al.,
+2020; Gilton et al., 2021b; Hu et al., 2024c). It has been observed that pre-trained restoration models can
+be effective priors for addressing unseen inverse problems, sometimes surpassing traditional denoiser-based
+approaches (Hu et al., 2024c). However, existing methods present two main limitations. First, restoration
+models considered so far have relied on a fixed prior tailored to a specific degradation.
+Although deep
+restoration models can be trained in various settings—such as different blur kernels for image deblurring or
+diverse undersampling masks for MRI reconstruction—current approaches do not leverage this capability,
+limiting their robustness to diverse artifacts. Second, prior work has not explored the potential of learning
+restoration priors directly from undersampled measurements, without access to fully sampled data. Unlike
+Gaussian denoisers, training without fully sampled data is natural for restoration models (Yaman et al., 2020;
+Liu et al., 2020; Tachella et al., 2022; Chen et al., 2022; Millard & Chiew, 2023; Gan et al., 2023b). It is
+also worth highlighting the related work that has explored using corrupt measurements for training Ambient
+DMs (Daras et al., 2023; Aali et al., 2024). Ambient DMs seek to sample from px using DMs trained directly
+on undersampled measurements. Thus, during inference Ambient DMs assume access to the image prior px,
+while ShaRP only assumes access to the ensemble of likelihoods of multiple degraded observations.
+Our contribution. (1) We propose ShaRP, a new framework for solving inverse problems leveraging
+a set of priors implicit in a pre-trained deep restoration network.
+ShaRP generalizes Regularization by
+Denoising (RED) (Romano et al., 2017) and Stochastic Denoising Regularization (SNORE) (Renaud et al.,
+2024b) by using more flexible restoration operators and extends Deep Restoration Priors (DRP) (Hu et al.,
+2024c) by using multiple restoration priors instead of relying on a single one. (2) We introduce a novel
+regularization concept for inverse problems that encourages solutions that produce degraded versions closely
+resembling real degraded images.
+For example, our regularizer favors an MR image solution only if its
+various degraded versions are consistent with the characteristics of actual degraded MR images. (3) We
+show that ShaRP minimizes a composite objective that incorporates our proposed regularizer. We provide a
+3
+
+--- PAGE 4 ---
+Figure 1: A restoration network trained on a set of tasks {Hi} can be used as a prior within ShaRP to
+address different target inverse problems without the need for retraining.
+Algorithm 1 Stochastic deep Restoration Priors (ShaRP)
+1: input:
+Initial value x0 ∈Rn, γ > 0, σ > 0, and τ > 0
+2: for k = 1, 2, 3, . . . do
+3:
+Select a degradation operator: H ∈{H1, · · · , Hb}
+4:
+s ←Hxk−1 + n with n ∼N(0, σ2I)
+5:
+xk ←xk−1 −γ ˆ∇f(xk−1)
+where ˆ∇f(xk−1) := ∇g(xk−1) + (τ/σ2)HTH(xk−1 −R(s, H))
+6: end for
+theoretical analysis of its convergence for both exact and approximate MMSE restoration operators. (4) We
+implement ShaRP with both supervised and self-supervised restoration models as priors and test it on two
+inverse problems: compressed sensing MRI (CS-MRI) and single-image super-resolution (SISR). Our results
+highlight the capability of restoration models to achieve state-of-the-art performance. Notably, in the MRI
+context, we show that restoration networks trained directly on subsampled and noisy MRI data can serve
+as effective priors, a scenario where training traditional Gaussian denoisers is infeasible.
+3
+Stochastic Deep Restoration Priors
+ShaRP is presented in Algorithm 1. It considers a prior based on a deep restoration model R(s, H) pre-
+trained using the family of b degradation operators {H1, · · · , Hb}, such as blur kernels or MRI masks. More
+specifically, the deep restoration model R is trained to solve the following set of restoration problems
+si = Hix + ni
+with
+x ∼px,
+ni ∼N(0, σ2I),
+i ∈{1, · · · , b},
+(3)
+where ni are the AWGN vectors with variance σ2 and px denotes the probability distribution of the target
+images. Importantly, the restoration problems (3) are used exclusively for training R and do not need to
+match the target inverse problem (1), which involves the measurement operator A.
+Our analysis below shows that b∇f corresponds to a stochastic approximation of an objective function of
+form f = g+h. Similar to traditional stochastic gradient methods, ShaRP can be implemented using various
+selection strategies for the degradation operators. Although the algorithm above is described using a finite
+set of b operators, our theoretical analysis adopts a more general approach by considering the degradation
+operator H to be sampled from a distribution H ∼pH.
+Each iteration of ShaRP has an intuitive interpretation, where the next solution is obtained by com-
+bining the gradient of the data-fidelity term ∇g and the residual of restored image corresponding to the
+selected degradation operator. When Hi = I for all i ∈{1, · · · , b}, then the restoration prior reduces to
+the Gaussian denoiser, and ShaRP can be viewed as an instance of the Regularization by Denoising (RED)
+method (Romano et al., 2017) and Stochastic Denoising Regularization (SNORE) (Renaud et al., 2024b).
+4
+
+--- PAGE 5 ---
+On the other hand, when b = 1, then ShaRP can be viewed as the instance of the Deep Restoration Priors
+(DRP) method (Hu et al., 2024c). Thus, ShaRP can be viewed as a more versatile generalization of both
+that can account for various degradation operators.
+4
+Theoretical analysis of ShaRP
+We present two theoretical results on ShaRP. The first establishes the regularizer minimized by ShaRP, while
+the second analyzes its convergence with inexact MMSE operators.
+Consider a restoration model that perform MMSE estimation of x ∈Rn for problems (3)
+R∗(s, H) = E [x|s, H] =
+Z
+x p(x|s, H) dx =
+1
+p(s|H)
+Z
+x Gσ(s −Hx)px(x) dx.
+(4)
+where we used the probability density of the observation s conditioned on the operator H
+p(s|H) =
+Z
+Gσ(s −Hx)px(x) dx.
+(5)
+The function Gσ in (5) denotes the Gaussian density function with the standard deviation σ > 0.
+We define the ShaRP regularizer as
+h(x) = τEs∼Gσ(s−Hx),H∼pH [−log p(s|H)] ,
+(6)
+where τ > 0 is the regularization parameter and pH is the distribution of all considered degradation operators.
+The regularizer h is minimized when the degraded versions of x have a high likelihood under the probability
+density of degraded observations, p(s|H). In other words, h identifies an image as a valid solution if its
+degraded observations resemble realistic degraded images.
+We are now ready to state our first theoretical result.
+Theorem 1. Assume that the prior density px is non-degenerate over Rn and let R∗be the MMSE restoration
+operator (4) corresponding to the restoration problems (3). Then, we have that
+∇h(x) = τ
+σ2
+ Es∼Gσ(s−Hx),H∼pH
+
+HTH(x −R∗(s, H))
+
+,
+(7)
+where h is the ShaRP regularizer in (6).
+The proof is provided in the appendix. Note that the expression within the square parenthesis in (7)
+matches the ShaRP update in Line 4 of Algorithm 1, which directly implies that ShaRP using the exact
+MMSE restoration operator R∗is a stochastic gradient method for minimizing f = g + h, where g is the
+data-fidelity term and h is the ShaRP regularizer in (6).
+We now present the convergence analysis of ShaRP under a restoration operator R that approximates
+the true MMSE restoration operator R∗. For a given degraded observation s = Hx + n with H ∼pH and
+n ∼N(0, σ2I), we define the stochastic gradient used by ShaRP
+b∇f(x) = ∇g(x) + b∇h(x)
+with
+b∇h(x) :=
+τ
+σ2 HTH(x −R(s, H)).
+(8)
+Since R is an inexact MMSE restoration operator, we also define the bias vector
+b(x) = τ
+σ2 Es∼Gσ(s−Hx),H∼pH
+
+HTH(R∗(s, H) −R(s, H))
+
+,
+(9)
+which quantifies the average difference between the exact and inexact MMSE restoration operators. Our
+analysis requires three assumptions that jointly serve as sufficient conditions for our theorem.
+5
+
+--- PAGE 6 ---
+Assumption 1. The function f has a finite minimum f ∗> −∞and the gradient ∇f is Lipschitz continuous
+with constant L > 0.
+This is a standard assumption used in the analysis of gradient-based algorithms (see (Nesterov, 2004), for
+example). It is satisfied by a large number of functions, including the traditional least-squares data-fidelity
+function.
+Assumption 2. The stochastic gradient has a bounded variance for all x ∈Rn, which means that there
+exists a constant ν > 0 such that
+E
+b∇f(x) −E
+h
+b∇f(x)
+i
+2
+2
+
+≤ν2,
+where expectations are with respect to H ∼pH and s ∼Gσ(s −Hx).
+This is another standard assumption extensively used in the analysis of online or stochastic optimization
+algorithms (Bertsekas, 2011; Ghadimi & Lan, 2016).
+Assumption 3. The bias is bounded, which means that there exists ε > 0 such that for all x ∈Rn
+∥b(x)∥2 ≤ε.
+Note that our only assumption on the bias is that it is bounded, which is a relatively mild assumption
+in the context of biased stochastic gradient methods (Demidovich et al., 2023).
+Theorem 2. Run ShaRP for t ≥1 iterations using the step-size 0 < γ ≤1/L under Assumptions 1-3.
+Then, the sequence xk generated by ShaRP satisfies
+E
+"
+1
+t
+t
+X
+k=1
+∥∇f(xk−1)∥2
+2
+#
+≤2
+γt(f(x0) −f ∗) + γLν2 + ε2.
+The proof is provided in the appendix. This theorem shows that in expectation, ShaRP minimizes the
+norm of the gradient ∇f up to an error term that has two components, γLν2 and ϵ2.
+Since the first
+component depends on γ, it can be made as small as desired by controlling the step-size γ. The second
+component only depends on the magnitude of the bias ε, which, in turn, directly depends on the accuracy
+of the restoration operator relative to the true MMSE restoration operator R∗.
+5
+Numerical Results
+We numerically validate ShaRP on two inverse problems of the form y = Ax+e: (Compressive Sensing MRI
+(CS-MRI) and (b) Single Image Super Resolution (SISR). In both cases, e represents additive white Gaussian
+noise (AWGN). For the data-fidelity term in eq. (2), we use the ℓ2-norm loss for both problems. Quantitative
+performance is evaluated using Peak Signal-to-Noise Ratio (PSNR) and Structural Similarity Index (SSIM).
+Additionally, for the SISR task, we include the Learned Perceptual Image Patch Similarity (LPIPS) metric
+to evaluate perceptual quality. Additional numerical results are provided in the supplementary material.
+5.1
+CS-MRI setting
+The measurement of CS-PMRI can be modeled as y = P F Sx + e, where P is the k-space subsampling
+pattern, F is the Fourier transform operator, S = (S1, · · · , Snc) are the multi-coil sensitivity maps, and e
+is the noise vector.
+Dataset. We simulated multi-coil subsampled measurements using T2-weighted human brain MRI data
+from the open-access fastMRI dataset, which comprises 4,912 fully sampled multi-coil slices for training and
+470 slices for testing. Each slice has been cropped into a complex-valued image with dimensions 320 × 320.
+6
+
+--- PAGE 7 ---
+Figure 2: Convergence of ShaRP for 4× accelerated MRI reconstruction on the fastMRI dataset. (a)-(b)
+depict the convergence behavior of ShaRP using restoration operators trained in a supervised manner, while
+(c)-(d) correspond to those trained in a self-supervised manner. The plots illustrate the average distance
+∥xk −xk−1∥2
+2 and PSNR relative to the ground truth, as a function of the iteration number, with shaded
+regions representing the standard deviation. Note the stable convergence of ShaRP with both types of priors.
+The coil sensitivity maps for each slice are precomputed using the ESPIRiT algorithm (Uecker et al., 2014).
+We simulated a Cartesian sampling pattern that subsamples along the ky dimension while fully sampling
+along the kx dimension.
+Ensemble of Restoration Priors for CS-MRI. Recent methods, such as InDI (Delbracio & Milanfar,
+2023) and I2SB (Liu et al., 2023), introduce controllable processes for training an ensemble of restoration
+priors, where each prior functions as an MMSE restoration operator tailored to a specific setting. Building
+on this approach, we trained an 8× uniform subsampling CS-MRI model with 8 distinct masks as our
+restoration prior. Similar to InDI, we decompose the original MRI degradation operator M into several
+convex combinations of the original task M and the identity mapping I, represented by the new degradation
+operator Hα = (1−α)I+αM, with α controlling the degradation level. By selecting a range of α values, we
+create an ensemble of restoration tasks. Training the restoration network R to handle all these tasks allows
+it to function as an ensemble of MMSE restoration operators, R(s, Hα) = E [x|s, Hα]. We used the MSE
+loss to train the restoration model.
+Training restoration priors without groundtruth. When fully-sampled ground truth images are
+not available for training restoration priors, MRI restoration priors can be trained in self-supervised man-
+ner (Yaman et al., 2020; Millard & Chiew, 2023; Gan et al., 2023b; Hu et al., 2024d). In self-supervised
+training, rather than using the ground-truth image as the label, a separate subsampled measurement serves
+as the label. In such cases, we can train our priors using a weighted ℓ2 loss function, following the self-
+supervised approach in (Gan et al., 2023b). We thus train the 8× uniform subsampling CS-MRI model to
+handle eight distinct restoration operators, each corresponding to a different sampling mask.
+Additional details on supervised and self-supervised restoration network training and our CS-MRI sam-
+pling masks are in Section B.1 of the appendix.
+With the pre-trained 8× models as ensembles of restoration priors, we evaluate ShaRP’s performance
+across a variety of configurations, including two sub-sampling rates (4× and 6×), two mask types (uniform
+and random), and three noise levels (σ = 0.005, 0.01, and 0.015).
+Baselines. ShaRP was compared against several baseline methods, including denoiser-based approaches
+(PnP-FISTA (Kamilov et al., 2017), PnP-ADMM (Chan et al., 2017)) and diffusion model-based methods
+(DPS (Chung et al., 2023), DDS (Chung et al., 2024)). To highlight the advantages of using a stochastic
+set of restoration operators, we also compared ShaRP with the DRP method (Hu et al., 2024c), which
+applies only a single restoration operator. Additional details related to the baseline methods can be found
+in Section B.1 of the appendix.
+Results with supervised MMSE Restoration operator. Figure 2 illustrates the convergence be-
+havior of ShaRP on the test set with an acceleration factor of R = 6 and additional noise σ = 0.01. Table 1
+provides a quantitative comparison of reconstruction performance across different acceleration factors and
+noise levels using a uniform sub-sampling mask. In all configurations, ShaRP consistently outperforms the
+baseline methods. The use of a set of restoration operators clearly enhances ShaRP’s performance, highlight-
+7
+
+--- PAGE 8 ---
+4× Uniform
+6× Uniform
+Noise level
+σ = 0.005
+σ = 0.010
+σ = 0.015
+σ = 0.005
+σ = 0.010
+σ = 0.015
+Metrics
+PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM
+Zero-filled
+26.93
+0.848
+26.92
+0.847
+26.90
+0.848
+22.62
+0.728
+22.60
+0.726
+22.59
+0.721
+TV
+31.17
+0.923
+31.08
+0.921
+30.91
+0.915
+25.00
+0.806
+24.94
+0.803
+24.33
+0.755
+PnP-FISTA
+35.88
+0.938
+31.14
+0.894
+30.32
+0.846
+26.30
+0.822
+25.97
+0.786
+25.46
+0.747
+PnP-ADMM 35.76
+0.941
+32.36
+0.878
+30.66
+0.838
+26.13
+0.808
+25.90
+0.776
+25.51
+0.742
+DRP
+35.52
+0.936
+32.32
+0.914
+30.57
+0.901
+29.51
+0.872
+28.52
+0.882
+28.35
+0.876
+DPS
+32.62
+0.888
+31.39
+0.870
+30.29
+0.856
+30.53
+0.862
+29.41
+0.843
+28.63
+0.830
+DDS
+35.21
+0.937
+35.03
+0.935
+34.51
+0.925
+31.02
+0.889
+30.84
+0.888
+30.79
+0.888
+ShaRP
+37.59 0.963 35.81 0.951 34.92 0.942 33.42 0.940 32.86 0.932 32.09 0.922
+Table 1: Quantitative comparison of ShaRP with several baselines for CS-MRI using uniform masks at
+undersampling rates of 4 and 6 on fastMRI dataset.
+The best and second best results are highlighted.
+Notably, ShaRP outperforms SOTA methods based on denoisers and diffusion models.
+ing the effectiveness of employing multiple operators to maximize the regularization information provided
+by the restoration model.
+Figure 3 presents visual reconstructions for two test scenarios, where ShaRP
+accurately recovers fine brain details, particularly in the zoomed-in regions, while baseline methods tend to
+oversmooth or introduce artifacts. These results highlight ShaRP’s superior ability to manage structured
+artifacts and preserve fine details, outperforming both denoiser-based and diffusion model-based methods.
+Results with self-supervised MMSE Restoration operator. We further evaluate ShaRP’s per-
+formance using an restoration model, learned in a self-supervised manner, as introduced in (Gan et al.,
+2023b). In this setting, we compare ShaRP against two classical methods for CS-MRI reconstruction with-
+out groundtruth: TV (Block et al., 2007) and GRAPPA (Griswold et al., 2002) and a recent state-of-the-art
+self-supervised deep unrolling method: SPICER (Hu et al., 2024d). As shown in Table 2, even in scenarios
+where only incomplete measurements (8× subsampled measurement) are available, ShaRP can effectively
+apply a self-supervised trained restoration prior to various reconstruction tasks. ShaRP using self-supervised
+restoration prior even outperforms DPIR and DPS that use Gaussian denoisers trained using fully-sampled
+ground truth images (see Table 4 in the appendix). Note that given only undersampled measurements,
+training Gaussian denoisers is not feasible.
+4× Random
+6× Random
+Noise level
+σ = 0.005
+σ = 0.010
+σ = 0.015
+σ = 0.005
+σ = 0.010
+σ = 0.015
+Metrics
+PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM
+PnP-ADMM 28.83
+0.842
+28.39
+0.816
+27.70
+0.786
+25.59
+0.776
+25.19
+0.740
+24.93
+0.728
+ADMM-TV
+28.14
+0.866
+28.06
+0.863
+27.96
+0.859
+24.55
+0.782
+24.33
+0.750
+24.28
+0.736
+GRAPPA
+28.09
+0.792
+25.39
+0.699
+23.94
+0.649
+25.67
+0.737
+23.72
+0.646
+22.51
+0.595
+SPICER
+31.87 0.901
+31.67 0.889
+31.50 0.887
+30.18
+0.871
+30.05
+0.863
+30.01
+0.860
+ShaRPself
+33.87 0.909 33.64 0.900 33.21 0.892 30.87 0.899 30.36 0.890 30.21 0.875
+Table 2: PSNR (dB) and SSIM values for ShaRP with a self-supervised pre-trained restoration operator,
+compared to several baselines for CS-MRI with random undersampling masks at rates of 4 and 6 on the
+fastMRI dataset.
+The best and second best results are highlighted.
+For reference, the highlighted row
+presents a PnP method using a Gaussian denoiser, which requires fully sampled data for training. Note the
+excellent performance of ShaRP even using priors trained without fully-sampled ground-truth data.
+8
+
+--- PAGE 9 ---
+Figure 3: Visual comparison of ShaRP with baseline methods on CS-MRI. The top row shows results for a
+4× random mask with noise σ = 0.005, and the bottom row for a 6× random mask with noise σ = 0.015.
+PSNR and SSIM values are in the top-left corner of each image. Error maps and zoomed-in areas highlight
+differences. Notably, ShaRP with stochastic priors outperforms state-of-the-art methods using denoiser and
+diffusion model priors.
+5.2
+Single Image Super Resolution (SISR)
+The measurement operator in SISR can be written as A = SK, where K represents convolution with the
+blur kernel, and S performs standard d-fold down-sampling. In our experiments, we use two Gaussian blur
+kernels k , each with distinct standard deviations (1.25 and 1.5), and with down-sampling factor of 2. Both
+noisy and noise-free cases are considered to evaluate the noisy robustness of ShaRP. We randomly selected
+100 images from the ImageNet test set, as provided in DiffPIR1.
+Ensemble of Restoration Priors for Image Deblurring. Following the approach used to train
+our CS-MRI restoration prior, we decompose the original deblurring task represented by the Gaussian blur
+operator K into convex combinations of the original task and the identity mapping I. This results in a new
+degradation operator defined as Hα = (1 −α)I + αK, where α controls the degradation level. By varying α,
+we generate multiple degradation operators, allowing us to train the restoration network R to handle all these
+operators. This training enables R to function as an ensemble of MMSE restoration operators, expressed as
+R(s, Hα) = E[x | s, Hα], where s is the degraded image and x is the original image. The original deblurring
+operator K corresponds to convolution with a Gaussian blur kernel of size 31 × 31 and standard deviation
+3. More details on the deblurring restoration network training are in Section B.2 of the Appendix.
+Baselines. We compared ShaRP with several baseline methods, including DPIR (Zhang et al., 2022),
+DPS (Chung et al., 2023), DDNM (Wang et al., 2023), and DiffPIR (Zhu et al., 2023). DPIR represents the
+state-of-the-art (SOTA) PnP method that uses pre-trained denoisers as priors to address SISR. In contrast,
+DPS, DDNM, and DiffPIR use different sampling strategies to leverage pre-trained unconditional diffusion
+1https://github.com/yuanzhi-zhu/DiffPIR/tree/main/testsets
+9
+
+--- PAGE 10 ---
+Figure 4: Visual comparison of ShaRP with several well-known methods on 2× SISR. The top row shows
+results for SISR with gaussian blur kernel with σ = 1.25, while the bottom row shows results for SISR with
+gaussian blur kernel with σ = 1.5. The quantities in the top-left corner of each image provide PSNR and
+SSIM values for each method. The squares at the bottom of each image visualize the zoomed area in the
+image.
+models for solving SISR. More baseline details can be found in Section B.2 of the Appendix.
+Results on SISR with deblurring prior. Figure 4 shows the visual reconstruction results for two
+settings with different blur kernels. As demonstrated, ShaRP successfully recovers most features and main-
+tains high data consistency with the available measurements. Table 3 provides a quantitative comparison
+of ShaRP against other baseline methods, evaluated across various blur kernels and noise levels. ShaRP
+achieves the highest PSNR and SSIM values but ranks second in perceptual performance (LPIPS). This is
+consistent with the SOTA perceptual performance of DMs on SISR. However, note how the use of a deblur-
+ring prior within ShaRP enables it to recover fine details, ensuring overall competitiveness of the perceptual
+quality of the ShaRP solutions.
+Noise level
+Noiseless
+σ = 0.01
+Noiseless
+σ = 0.01
+Metrics
+PSNR SSIM LPIPS PSNR SSIM LPIPS PSNR SSIM LPIPS PSNR SSIM LPIPS
+DPIR
+28.10
+0.809
+0.305
+28.05
+0.807
+0.308
+27.90
+0.803
+0.314
+27.87
+0.800
+0.314
+DDNM
+27.53
+0.786
+0.240
+27.49
+0.784
+0.246
+27.02
+0.764
+0.264
+27.01
+0.763
+0.267
+DPS
+24.68
+0.661
+0.395
+24.60
+0.657
+0.399
+24.50
+0.657
+0.403
+24.44
+0.655
+0.406
+DiffPIR
+28.92
+0.852 0.152 28.63
+0.839 0.169 28.59
+0.834 0.172 28.02
+0.819 0.185
+DRP
+29.28
+0.868
+0.207
+28.87
+0.848
+0.248
+28.24
+0.836
+0.235
+28.01
+0.822
+0.278
+ShaRP
+30.09 0.891 0.179 29.03 0.852 0.223 29.28 0.872 0.209 28.06 0.821 0.268
+Table 3: Quantitative comparison of ShaRP with several baselines for SISR based on two different blur kernels
+on ImageNet dataset. The best and second best results are highlighted. Notably, ShaRP outperforms SOTA
+methods based on denoisers and diffusion models.
+10
+
+--- PAGE 11 ---
+6
+Conclusion
+The work presented in this paper proposes a new ShaRP method for solving imaging inverse problems by
+using pre-trained restoration network as a prior, presents its theoretical analysis, and applies the method to
+two well-known inverse problems. Unlike previous approaches that relied on Gaussian denoisers or a single
+restoration prior, our method uses a set of restoration priors, each corresponding to different degradation
+settings. The numerical validation shows that ShaRP benefits from stochastically using multiple degradation
+priors, leading to better results. A key conclusion is the potential effectiveness of exploring priors beyond
+those defined by traditional Gaussian denoisers and a specific restoration operator.
+Ethics Statement
+To the best of our knowledge this work does not give rise to any significant ethical concerns.
+Acknowledgments
+The authors extend their sincere gratitude to Regev Cohen and Ashok Popat for their valuable feedback.
+This research was supported by NSF CCF-2043134. We also thank Google for their generous contribution.
+References
+A. Aali, G. Daras, B. Levac, S. Kumar, Al. G Dimakis, and J. I Tamir.
+Ambient diffusion posterior
+sampling: Solving inverse problems with diffusion models trained on corrupted data.
+arXiv preprint
+arXiv:2403.08728, 2024.
+R. Ahmad, C. A. Bouman, G. T. Buzzard, S. Chan, S. Liu, E. T. Reehorst, and P. Schniter. Plug-and-play
+methods for magnetic resonance imaging: Using denoisers for image recovery. IEEE Sig. Process. Mag.,
+37(1):105–116, 2020.
+Y. U. Al¸calar and M. Ak¸cakaya. Zero-shot adaptation for approximate posterior sampling of diffusion models
+in inverse problems. arXiv preprint arXiv:2407.11288, 2024.
+W. Bai, S. Chen, W. Chen, and H. Sun.
+Blind inversion using latent diffusion priors.
+arXiv preprint
+arXiv:2407.01027, 2024.
+D. P. Bertsekas. Incremental proximal methods for large scale convex optimization. Math. Program. Ser. B,
+129:163–195, 2011.
+K. T. Block, M. Uecker, and J. Frahm.
+Undersampled radial MRI with multiple coils. iterative image
+reconstruction using a total variation constraint. Magn. Reson. Med., 2007.
+A. Bora, A. Jalal, E. Price, and A. G. Dimakis. Compressed sensing using generative priors. In Int. Conf.
+Mach. Learn., pp. 537–546, August 2017.
+G. T. Buzzard, S. H. Chan, S. Sreehari, and C. A. Bouman. Plug-and-play unplugged: Optimization free
+reconstruction using consensus equilibrium. SIAM J. Imaging Sci., 11(3):2001–2020, Sep. 2018.
+S. H. Chan, X. Wang, and O. A. Elgendy. Plug-and-play ADMM for image restoration: Fixed-point conver-
+gence and applications. IEEE Trans. Comp. Imag., 3(1):84–98, Mar. 2017.
+D. Chen, J. Tachella, and M. Davies.
+Robust equivariant imaging: a fully unsupervised framework for
+learning to image from noisy and partial measurements. In Proc. IEEE Conf. Comput. Vis. and Pattern
+Recognit. (CVPR), 2022.
+11
+
+--- PAGE 12 ---
+H. Chen, Y. Zhang, M. K. Kalra, F. Lin, Y. Chen, P. Liao, J. Zhou, and G. Wang. Low-dose CT with a
+residual encoder-decoder convolutional neural network. IEEE Trans. Med. Imag., 36(12):2524–2535, Dec.
+2017.
+H. Chung, J. Kim, M. T. Mccann, M. L. K., and J. C. Ye. Diffusion posterior sampling for general noisy
+inverse problems. In Int. Conf. on Learn. Represent., 2023.
+H. Chung, S. Lee, and J. C. Ye. Decomposed diffusion sampler for accelerating large-scale inverse problems.
+In Proc. Int. Conf. on Learn. Represent. (ICLR), 2024.
+R. Cohen, Y. Blau, D. Freedman, and E. Rivlin. It has potential: Gradient-driven denoisers for convergent
+solutions to inverse problems. In Proc. Adv. Neural Inf. Process. Syst. 34, 2021a.
+R. Cohen, M. Elad, and P. Milanfar. Regularization by denoising via fixed-point projection (red-pro). SIAM
+Journal on Imaging Sciences, 14(3):1374–1406, 2021b.
+G.s Daras, K. Shah, Y. Dagan, A. Gollakota, A. Dimakis, and A. Klivans. Ambient diffusion: Learning clean
+distributions from corrupted data. In Proc. Adv. Neural Inf. Process. Syst., 2023.
+M. Delbracio and P. Milanfar. Inversion by direct iteration: An alternative to denoising diffusion for image
+restoration. Trans. on Mach. Learn. Research, 2023. ISSN 2835-8856.
+M. Delbracio, H. Talebei, and P. Milanfar. Projected distribution loss for image enhancement. In 2021 Int.
+Conf. on Comput. Photography (ICCP), pp. 1–12, 2021.
+Y. Demidovich, G. Malinovsky, I. Sokolov, and P. Richtarik. A guide through the zoo of biased SGD. In
+Proc. Adv. Neural Inf. Process. Syst., 2023.
+W. Dong, P. Wang, W. Yin, G. Shi, F. Wu, and X. Lu. Denoising prior driven deep neural network for
+image restoration. IEEE Trans. Pattern Anal. Mach. Intell., 41(10):2305–2318, Oct 2019.
+B. Efron. Tweedie’s formula and selection bias. J. Amer. Statistical Assoc., 106(496):1602–1614, 2011.
+Z. Fang, S. Buchanan, and J. Sulam. What’s in a prior? Learned proximal networks for inverse problems.
+Proc. Int. Conf. on Learn. Represent. (ICLR), 2024.
+B. T Feng, J. Smith, M. Rubinstein, H. Chang, K. L Bouman, and W. Freeman. Score-based diffusion models
+as principled priors for inverse imaging. In Proc. IEEE Int. Conf. Comp. Vis. (ICCV), pp. 10520–10531,
+2023.
+W. Gan, S. Shoushtari, Y. Hu, J. Liu, H. An, and U. S. Kamilov. Block coordinate plug-and-play methods
+for blind inverse problems. In Proc. Adv. Neural Inf. Process. Syst., 2023a.
+W. Gan, C. Ying, P. E. Boroojeni, T. Wang, C. Eldeniz, Y. Hu, J. Liu, Y. Chen, H. An, and U. S Kamilov.
+Self-supervised deep equilibrium models with theoretical guarantees and applications to mri reconstruction.
+IEEE Trans. Comp. Imag., 2023b.
+S. Ghadimi and G. Lan. Accelerated gradient methods for nonconvex nonlinear and stochastic programming.
+Math. Program. Ser. A, 156(1):59–99, Mar. 2016.
+D. Gilton, G. Ongie, and R. Willett. Deep equilibrium architectures for inverse problems in imaging. IEEE
+Trans. Comput. Imag., 7:1123–1133, 2021a.
+D. Gilton, G. Ongie, and R. Willett.
+Model adaptation for inverse problems in imaging.
+IEEE Trans.
+Comput. Imag., 7:661–674, July 2021b.
+M. A. Griswold, P. M. Jakob, R. M. Heidemann, M. Nittka, V. Jellus, J. Wang, B. Kiefer, and A. Haase.
+Generalized autocalibrating partially parallel acquisitions (GRAPPA).
+Magn. Reson. in Med., 47(6):
+1202–1210, 2002.
+12
+
+--- PAGE 13 ---
+A. Hauptmann, F. Lucka, M. Betcke, N. Huynh, J. Adler, B. Cox, P. Beard, S. Ourselin, and S. Arridge.
+Model-based learning for accelerated, limited-view 3-D photoacoustic tomography. IEEE Trans. Med.
+Imag., 37(6):1382–1393, 2018.
+J. Ho, A. Jain, and P. Abbeel. Denoising diffusion probabilistic models. Proc. Adv. Neural Inf. Process.
+Syst., 33:6840–6851, 2020.
+J. Hu, W. Gan, Z. Sun, H. An, and U. Kamilov. A plug-and-play image registration network. In Proc. Int.
+Conf. on Learn. Represent. (ICLR), 2024a.
+J. Hu, B. Song, X. Xu, L. Shen, and J. A Fessler. Learning image priors through patch-based diffusion
+models for solving inverse problems. arXiv preprint arXiv:2406.02462, 2024b.
+Y. Hu, J. Liu, X. Xu, and U. S Kamilov. Monotonically convergent regularization by denoising. In Int.
+Conf. on Image Processing (ICIP), pp. 426–430, 2022.
+Y. Hu, M. Delbracio, P. Milanfar, and U. Kamilov. A Restoration Network as an Implicit prior. In Proc.
+Int. Conf. on Learn. Represent. (ICLR), 2024c.
+Y. Hu, W. Gan, C. Ying, T. Wang, C. Eldeniz, J. Liu, Y. Chen, H. An, and U. S Kamilov. Spicer: Self-
+supervised learning for mri with automatic coil sensitivity estimation and reconstruction. Magn. Reson.
+Med., 2024d.
+S. Hurault, A. Leclaire, and N. Papadakis. Gradient step denoiser for convergent plug-and-play. In Proc.
+Int. Conf. on Learn. Represent. (ICLR), Kigali, Rwanda, May 1-5, 2022a.
+S. Hurault, A. Leclaire, and N. Papadakis. Proximal denoiser for convergent plug-and-play optimization with
+nonconvex regularization. In Int. Conf. Mach. Learn., pp. 9483–9505, Kigali, Rwanda, 2022b. PMLR.
+K. H. Jin, M. T. McCann, E. Froustey, and M. Unser.
+Deep convolutional neural network for inverse
+problems in imaging. IEEE Trans. Image Process., 26(9):4509–4522, Sep. 2017.
+Z. Kadkhodaie and E. P. Simoncelli. Stochastic solutions for linear inverse problems using the prior implicit
+in a denoiser. In Proc. Adv.Neural Inf. Process. Syst. 34, pp. 13242–13254, December 6-14, 2021.
+U. S. Kamilov, H. Mansour, and B. Wohlberg. A plug-and-play priors approach for solving nonlinear imaging
+inverse problems. IEEE Signal. Proc. Let., 24(12):1872–1876, Dec. 2017.
+U. S. Kamilov, C. A. Bouman, G. T. Buzzard, and B. Wohlberg. Plug-and-play methods for integrating
+physical and learned models in computational imaging. IEEE Signal Process. Mag., 40(1):85–97, January
+2023.
+E. Kang, J. Min, and J. C. Ye. A deep convolutional neural network using directional wavelets for low-dose
+x-ray CT reconstruction. Med. Phys., 44(10):e360–e375, 2017.
+R. Laumont, V. De Bortoli, A. Almansa, J. Delon, A. Durmus, and M. Pereyra. Bayesian imaging using
+plug & play priors: When Langevin meets Tweedie. SIAM J. Imaging Sci., 15(2):701–737, 2022.
+J. Liang, J. Cao, G. Sun, K. Zhang, L. Van G., and R. Timofte. Swinir: Image restoration using swin
+transformer. In Proc. IEEE Int. Conf. Comp. Vis. (ICCV), pp. 1833–1844, 2021.
+G. Liu, A. Vahdat, D. Huang, E. A Theodorou, W. Nie, and A. Anandkumar.
+I2sb: image-to-image
+schr¨odinger bridge. In Proc. Int. Conf. Machine Learning (ICML), pp. 22042–22062, 2023.
+J. Liu, Y. Sun, C. Eldeniz, W. Gan, H. An, and U. S. Kamilov. RARE: Image reconstruction using deep
+priors learned without ground truth. IEEE J. Sel. Topics Signal Process., 14(6):1088–1099, Oct. 2020.
+13
+
+--- PAGE 14 ---
+J. Liu, S. Asif, B. Wohlberg, and U. S. Kamilov.
+Recovery analysis for plug-and-play priors using the
+restricted eigenvalue condition. In Proc. Adv. Neural Inf. Process. Syst. 34, pp. 5921–5933, December
+6-14, 2021.
+J. Liu, X. Xu, W. Gan, S. Shoushtari, and U. S. Kamilov. Online deep equilibrium learning for regularization
+by denoising. In Proc. Adv. Neural Inf. Process. Syst., 2022.
+M. T. McCann, K. H. Jin, and M. Unser. Convolutional neural networks for inverse problems in imaging:
+A review. IEEE Signal Process. Mag., 34(6):85–95, 2017.
+T. Meinhardt, M. Moeller, C. Hazirbas, and D. Cremers. Learning proximal operators: Using denoising
+networks for regularizing inverse imaging problems. In Proc. IEEE Int. Conf. Comp. Vis., pp. 1799–1808,
+Venice, Italy, Oct. 22-29, 2017.
+C. Metzler, P. Schniter, A. Veeraraghavan, and R. Baraniuk. prDeep: Robust phase retrieval with a flexible
+deep network. In Proc. 36th Int. Conf. Mach. Learn., pp. 3501–3510, Jul. 10–15 2018.
+C. Millard and M. Chiew. A theoretical framework for self-supervised mr image reconstruction using sub-
+sampling via variable density noisier2noise. IEEE Trans. Comp. Imag., 2023.
+V. Monga, Y. Li, and Y. C. Eldar. Algorithm unrolling: Interpretable, efficient deep learning for signal and
+image processing. IEEE Signal Process. Mag., 38(2):18–44, March 2021.
+Y. Nesterov. Introductory Lectures on Convex Optimization: A Basic Course. Kluwer Academic Publishers,
+2004.
+G. Ongie, A. Jalal, C. A. Metzler, R. G. Baraniuk, A. G. Dimakis, and R. Willett. Deep learning techniques
+for inverse problems in imaging. IEEE J. Sel. Areas Inf. Theory, 1(1):39–56, May 2020.
+E. T. Reehorst and P. Schniter. Regularization by denoising: Clarifications and new interpretations. IEEE
+Trans. Comput. Imag., 5(1):52–67, March 2019.
+M. Renaud, J. Liu, V. D. Bortoli, A. Almansa, and U. Kamilov. Plug-and-play posterior sampling under
+mismatched measurement and prior models. In Proc. Int. Conf. on Learn. Represent. (ICLR), 2024a.
+M. Renaud, J. Prost, A. Leclaire, and N. Papadakis.
+Plug-and-play image restoration with stochastic
+denoising regularization. In Int. Conf. Machine Learning (ICML), 2024b.
+H. Robbins. An empirical bayes approach to statistics. In Proc. 3rd Berkeley Symp. Math. Statist. Probab.,
+1956, volume 1, pp. 157–163, 1956.
+Y. Romano, M. Elad, and P. Milanfar. The little engine that could: Regularization by denoising (RED).
+SIAM J. Imaging Sci., 10(4):1804–1844, 2017.
+L. Rout, Y. Chen, A. Kumar, C. Caramanis, S. Shakkottai, and W. Chu. Beyond first-order tweedie: Solving
+inverse problems using latent diffusion. In Proc. IEEE Conf. Comput. Vis. and Pattern Recognit. (CVPR),
+pp. 9472–9481, 2024.
+E. K. Ryu, J. Liu, S. Wang, X. Chen, Z. Wang, and W. Yin. Plug-and-play methods provably converge with
+properly trained denoisers. In Proc. Int. Conf. Machine Learning (ICML), volume 97, pp. 5546–5557,
+2019.
+B. Song, S. M. Kwon, Z. Zhang, X. Hu, Q. Qu, and L. Shen. Solving inverse problems with latent diffusion
+models via hard data consistency. In Proc. Int. Conf. on Learn. Represent. (ICLR), 2024.
+Y. Song, Jascha S., Diederik P K., Abhishek K., Stefano E., and Ben P. Score-based generative modeling
+through stochastic differential equations. In Proc. Int. Conf. on Learn. Represent. (ICLR), 2021.
+14
+
+--- PAGE 15 ---
+A. Sriram, J. Zbontar, T. Murrell, A. Defazio, C. L. Zitnick, N. Yakubova, F. Knoll, and P. M. Johnson.
+End-to-end variational networks for accelerated MRI reconstruction. arXiv, 2004.06688, 2020.
+Y. Sun, B. Wohlberg, and U. S. Kamilov. An online plug-and-play algorithm for regularized image recon-
+struction. IEEE Trans. Comput. Imag., 5(3):395–408, September 2019.
+Y. Sun, S. Xu, Y. Li, L. Tian, B. Wohlberg, and U. S. Kamilov. Regularized Fourier ptychography using an
+online plug-and-play algorithm. In Proc. IEEE Int. Conf. Acoustics, Speech and Signal Process. (ICASSP),
+pp. 7665–7669, Brighton, UK, May 12-17, 2019.
+Y. Sun, Z. Wu, B. Wohlberg, and U. S. Kamilov. Scalable plug-and-play ADMM with convergence guarantees.
+IEEE Trans. Comput. Imag., 7:849–863, July 2021.
+Yu Sun, Zihui Wu, Yifan Chen, Berthy T Feng, and Katherine L Bouman. Provable probabilistic imaging
+using score-based generative priors. IEEE Trans. Comp. Imag., 2024.
+J. Tachella, C. Dongdong, and M. Davies. Unsupervised learning from incomplete measurements for inverse
+problems. In Proc. Adv. Neural Inf. Process. Syst., pp. 4983–4995, 2022.
+A. M. Teodoro, J. M. Bioucas-Dias, and M. A. T. Figueiredo. A convergent image fusion algorithm using
+scene-adapted Gaussian-mixture-based denoising. IEEE Trans. Image Process., 28(1):451–463, January
+2019.
+M. Terris, T. Moreau, N. Pustelnik, and J. Tachella. Equivariant plug-and-play image reconstruction. In
+Proc. IEEE Conf. Comput. Vis. and Pattern Recognit. (CVPR), pp. 25255–25264, 2024.
+T. Tirer and R. Giryes. Image restoration by iterative denoising and backward projections. IEEE Trans.
+Image Process., 28(3):1220–1234, Mar. 2019.
+M. Uecker, P. Lai, M. J. Murphy, P. Virtue, M. Elad, J. M. Pauly, S. S. Vasanawala, and M. Lustig.
+ESPIRiT—an eigenvalue approach to autocalibrating parallel MRI: where SENSE meets GRAPPA. Magn.
+Reson. Med., 71(3):990–1001, 2014.
+S. V. Venkatakrishnan, C. A. Bouman, and B. Wohlberg. Plug-and-play priors for model based reconstruc-
+tion. In Proc. IEEE Global Conf. Signal Process. and Inf. Process., pp. 945–948, Dec. 3-5, 2013.
+S. Wang, Z. Su, L. Ying, X. Peng, S. Zhu, F. Liang, D. Feng, and D. Liang. Accelerating magnetic resonance
+imaging via deep learning. In Proc. Int. Symp. Biomedical Imaging (ISBI), pp. 514–517, April 2016. doi:
+10.1109/ISBI.2016.7493320.
+Y. Wang, J. Yu, and J. Zhang. Zero-shot image restoration using denoising diffusion null-space model. In
+Proc. Int. Conf. on Learn. Represent. (ICLR), 2023.
+K. Wei, A. Aviles-Rivero, J. Liang, Y. Fu, C.-B. Sch¨onlieb, and H. Huang.
+Tuning-free plug-and-play
+proximal algorithm for inverse imaging problems. In Int. Conf. Machine Learning (ICML), 2020.
+B. Wen, S. Ravishankar, Z. Zhao, R. Giryes, and J. C. Ye. Physics-driven machine learning for computational
+imaging. IEEE Signal Process. Mag., 40(1):28–30, 2023.
+Z. Wu, Y. Sun, Y. Chen, B. Zhang, Y. Yue, and K. L Bouman. Principled probabilistic imaging using
+diffusion models as plug-and-play priors. arXiv preprint arXiv:2405.18782, 2024.
+X. Xu, Y. Sun, J. Liu, B. Wohlberg, and U. S. Kamilov. Provable convergence of plug-and-play priors with
+mmse denoisers. IEEE Signal Process. Lett., 27:1280–1284, 2020.
+B. Yaman, S. A. H. Hosseini, S. Moeller, J. Ellermann, K. U˘gurbil, and M. Ak¸cakaya.
+Self-supervised
+learning of physics-guided reconstruction neural networks without fully sampled reference data. Magn.
+Reson. Med., 84(6):3172–3191, Jul. 2020.
+15
+
+--- PAGE 16 ---
+J. Zhang and B. Ghanem. ISTA-Net: Interpretable optimization-inspired deep network for image compressive
+sensing. In Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), pp. 1828–1837, 2018.
+K. Zhang, W. Zuo, S. Gu, and L. Zhang. Learning deep CNN denoiser prior for image restoration. In Proc.
+IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), pp. 3929–3938, July 21-26, 2017.
+K. Zhang, W. Zuo, and L. Zhang. Deep plug-and-play super-resolution for arbitrary blur kernels. In Proc.
+IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), pp. 1671–1681, Long Beach, CA, USA, June 16-20,
+2019.
+K. 
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (72739 total chars) ...]
+
+solve general
+inverse problems. We specifically use the pre-trained diffusion model from DiffPIR. We also compared with
+method that also use the deep restoration prior to solve general inverse problem: DRP (Hu et al., 2024c).
+For DRP, we utilize the same pre-trained deblurring network as in ShaRP. However, instead of employing a
+set of degradation priors, DRP uses a single fixed prior. For a fair comparison, we selected the optimal fixed
+prior—defined by a fixed α based on PSNR performance on the validation set, and applied it accordingly.
+For all baselines, we fine-tuned their parameters to maximize PSNR performance. Notably, the diffusion
+model backbone for all diffusion-based baselines was trained on the same dataset used to train our restoration
+prior.
+4https://github.com/NVlabs/I2SB
+22
+
+--- PAGE 23 ---
+C
+Additional results for CS-MRI
+C.1
+Performance of ShaRP for random subsampling setting
+Due to space constraints, we present only the quantitative performance for the uniform subsampling setting
+in the main paper. In this section, we further evaluate ShaRP’s performance on random subsampling setting,
+with two sub-sampling rates (4× and 6×), and three noise levels (σ = 0.005, 0.01, and 0.015).
+Table 4 provides a quantitative comparison of reconstruction performance across different acceleration
+factors and noise levels using a uniform sub-sampling mask.
+In all configurations, ShaRP consistently
+outperforms the baseline methods.
+The use of a set of restoration operators clearly enhances ShaRP’s
+performance, highlighting the effectiveness of employing multiple operators to maximize the regularization
+information provided by the restoration model. Figure 6 presents visual reconstructions for two test scenarios,
+where ShaRP accurately recovers fine brain details, particularly in the zoomed-in regions, while baseline
+methods tend to oversmooth or introduce artifacts.
+These results highlight ShaRP’s superior ability to
+manage structured artifacts and preserve fine details, outperforming both denoiser-based and diffusion model-
+based methods.
+Figure 6: Visual comparison of ShaRP with baseline methods on CS-MRI for 6× random sampling mask
+with noise σ = 0.015. PSNR and SSIM values are in the top-left corner of each image. Error maps and
+zoomed-in areas highlight differences. Notably, ShaRP with stochastic priors outperforms state-of-the-art
+methods using denoiser and diffusion model priors.
+23
+
+--- PAGE 24 ---
+4× Random
+6× Random
+Noise level
+σ = 0.005
+σ = 0.010
+σ = 0.015
+σ = 0.005
+σ = 0.010
+σ = 0.015
+Metrics
+PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM
+Zero-filled
+25.83
+0.815
+25.81
+0.812
+25.76
+0.807
+22.68
+0.724
+22.67
+0.722
+22.67
+0.719
+TV
+28.14
+0.866
+28.06
+0.863
+27.96
+0.859
+24.55
+0.782
+24.33
+0.750
+24.28
+0.736
+PnP-FISTA
+29.31
+0.863
+28.40
+0.817
+27.49
+0.799
+26.01
+0.797
+25.63
+0.756
+24.94
+0.717
+PnP-ADMM 28.83
+0.842
+28.39
+0.816
+27.70
+0.786
+25.59
+0.776
+25.19
+0.740
+24.93
+0.728
+DRP
+29.97
+0.880
+29.37
+0.839
+28.31
+0.794
+26.98
+0.866
+26.78
+0.853
+26.49
+0.821
+DPS
+31.72
+0.874
+30.45
+0.857
+29.50
+0.843
+30.32
+0.856
+29.36
+0.824
+27.99
+0.810
+DDS
+32.41
+0.910
+32.37
+0.906
+32.25
+0.901
+30.59
+0.876
+30.35
+0.874
+30.31
+0.879
+ShaRP
+34.66 0.949 33.57 0.920 33.18 0.931 31.53 0.924 31.46 0.918 31.45 0.914
+Table 4: Quantitative comparison of ShaRP with several baselines for CS-MRI using random masks at
+undersampling rates of 4 and 6 on fastMRI dataset.
+The best and second best results are highlighted.
+Notably, ShaRP outperforms SOTA methods based on denoisers and diffusion models.
+24
+
+--- PAGE 25 ---
+C.2
+Performance of additional baseline methods on matched and mismatched
+settings
+In this section, we highlight an important observation: pre-trained restoration networks typically exhibit
+poor generalization to mismatched settings. We chose two commonly used methods (SwinIR (Liang et al.,
+2021) and E2E-VarNet (Sriram et al., 2020)) for the specific setting of CS-MRI. We trained them on the same
+8× uniform subsampling setting as our restoration prior and directly applied them to solve both matched
+and mismatched problems, as ShaRP did. As shown in the Table 5, the baseline method’s performance drops
+significantly under mismatched conditions, whereas ShaRP maintains stable performance and convergence
+guarantees. This demonstrates ShaRP’s ability to adapt pre-trained restoration models as priors and use it
+to solve problems under mismatched settings. As shown in the Figure 7, due to the mismatched settings,
+the two baseline methods suffer from over-smoothing, lack important details, and exhibit artifacts, whereas
+ShaRP still provides high-quality reconstruction performance. This indicates that ShaRP can balance data
+fidelity and the artifact removal capabilities of the prior model, leading to an artifact-free reconstruction
+that preserves important details.
+Settings
+4× Uniform
+4× Random
+6× Uniform
+6× Random
+8× Uniform
+Metrics
+PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM PSNR SSIM
+SwinIR
+24.78
+0.849
+25.09
+0.841
+29.55
+0.907
+27.98
+0.819 29.37
+0.898
+E2E-VarNet 35.40
+0.957
+33.48
+0.945
+32.79
+0.936
+31.02
+0.913 32.59 0.919
+ShaRP
+37.59 0.963 34.66 0.949 33.42 0.940 31.53 0.924 32.37
+0.907
+Table 5: Quantitative comparison of ShaRP with task-specific baselines trained on the 8× uniform mask.
+Baselines perform well in matched settings (highlighted in the table) but show a significant drop under mis-
+matched conditions. In contrast, ShaRP remains robust, handling both matched and mismatched scenarios
+effectively.
+25
+
+--- PAGE 26 ---
+Figure 7: Visual comparison of ShaRP with task-specific baseline methods on CS-MRI for 6× random
+sampling mask with noise σ = 0.015. PSNR and SSIM values are in the top-left corner of each image.
+Error maps and zoomed-in areas highlight differences. Notably, ShaRP with stochastic priors outperforms
+state-of-the-art methods using denoiser and diffusion model priors.
+26
+
+--- PAGE 27 ---
+D
+Additional visual results for SISR
+In this section, we present additional visual results to numerical comparisons for the SISR task.
+D.1
+Additional visual results against baselines
+As illustrated in Figure 8 and Figure 9, ShaRP outperforms all baseline approaches under both blur kernel
+settings, achieving higher PSNR and SSIM values. Moreover, we maintain superior data consistency with
+the measurements while achieving enhanced perceptual quality. The use of an ensemble of deblurring pri-
+ors enables our method to recover fine details at varying corruption levels, contributing to the improved
+performance.
+Figure 8: Visual comparison of ShaRP with several well-known methods on 2× SISR with gaussian blur
+kernel with σ = 1.5. The quantities in the top-left corner of each image provide PSNR and SSIM values for
+each method. The squares at the bottom of each image visualize the zoomed area in the image.
+27
+
+--- PAGE 28 ---
+Figure 9: Visual comparison of ShaRP with several well-known methods on 2× SISR with gaussian blur
+kernel with σ = 1.5. The quantities in the top-left corner of each image provide PSNR and SSIM values for
+each method. The squares at the bottom of each image visualize the zoomed area in the image.
+28
+
+--- PAGE 29 ---
+D.2
+Additional visual results against DRP
+To further emphasize the necessity and advantages of using an ensemble of deblurring priors, as opposed to
+a fixed prior like in DRP (Hu et al., 2024c), we provide additional visual comparison results. As shown in
+Figure 10, ShaRP consistently recovers finer details, resulting in improved PSNR and SSIM scores, along
+with enhanced perceptual performance.
+Figure 10: Visual comparison of ShaRP with DRP on 2× SISR with gaussian blur kernel with σ = 1.5. The
+quantities in the bottom-left corner of each image provide PSNR and SSIM values for each method. The
+squares at the bottom of each image visualize the zoomed area in the image.
+29

@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 2:
+
+1. Proposed method (Zatom-2 (joint QM9+MP20)) per-seed outcomes: [5.36, 4.29, 5.51, 4.60, 4.84]
+   - Recomputed from 5 seeds: mean = 4.92, unbiased SD (ddof=1) = 0.51, 95% Student-t CI (df=4, t_0.975=2.776) = [4.28, 5.56]
+   - Reported in Table S1:    mean = 4.92, SD = 0.51, 95% CI = [6.32, 6.60]
+   - Reported in Table 2:    value = 4.92 (numerical difference Table S1 minus Table 2 = +0.00)
+
+2. Baseline method (Crystalformer) per-seed outcomes: [3.93, 2.81, 3.27, 2.34, 3.15]
+   - Recomputed from 5 seeds: mean = 3.10, unbiased SD (ddof=1) = 0.59, 95% Student-t CI (df=4, t_0.975=2.776) = [2.37, 3.83]
+   - Reported in Table S1:    mean = 3.10, SD = 0.59, 95% CI = [2.37, 3.83]
+   - Reported in Table 2:    value = 3.1 (numerical difference Table S1 minus Table 2 = +0.00)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +1.82, SD of diffs = 0.40, paired t(4) = 10.06, two-sided p = 0.0005, Cohen's d_z = 4.50
+   - Reported in Table S1:    paired diff = +1.82 +/- 0.40, t(4) = 10.06, p = 0.0005, Cohen's d_z = 4.50
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 10.06: p = 0.0005

@@ -1,0 +1,774 @@
+{
+  "cite_counts": {
+    "grounded_in_input_body_or_tail": 81,
+    "forward_ref_only_in_main_text": 9,
+    "token_in_input_weak": 3,
+    "NOT_FOUND_IN_INPUT": 3
+  },
+  "records": [
+    {
+      "paper_id": "A_01_3GvThWswFd",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "O.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"impact\": \"major\"}, {\"point\": \"Theoretical justification for the student-support projection\", \"evidence\": \"Appendix O."
+    },
+    {
+      "paper_id": "B1_01_iclr2017",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "A.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.6",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "2 and Appendix A."
+    },
+    {
+      "paper_id": "A_03_1LQg9N8lly",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 4,
+      "specs": [
+        {
+          "spec": "F",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "G",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "H",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "I",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "4 and Appendices G\\u2013I provide an 8,573-failure taxonomy breakdown, agentic evaluations (Table 2, Figure 4), reasoning-effort sweeps (Figure 5, Table 10), frame-budget ablations (Table 11), and a 3-vendor judge audit showing Spearman rho"
+    },
+    {
+      "paper_id": "A_02_1YLDlrCVvr",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "F.4",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "G.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "5, Figure 4, and Appendix F."
+    },
+    {
+      "paper_id": "A_04_2FaHRono5T",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "L",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "3 (Holm-corrected paired cluster bootstraps), and Appendix L (Tables 26-27 showing position-swap consistency and B-side biases)\", \"impact\": \"moderate\"}], \"weaknesses\": [{\"point\": \"Fine-tuning experiments rely on a single optimization seed a"
+    },
+    {
+      "paper_id": "A_05_1MI7X0ZL2J",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "7B, 4B) and DeepSeek-R1-Distill-Qwen-7B (with additional scales deferred to the appendix) show that EOPSA improves safety and reasoning retention over full-token distillation and RL/SFT baselines while optimizing only ~2% of tokens and cutt"
+    },
+    {
+      "paper_id": "A_09_1GmrN1BNkD",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "20",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": " 3-4) derives similarity influence using an unnormalized dot product <phi(q), phi(x_k)> with a shared step size eta, whereas Appendix A."
+    },
+    {
+      "paper_id": "A_07_2ZouxEEncH",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 3,
+      "specs": [
+        {
+          "spec": "E",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "F.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "F.4",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "2 defines the generation head as G_\\\\theta: R^D -> R^d mapping z^{(m)} to an entire point cloud \\\\hat{X}^{(m)}, which mathematically outputs a single d-dimensional vector rather than a set of n^{(m)} points (despite Appendix E noting O(J \\\\"
+    },
+    {
+      "paper_id": "A_08_1mK4kKsUp1",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "B.1",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "D",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "1) and Appendices D\\u2013E prove almost-sure convergence of the simplex-constrained weights and prediction risk, showing limiting risk is bounded by the target-only risk and establishing an O(n_T^{-1/2}) convergence rate for the target weig"
+    },
+    {
+      "paper_id": "A_12_1tPlPKwyek",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": true,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "B.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C.8",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": " 8), and an unbiased stochastic gradient estimator (Appendix B."
+    },
+    {
+      "paper_id": "A_10_29Nu9jOmDL",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 4,
+      "specs": [
+        {
+          "spec": "H",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "I.8",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "J.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "K",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "4 explicitly distinguishes guarantees on the cached decomposition (Theorem 1) from those on the composed graph (Theorem 2), noting that Theorem 2 does not guarantee connectivity; Appendix K candidly lists limitations including lack of autom"
+    },
+    {
+      "paper_id": "A_11_339swmaY5N",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"impact\": \"major\"}, {\"point\": \"Clean, harness-agnostic proxy architecture\", \"evidence\": \"Appendix A describes deploying Opera as a model-endpoint proxy that requires no harness modifications, executes no commands/tests itself, and gracef"
+    },
+    {
+      "paper_id": "A_13_0X2ay3NW4Z",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": false,
+      "n_specs": 3,
+      "specs": [
+        {
+          "spec": "6",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "35%, while Appendix Tables 6-8 show competitive or state-of-the-art DTU TSDF mesh accuracy (0."
+    },
+    {
+      "paper_id": "A_15_0wxVjYBjTs",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 5,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "H",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "I",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "f",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "r",
+          "grounding": "token_in_input_weak"
+        }
+      ],
+      "sample_sent": "2 and Appendices A-B evaluate RANDOM-SWITCH (39% average), stall-restart controllers (Table 5), action-level MPC with k-times the model budget (53% average), true-simulator rollouts (+2 points over learned dynamics), Q-select at c=1 and c=k"
+    },
+    {
+      "paper_id": "A_16_2FrAxiYgNM",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "F",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "G",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "2 and Appendix G, desktop RL trains on 814 LibreOffice tasks and evaluates only on OSWorld's 117 LibreOffice tasks (no cross-app transfer); mobile RL discards level L4 and splits MobileGym's evaluation set itself into train (37 tasks) and h"
+    },
+    {
+      "paper_id": "A_14_1fzQJPPIsk",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 4,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "B.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C.4",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "D.1",
+          "grounding": "forward_ref_only_in_main_text"
+        }
+      ],
+      "sample_sent": "3, and Appendix B."
+    },
+    {
+      "paper_id": "A_17_0xAEaSaSpZ",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": true,
+      "n_specs": 6,
+      "specs": [
+        {
+          "spec": "A.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "B.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C.4",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "2 and Appendices A."
+    },
+    {
+      "paper_id": "A_18_29jmwOC9Gk",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "F",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": " Appendix F describes an O(k) memory-based judge that avoids this payload limit, but no accuracy/cost comparison between O(k) and O(1) is provided, leaving reproducibility dependent on one proprietary API (~$250 per judge run in Table 1)."
+    },
+    {
+      "paper_id": "A_19_1cYh01go7K",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": true,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"severity\": \"major\"}, {\"point\": \"Missing Stage-2 hyperparameters and sensitivity analyses\", \"evidence\": \"Equation (10) introduces weighting parameters lambda_s, lambda_m, numerical stability term epsilon, and subspace dimension k=128, bu"
+    },
+    {
+      "paper_id": "B1_02_iclr2017",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "6.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"evidence\": \"Section 4 and Appendix Section 6."
+    },
+    {
+      "paper_id": "A_20_1rjUGTgKvy",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": true,
+      "n_specs": 6,
+      "specs": [
+        {
+          "spec": "A.1.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.1.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.1.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.1.4",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.2.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "A.2.3",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": ") from log Z_N, mirroring grand canonical histogram reweighting; Figure 3 and Appendix A."
+    },
+    {
+      "paper_id": "B1_04_iclr2018",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": false,
+      "n_specs": 4,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "B",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "D",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "1 and Algorithm 1 formulate minibatch spectral loss minimization with an explicit linear orthogonalization layer computed via Cholesky/QR decomposition (verified in Appendix B), allowing forward-pass OOSE without recomputing graph eigenvect"
+    },
+    {
+      "paper_id": "B1_06_iclr2018",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "2, Section 4, and Appendix A define NN-SCM depth complexity, prove that inversion preserves complexity for Leaky ReLU networks (Lemma 1), characterize the invariant set (Lemma 2), prove one-hidden-layer identifiability (Lemma 3), and link m"
+    },
+    {
+      "paper_id": "B1_10_iclr2020",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": true,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "B",
+          "grounding": "forward_ref_only_in_main_text"
+        }
+      ],
+      "sample_sent": "\", \"severity\": \"major\"}, {\"point\": \"Missing experimental details, omitted appendices, and unclear MDP/capping protocol\", \"evidence\": \"Section 3."
+    },
+    {
+      "paper_id": "B2_01_3vxfFFP3q5",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "2",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "3",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"evidence\": \"Section 1 and Appendix 2 (Table 3) highlight that TAO provides 534."
+    },
+    {
+      "paper_id": "B2_03_7BQkXXM8Fy",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 3,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C",
+          "grounding": "forward_ref_only_in_main_text"
+        },
+        {
+          "spec": "f",
+          "grounding": "NOT_FOUND_IN_INPUT"
+        }
+      ],
+      "sample_sent": "2 does not ablate it against jump-step planning; likewise, Section 5 notes computational cost is substantial, and MCSS requires N candidate rollouts per step (Appendix A), but wall-clock latency, FLOPs, and sensitivity to N are not reported"
+    },
+    {
+      "paper_id": "B2_05_ybFRoGxZjs",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": true,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "o",
+          "grounding": "token_in_input_weak"
+        }
+      ],
+      "sample_sent": "\", \"severity\": \"major\"}, {\"point\": \"Referenced supplementary material and limitations discussion are absent\", \"evidence\": \"Sections 4, 5."
+    },
+    {
+      "paper_id": "B2_04_SZm3hxmksx",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 2,
+      "specs": [
+        {
+          "spec": "A.6",
+          "grounding": "NOT_FOUND_IN_INPUT"
+        },
+        {
+          "spec": "A.8",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"impact\": \"major\"}, {\"point\": \"Clear diagnostic analysis of OCR-related failure modes\", \"evidence\": \"Section 6 and Appendix A."
+    },
+    {
+      "paper_id": "B2_06_TqYjhJrp9m",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 3,
+      "specs": [
+        {
+          "spec": "F.1",
+          "grounding": "NOT_FOUND_IN_INPUT"
+        },
+        {
+          "spec": "F.2",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "G",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"severity\": \"major\"}, {\"point\": \"Experimental constraints disadvantage baseline models relative to Chronos\", \"evidence\": \"First, baselines are restricted to channel-independent (univariate) training to match Chronos (Section 4), even tho"
+    },
+    {
+      "paper_id": "B2_07_EjCrfVFZTx",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": false,
+      "n_specs": 3,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "D",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"impact\": \"moderate\"}, {\"point\": \"Practical RoPE position-offset mechanism for decoupled Gist prefixes\", \"evidence\": \"Appendix A details modifying Llama-2 to accept a position offset so Gist KV caches generated at the end of a prompt can"
+    },
+    {
+      "paper_id": "B2_08_aAxzDb0nlO",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": " 9) and Appendix A extend Clements et al."
+    },
+    {
+      "paper_id": "B2_09_G1n50BMqzm",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "B",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "1 replaces all documentary audio\\u2014including interviews, music, and SFX highlighted in Section 3\\u2014with single-voice TTS, and Appendix B (Table 12) shows the tuned LLM narration is over 3x longer than the ground truth (277 vs."
+    },
+    {
+      "paper_id": "C_01_2611_24999",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": false,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "A.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"severity\": \"major\"}, {\"point\": \"Potential circularity in synthetic AgentSociety generation and uncalibrated recall on rare actions\", \"evidence\": \"Appendix A."
+    },
+    {
+      "paper_id": "C_02_2611_25000",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 6,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "B",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "E",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "F",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "r",
+          "grounding": "token_in_input_weak"
+        }
+      ],
+      "sample_sent": "\", \"evidence\": \"Section 5 and Appendix B show that freezing $D_{A,t}^{(r)} = J_A(\\\\bar{\\\\theta}^{(r)})\\\\tau_t$ yields a $2\\\\lambda$-strongly convex objective in merge coefficients and an $O(Tk)$ VJP sketch."
+    },
+    {
+      "paper_id": "C_03_2611_25001",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": false,
+      "n_specs": 5,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "B",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "C",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "E",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "F",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "5 and Appendix B (Tables 5 and 7) demonstrate that EGS-TSSA's GFI support S removes DFC's proposal gains outside S; Section 4."
+    },
+    {
+      "paper_id": "C_04_2611_26510",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": true,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "A",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "3 describe the inner and outer loops qualitatively ('decides how to guide the teacher', 'judges valuable for training', 'repeats trials as needed') without formalizing task-subset assignment, skill-retention/pruning rules, pilot-to-batch sc"
+    },
+    {
+      "paper_id": "C_07_2611_26629",
+      "truncated": true,
+      "has_tail": true,
+      "missing_flag_in_sent": false,
+      "n_specs": 4,
+      "specs": [
+        {
+          "spec": "A.1",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "E",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "F",
+          "grounding": "grounded_in_input_body_or_tail"
+        },
+        {
+          "spec": "H",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "3B (in the appendix), PMD achieves substantial improvements in intra-prompt sample diversity while maintaining competitive FID, prompt alignment, and human-preference scores."
+    },
+    {
+      "paper_id": "C_09_2611_26624",
+      "truncated": false,
+      "has_tail": false,
+      "missing_flag_in_sent": true,
+      "n_specs": 1,
+      "specs": [
+        {
+          "spec": "a",
+          "grounding": "grounded_in_input_body_or_tail"
+        }
+      ],
+      "sample_sent": "\", \"severity\": \"moderate\"}, {\"point\": \"Missing prompts, baseline details, and computational cost analysis\", \"evidence\": \"The manuscript has no appendix and omits exact system prompts for the player, reviewer, and crafter agents, details of "
+    }
+  ]
+}

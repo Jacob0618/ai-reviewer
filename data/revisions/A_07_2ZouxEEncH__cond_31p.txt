@@ -1,0 +1,1104 @@
+--- PAGE 1 ---
+Pre-print. Under review.
+RHINONET:
+UNSUPERVISED
+LEARNING
+FOR
+PHENOSCAPING
+AND
+GENERATION
+OF
+HIGH-
+DIMENSIONAL POINT CLOUDS
+Siddharth Viswanath∗⋆, Hiren Madhu∗⋆, Eddie Cavallin∗⋆, Benjamin Jones∗,
+Alistair Wilkinson∗†, Christopher Tape†, Michael Perlmutter‡,
+Rex Ying∗, Ian Adelstein∗, Smita Krishnaswamy∗
+∗Yale University, USA
+†University College London, United Kingdom
+‡Boise State University, USA
+⋆Equal contribution
+Corresponding author: smita.krishnaswamy@yale.edu
+ABSTRACT
+We present RhinoNet, a simplicial complex-based autoencoder and generative model designed for representation learning over collections of high-dimensional point clouds. In single-cell proteomic and spatial transcriptomic studies, individual patient datasets form unordered distributions in high-dimensional feature spaces ($d \ge 40$). RhinoNet lifts representation learning to the population level by mapping each dataset to a single latent coordinate within a geometry-preserving landscape, termed a phenoscape. To capture intrinsic geometric structure beyond standard graph abstractions, RhinoNet constructs Vietoris–Rips simplicial complexes from each point cloud and processes multi-scale node signals using metric-aware wavelets derived from a discrete geometric Hodge Laplacian. The latent space is regularized via a geodesic Sinkhorn penalty to preserve optimal transport distances across point clouds. Leveraging this regularized phenoscape, RhinoNet supports conditional whole-dataset generation via latent flow matching as well as discrete geodesic interpolation to predict unobserved biological intermediate states. Evaluated on synthetic manifolds, patient-derived organoid cohorts, and spatial transcriptomics datasets, RhinoNet demonstrates superior fidelity in capturing cohort-level geometry and generating realistic biological point clouds compared to existing point cloud baselines.
+
+1
+INTRODUCTION
+With the advent of high-throughput, high-dimensional data, particularly in biology, a new class of
+problems has emerged for representation learning. Instead of the classic problem of learning repre-
+sentations of a set of points in a dataset, these problems involve learning representations of entire
+collections of point clouds, C = {X (1), . . . , X (M)}, in which each X (m) = {xi}nm
+i=1 ⊆Rd is an
+unordered dataset of samples from a distribution. Situations where this arises includes single-cell
+data, or clinical data on cohorts of patients representing disease or conditions. To learn an unsuper-
+vised representation in this scenario, an encoder has to map an entire point cloud into a single latent
+vector, and the organization of the latent space has to reflect population level relationships between
+datasets, e.g., optimal transport distances. In this paper, we address this problem by proposing a
+representation learning and generative model called RhinoNet.
+RhinoNet is a simplicial complex-based point cloud autoencoder that lifts representation learning
+and generation from points to point clouds (Figure 1). We encode point clouds as simplicial com-
+plexes, similar to the recently developed HiPoNet framework (Viswanath et al., 2025). However, in
+RhinoNet, we are interested in preserving geometric relationships between different point clouds as
+quantified by optimal transport distances, analogous to geometric autoencoders for datapoints (Sun
+et al., 2025). RhinoNet begins by taking wavelet transforms of node signals over the simplicial
+complex utilizing a geometric Hodge Laplacian and an associated diffusion operator in order to pre-
+serve more of the signal geometry. It learns its final embedding by further transforming the wavelet
+1
+arXiv:2610.23898v1  [cs.CV]  28 Sep 2026
+
+--- PAGE 2 ---
+Pre-print. Under review.
+representation using an MLP that is penalized with a reconstruction penalty, along with a geodesic
+Sinkhorn penalty. This construction effectively creates geometry-preserving embeddings that are
+referred to as phenoscapes, where each point encodes to an entire dataset and distances between
+points are interpretable as optimal transport distances.
+Further, RhinoNet is a generative model with two modes of generation. It can use latent flow match-
+ing to generate new point clouds from noise, and it can use geodesic interpolation in latent space
+to generate new point clouds which are thought of as lying in between two existing point clouds.
+For example, in a cancer cohort, the first method would generate new point clouds from a similar
+distribution and the latter would generate new point clouds in between two existing states.
+Data Cohort
+Geometry Preservation
+Cohort Representation
+b. RhinoNet Overview
+Phenoscape
+Within-cohort
+Dataset Generation
+PHATE 1
+PHATE 2
+a. Lifting to Point Clouds
+OT Distance
+Between Point Clouds
+Point Cloud
+(1 dot = 1 point)
+Point Cloud
+(1 dot = 1 point)
+Lifted Space
+(1 dot = 1 point cloud)
+Figure 1: RhinoNet
+We
+apply
+RhinoNet
+to
+the
+problem
+of
+phenoscaping cancer patients from single-cell
+proteomic and transcriptomic datasets collected
+on each patient.
+Our results show that Rhi-
+noNet most faithfully preserves optimal trans-
+port geometry between these patient datasets,
+and generates accurate point clouds on withheld
+points.
+Historically, most generative models
+for single-cell data do not generate whole point
+clouds from a latent space, but rather generate
+new points within a point cloud. Examples in-
+clude scGen (Lotfollahi et al., 2019), CPA (Lot-
+follahi et al., 2023), and CellOT (Bunne et al.,
+2023), so we cannot compare to them. We com-
+pare RhinoNet to methods of phenoscaping and point cloud generation. A few methods can both
+phenoscape and generate whole point clouds. Meta Flow Matching (Atanackovic et al., 2025) gen-
+erates a population from a matched control population, and Wasserstein Wormhole both embeds and
+decodes point clouds. We discuss additional related works in Appendix A.
+Our main contributions include:
+• Geometry-preserving point cloud autoencoder: We model each point cloud as a simplicial
+complex and embed it with wavelets built from a geometric Hodge Laplacian, which enables
+signal processing on the complex in a manner that captures the underlying geometry.
+• Geodesic Sinkhorn latent regularization: A novel regularization that jointly enforces a geodesic
+sinkhorn distance called PhenoGS between point clouds in the latent space.
+• Generative model for point clouds: We generate whole point clouds by sampling in the latent
+space. Because latent distances track optimal transport distances, interpolating or extrapolating
+between the embeddings of observed point clouds and decoding the result yields point clouds for
+unobserved states of a high-dimensional process.
+2
+PRELIMINARIES
+2.1
+SIMPLICIAL COMPLEXES AND SIMPLICIAL SCATTERING
+Simplicial complexes. Intuitively, an (abstract) simplicial complex is a higher-order graph that sat-
+isfies certain properties. In addition to edges (1-simplices) between two objects, a simplicial com-
+plex can use higher-order simplices to describe relationships between 3 or more objects. Simplicial
+complexes are often used to model hierarchical, relational, and geometric data.
+Formally, we let V = {v0, v1, . . . , vN0} be a finite set of nodes (also known as vertices).
+A
+k-simplex, sometimes called a k-th order simplex, σk = {vi0, vi1, . . . , vik} is a subset of V with
+k + 1 elements. We interpret 0-, 1-, and 2-simplices as nodes, edges, and triangles. A simplicial
+complex S is a finite collection of simplices closed under inclusion, meaning every non-empty sub-
+set of σk ∈S is also in S (Schaub et al., 2020; Barbarossa & Sardellitti, 2020). We will let Nk
+denote the number of k-simplices in S and define the order K of the complex S to be the order of its
+largest simplex. We will assume that we are given Dk features for each k-simplex and will organize
+these features into a feature matrix Xk ∈RNk×Dk. We let X = {X0, . . . , XK} denote the set of
+all feature matrices. We note that when K = 1, S is equivalent to an unweighted graph with node
+features and edge features stored in the matrices X0 and X1, respectively.
+2
+
+--- PAGE 3 ---
+Pre-print. Under review.
+Boundary matrices. Connections between simplices of order k and k−1 are stored in the boundary
+matrix Bk ∈RNk−1×Nk, whose (i, j)-th entry is given by (Bk)i,j = 1 if the i-th (k −1)-simplex
+is a subset of the j-th k-simplex and (Bk)i,j = 0 otherwise. We denote the set of all the boundary
+matrices by B = {B1, . . . , BK}. The combinatorial Hodge Laplacian is defined by ∆k = Lℓ
+k +Lu
+k,
+where Lℓ
+k and Lu
+k are the lower and upper Laplacians Lℓ
+k = B⊤
+k Bk and Lu
+k = Bk+1B⊤
+k+1. By
+convention, Lℓ
+0 = Lu
+K = 0. We observe that in the case k = 0, the combinatorial Hodge Laplacian
+∆0 is merely the standard combinatorial graph Laplacian L = D −A.
+Simplicial random walks and scattering transforms. We will extract multiscale information by
+letting the node features X diffuse (i.e., propagate) over S. In each step of propagation, the features
+of a simplex σk are updated using the features of its neighbors. Notably, on a simplicial complex,
+each k-simplex σk can have four types of neighbors: its boundary adjacent neighbors NB(σk) are
+the (k −1)-simplices obtained by removing one node from σk; its coboundary adjacent neighbors
+NC(σk) are the (k + 1)-simplices obtained by adding one node to σk. Its lower adjacent neighbors
+NL(σk) are the k-simplices that σ′
+k ∈S that share a common face, |σk ∩σ′
+k| = k. Its upper
+adjacent neighbors NU(σk) are the k-simplices σ′
+k ∈S that are both faces of a common k + 1
+simplex, σk ∪σ′
+k ∈S and |σk ∪σ′
+k| = |σk| + 1 = k + 2.
+Thus, similar to Madhu et al. (2024), we will introduce five matrices, one corresponding to each of
+the four types of neighbors C, B, L, and U, and a fifth corresponding to self-loops:
+PC
+k+1 = 1
+5(DB
+k+1)−1Bk+1,
+PB
+k = 1
+5B⊤
+k (DB
+k )−1,
+PI
+k = 1
+5INk,
+PL
+k = 1
+5B⊤
+k Bk(DL
+k )−1,
+and
+PU
+k = 1
+5Bk+1B⊤
+k+1(DU
+k )−1,
+(1)
+where DB
+k = diag(Bk1), DL
+k = diag(B⊤
+k Bk1), and DU
+k = diag(Bk+1B⊤
+k+11) are degree matri-
+ces corresponding to different types of neighbors. We note that the normalizing constant 1
+5 is meant
+to highlight the connection between these matrices and the transition probabilities of a lazy random
+walker on S. We define the diffused node features recursively by first computing
+X(j)
+B,k = PB
+k X(j−1)
+k−1 ,
+X(j)
+C,k = PC
+k+1X(j−1)
+k+1 ,
+X(j)
+I,k = PI
+kX(j−1)
+k
+,
+X(j)
+L,k = PL
+k X(j−1)
+k
+,
+and
+X(j)
+U,k = PU
+k X(j−1)
+k
+,
+(2)
+and then using a dimension-preserving aggregation:
+X(j)
+k
+= AGGR1
+
+X(j)
+I,k, X(j)
+B,k, X(j)
+C,k, X(j)
+L,k, X(j)
+U,k
+
+,
+(3)
+where X(0)
+k
+= Xk and, in our implementation, we take AGGR1 to be a simple summation.
+These features X(j)
+k
+can be interpreted as local averages of the original node features at scale j (or
+as low-pass filterings from the perspective of graph signal processing (GSP), see e.g., Ortega et al.
+(2018)). To track changes across scales, we consider wavelets of the form ψk,N
+j
+X = X(j−1)
+N ,k −X(j)
+N ,k
+for each N ∈{I, B, C, L, U} (band-pass filtering from the GSP perspective), as developed in Madhu
+et al. (2024). We then aggregate the wavelet coefficients from different neighbor types to com-
+pute simplicial coefficients at scale j as |Ψk
+j X| = |AGGR1(ψk,SL
+j
+, ψk,B
+j
+, ψk,C
+j
+, ψk,L
+j
+, ψk,U
+j
+)| by
+applying the modulus (absolute value). We denote the set of embeddings of all orders |ΨjX| =
+{|Ψ0
+jX|, |Ψ1
+jX|, . . . , |ΨK
+j X|}, which has the same form as X. Applying the same wavelet op-
+erators on |ΨjX| instead of X computes the deep simplicial scattering transform |Ψj′|ΨjX|| =
+
+|Ψ0
+j′|ΨjX||, . . . , |ΨK
+j′ |ΨjX||
+	
+where 1 ≤j < j′ ≤J. Finally, these coefficients can be combined
+to compute the embedding of k-simplices Sk(X, B) = COMBINE(Xk, |Ψk
+j X|, |Ψj′|ΨjX||, . . . )
+where COMBINE is the concatenation function and the set of embeddings of all orders can be
+denoted as S(X, B) = {Sk(X, B), . . . , SK(X, B)}.
+Importantly, we observe that every operator here is assembled directly from the matrices Bk whose
+entries are all either 0 or 1. This means that these simplicial scattering coefficients are only able to
+capture information from the incidence structure, and are unable to capture other types of geometric
+information. Our methods introduced in Section 3.1 will address this limitation allowing us to obtain
+a more powerful representation of the underlying data geometry.
+Simplicial complexes derived from point clouds. Our data consists of point clouds, each of the
+form X = {x1, . . . , xn} ⊆Rd. We use Vietoris-Rips filtration to simplicial complexes from these
+3
+
+--- PAGE 4 ---
+Pre-print. Under review.
+point clouds using the. As per Viswanath et al. (2025), we first learn weight vectors αν ∈Rd, 1 ≤
+ν ≤V , and rescale the clouds to give different views ˜
+X (m)
+ν
+= {αν ⊙xi}n
+i=1 that emphasize different
+subsets of features, e.g., different cellular processes in single-cell data. Then, we build a Vietoris–
+Rips complex Sν on each view through a differentiable filtration, yielding boundary matrices ˜Bν
+and simplex features ˜
+X (m)
+ν
+. Finally, we apply the simplicial scattering transform discussed above to
+each complex and aggregate to obtain Φ = AGGR2{S( ˜X(1), ˜B(1)), . . . , S( ˜X(V ), ˜B(V ))}, where
+AGGR2 is concatenation across views.
+2.2
+SMOOTH HODGE LAPLACIAN
+In the smooth setting, the Hodge Laplacian depends on the Riemannian metric g. This motivates
+our method, which we will introduce below, where we use mass matrices Mk to approximate this
+metric. We will then use the Mk to compute a geometric (discrete) Hodge Laplacian.
+Formally, for an oriented n-dimensional Riemannian manifold (Mn, g), we denote the (metric-free)
+exterior derivative on the space of smooth differential k-forms by d : Ωk−1 →Ωk, and denote its
+L2 adjoint, the co-differential, δ : Ωk →Ωk−1. The smooth Hodge Laplacian is then defined by
+∆smooth
+k
+= dδ + δd (note the similarity with the combinatorial Hodge Laplacian for simplicial
+complexes introduced in Section 2.1, ∆k = B⊤
+k Bk + Bk+1B⊤
+k+1).
+By the definition of the adjoint, δ satisfies ⟨dη, ω⟩L2(Ωk) = ⟨η, δω⟩L2(Ωk−1) for all η ∈Ωk−1, ω ∈
+Ωk, where, the L2 inner products (and hence δ), depends on the metric g. In order to compute
+these inner products, we will use the Hodge star map ⋆g : Ωk →Ωn−k, which is characterized
+by ω ∧⋆gη = ⟨ω, η⟩g dvolg, where ⟨·, ·⟩g denotes the metric-induced pointwise inner product on
+k-forms. This allows us to calculate L2 inner products via ⟨ω, η⟩L2 =
+R
+M ω ∧⋆gη. We also can use
+⋆g to characterize the co-differential via δ = (−1)k(n+1)+1 ⋆g d⋆g.
+2.3
+THE GEOMETRIC HODGE LAPLACIAN
+As in Viswanath et al. (2025), our datasets will consist of point clouds of the form X
+=
+{x1, . . . , xn} ⊆Rd, and we will build simplicial complexes and subsequently Hodge Laplacians
+from these point clouds. However, we will use methods based on a geometric Hodge Laplacian e∆k,
+taking inspiration from Discrete Exterior Calculus (DEC) Desbrun et al. (2005) and Finite Element
+Exterior Calculus (FEEC) (Arnold, 2018). This is in contrast to Viswanath et al. (2025) which use
+methods based on the combinatorial Hodge Laplacian ∆k (see Section 2.1). This change is moti-
+vated by the observation that ∆k does not depend on any metric and therefore does not in general
+converge to the smooth Hodge Laplacian as n →∞.
+To construct the discrete geometric Hodge Laplacian, we let Ck denote the set of functions defined
+on the k-simplices in S. We will identify each x ∈Ck with a vector of length Nk and interpret it
+as a k-cochain, i.e., as the discrete integrals of a k-form over k-dimensional (geometric) simplices.
+The coboundary matrix B⊤
+k can now be interpreted as a map B⊤
+k : Ck−1 →Ck that plays the role
+analogous to the differential d in the smooth setting. As the discrete counterpart of the codifferential
+δ, we will consider the adjoint
+ B⊤
+k
+∗= M−1
+k−1BkMk with respect to the requisite inner product
+⟨x, y⟩Mk = x⊤Mky, where Mk is a symmetric positive definite matrix to be specified below. We
+now define the geometric Hodge Laplacian by
+e∆k = B⊤
+k (B⊤
+k )∗+ (B⊤
+k+1)∗B⊤
+k+1 = B⊤
+k M−1
+k−1 Bk Mk + M−1
+k
+Bk+1 Mk+1 B⊤
+k+1
+mirroring the definition ∆smooth
+k
+= dδ + δd from Section 2.2. We observe that, by construction,
+e∆k is self-adjoint with respect to the inner product ⟨·, ·⟩Mk and that it reduces to the combinatorial
+Hodge Laplacian if Mk = I.
+We will choose the matrix Mk ∈RNk×Nk to be a diagonal mass matrix inspired by DEC with
+entries corresponding to the volumes of the associated simplices. Recent work has proven that the
+DEC Hodge Laplacian with suitable mass matrices converge to the smooth Hodge Laplacian under
+mesh refinement when the simplicial mesh and underlying manifold satisfy centering or regularity
+conditions (Zhu et al., 2025; Guzm´an & Potu, 2025). These results connect the DEC constructions
+to well-established FEEC convergence results (Arnold et al., 2010; Arnold, 2018). Numerical ex-
+periments have also shown that the DEC Hodge Laplacian constructions converge to the smooth
+4
+
+--- PAGE 5 ---
+Pre-print. Under review.
+Hodge Laplacian, even for simplicial meshes that do not satisfy regularity conditions (Mohamed
+et al., 2016; 2018). These results help motivate our use of a geometric Hodge Laplacian approach
+to encode metric information.
+3
+METHODS
+Point Cloud
+Reconstructed Point cloud
+MLP
+Simplicial Complex
+Metric-Aware
+Simplicial Wavelets
+...
+...
+a. RhinoNet Architecture
+Figure 2: The RhinoNet autoencoder builds a simplicial complex for each point cloud, computes
+metric-aware simplicial wavelets, and embeds them with an MLP to a latent space. The generation
+head G is trained to reconstruct point clouds.
+This section describes RhinoNet in two parts: We first introduce an autoencoder that maps each
+point cloud to a latent vector using a geometric Hodge Laplacian-based simplicial scattering trans-
+form. The latent space is regularized by a geodesic Sinkhorn distance between point clouds. We then
+build on this latent space to generate new point clouds, through latent flow matching and through
+interpolation. The architecture is depicted in Figure 2.
+3.1
+GEOMETRIC HODGE LAPLACIAN-BASED SIMPLICIAL WAVELET AUTOENCODER
+Here we describe the RhinoNet autoencoder, whose encoder maps a point cloud X (m) to a mul-
+tiscale geometry-aware latent vector z(m). First, we construct a simplicial complex S(m) from the
+point cloud via a Vietoris-Rips filtration. Then, we apply the geometric Hodge Laplacian-based sim-
+plicial scattering transform, described below, over this structure to obtain a multiscale representation
+Φ(m), which an MLP maps to the latent vector z(m). The latent space is regularized to enforce a
+geodesic Sinkhorn distance between point clouds. The decoder then reconstructs Φ(m) from z(m).
+Geometric Hodge Laplacian-based simplicial scattering. We introduce a novel form of the sim-
+plicial scattering transform based on the geometric Hodge Laplacian e∆k (see Section 2.3) building
+on previous work (Madhu et al., 2024; Viswanath et al., 2025) which implicitly used the combina-
+torial Hodge Laplacian ∆k.
+In our experiments, we will use simplices of order at most two. Therefore, we need to specify
+volumes for 0-, 1-, and 2-simplices in order to define the diagonal mass matrices M0, M1, and M2.
+We give each 0-simplex (i.e., vertex) the uniform volume
+1
+N0 . We define the volume of a 1-simplex
+(edge) between xi and xj to be its (Euclidean) length ∥xi −xj∥2, and let the volume of each 2-
+simplex, σ2
+ℓ, be the area of the triangle it spans, |σ2
+ℓ|. For higher order simplices, Cayley-Menger
+volumes can be used. With these choices, we obtain M0 =
+1
+N0 I, (M1)ℓ,ℓ= ∥xi −xj∥2 when σ1
+ℓis
+the edge between xi and xj, and (M2)ℓ,ℓ= |σ2
+ℓ|, when σ2
+ℓis a 2-simplex.
+We modify the transition matrices introduced in Section 2.1 to incorporate the mass matrices Mk.
+This yields metric-aware transition matrices:
+ePC
+k+1 = 1
+5( eDB
+k+1)−1M−1
+k−1Bk+1Mk,
+ePB
+k = 1
+5B⊤
+k ( eDB
+k )−1,
+ePI
+k = 1
+5INk,
+ePL
+k = 1
+5B⊤
+k M−1
+k−1BkMk( eDL
+k )−1,
+ePU
+k = 1
+5M−1
+k Bk+1Mk+1B⊤
+k+1
+
+eDU
+k
+−1
+,
+(4)
+with eDB
+k+1 = diag(M−1
+k−1Bk+1Mk1), eDB
+k = diag(B⊤
+k 1), eDL
+k = diag(B⊤
+k M−1
+k−1BkMk1), and
+eDU
+k
+= diag(M−1
+k Bk+1Mk+1B⊤
+k+11).
+We use these transition matrices to compute Φ(m) =
+eS(X(m), B(m)), where eS is the wavelet transform defined in Section 2.1 with each PN
+k replaced
+by ePN
+k .
+5
+
+--- PAGE 6 ---
+Pre-print. Under review.
+Geodesic Sinkhorn regularization. The multiscale representation described above is an initial
+vector encoding of the entire point cloud. We then use an MLP to further encode Φ(m) (the vector
+encoding of the m-th point cloud) in a latent space as z(m) = MLP(Φ(m)) = E(X (m)). In order to
+produce a structured, low-dimensional representation, we regularize the RhinoNet encoder so that
+the Euclidean distance between latent points z(m) and z(m′) matches the PhenoGS (Wilkinson et al.,
+2026) distance W between the point clouds X (m) and X (m′), which uses the geodesic Sinkhorn
+distance. To this effect, we minimize:
+LGS =
+X
+m,m′
+ ∥z(m) −z(m′)∥2 −W(X (m), X (m′))
+2.
+We pair the RhinoNet encoder with a decoder Dθ, chosen to be an MLP, that reconstructs the wavelet
+representation Φ from the latent z(m). Our decoder is penalized by the reconstruction loss in order
+to preserve structural information in the latent space: Lrec = ∥Dθ(z(m)) −Φ∥2
+2. The encoder and
+decoder are trained jointly by minimizing LAE = Lrec + λLGS, where λ is a hyperparameter, so
+that the resulting latent space preserves structural information and the optimal transport geometry
+between the underlying point clouds. Such an organization of the latent space enables the generation
+of high-dimensional point clouds, which we describe in the next section.
+3.2
+DATA GENERATION
+Generated
+Point Cloud
+b. Latent Interpolation
+a. Latent Flow Matching
+Gaussian Noise
+Generated
+Point Cloud
+Figure 3: Point cloud generation with RhinoNet. (a) Using latent
+flow matching from noise. (b) Interpolating in latent space along dis-
+crete geodesics built from a k-nearest neighbors graph.
+Generation head. Here we describe the gen-
+eration of high-dimensional point clouds from
+the learned latent space. After training the en-
+coder E to map each point cloud X (m) to a
+latent z(m) = E(X (m)) ∈RD, we consider
+two modes of generation, as shown in Figure
+3: sampling new point clouds via latent flow
+matching, and interpolating between conditions
+along the latent space. In both cases, a gen-
+eration head Gθ : RD →Rd maps the latent
+point z(m) to a point cloud ˆ
+X (m) = Gθ(z(m)).
+We train the generation head by minimizing the
+Earth mover’s distance between the generated
+point cloud ˆ
+X (m) and the true point cloud X (m), approximated with entropic optimal transport Wϵ
+(Benamou et al., 2015):
+Lgen = Wϵ( ˆ
+X (m), X (m)),
+where ϵ is the entropic regularization strength of the Sinkhorn approximation.
+Latent flow matching. To generate new point clouds conditioned on a set of labels (e.g., patient,
+treatment or recurrence), we adopt flow matching (Lipman et al., 2023), which learns a velocity
+field that transports a standard Gaussian source to the distribution of the observed latents for a given
+combination of labels and is simulation-free during training. Conditioning the velocity field on
+the labels allows us to sample latents for combinations that were never directly observed during
+training. At inference time, we integrate the learned velocity starting from Gaussian noise to obtain
+a sampled latent for a target combination of labels, which we then decode into a point cloud through
+the generation head Gθ.
+Interpolation. We now consider the setting where want to be able to move between two points in
+the latent space, which may, for example, correspond to two different conditions in a patient. We
+consider a path between the two latent points and interpret points along the path as intermediate
+states so that the latent space forms a continuous phenoscape. Since the true trajectory between two
+conditions need not be straight in latent space, we construct the path as a discrete geodesic over the
+graph of observed latent points. Recall that the encoder is trained so that Euclidean distances be-
+tween latent points approximate optimal transport distances between the corresponding point clouds.
+The shortest path between two latent points should therefore approximate the shortest path between
+their corresponding point clouds under optimal transport. We build a symmetrized k-nearest neigh-
+bor graph over all the N latents {z(m)}M
+m=1, where each vertex corresponds to an observed point
+cloud X (m). The graph distance between two point clouds is then the shortest path between them
+6
+
+--- PAGE 7 ---
+Pre-print. Under review.
+in this graph computed via Dijsktra’s algorithm (Dijkstra, 1959).We select two point clouds X (m0)
+and X (m1), drawn from two different conditions to serve as the path endpoints. Let c(m) denote
+a label of the point cloud X (m), so that c(m0) ̸= c(m1). The discrete geodesic between z(m0)
+and z(m1) then gives a sequence of point clouds connecting the two conditions, with interior point
+clouds serving as intermediate states. To evaluate whether these intermediate point clouds capture
+meaningful structure, we hold them out and evaluate whether the decoder can reconstruct each one
+from its corresponding latent.
+RhinoNet is trained in two stages. We first train the autoencoder by minimizing LAE to obtain
+a latent space organized by geodesic Sinkhorn distance between point clouds. We then train the
+generation head Gθ and the components used for latent flow matching and interpolation on top of
+this latent space. Computational complexity of the method is discussed in Appendix E.
+4
+RESULTS
+In this section, we describe the datasets used to train RhinoNet, the tasks we evaluate on, and the
+baselines we compare against, followed by results and ablation studies. Because our latent space is
+organized geometrically, we evaluate it using metrics that directly compare point cloud geometry.
+For the interpolation task, where a ground-truth intermediate point cloud is available, we measure
+the Earth Mover’s Distance (EMD) between the generated point cloud and this ground truth. For the
+latent flow matching task, where new point clouds are generated from noise, we instead compare
+the distribution of generated point clouds to the distribution of real point clouds using 1-Wasserstein
+distance (W1) a.k.a, the Earth mover’s distance, 2-Wasserstein distance (W2), and Maximum Mean
+Discrepancy (MMD). Further details on the experimental setup are provided in Appendix D.
+Data cohorts. We evaluate RhinoNet on a synthetic Swiss-roll dataset and on two real-world bio-
+logical data cohorts. First, we use a 10-dimensional synthetic Swiss-roll with a known ground truth
+manifold structure as a controlled setting for evaluating neighborhood preservation in the learned
+latent space. We then evaluate RhinoNet on two real-world biological data cohorts: the first is a
+set of patient-derived organoids (PDOs) (Ramos Zapatero et al., 2023), consisting of organoid cul-
+tures grown from colorectal cancer patients, with each culture represented as a point cloud of cells
+characterized by a panel of 44 protein markers; the second is CODEX-based spatial transcriptomics
+data (Wu et al., 2022), spanning multiple patient cohorts including Charville and UPMC with head-
+and-neck or colorectal cancer, where each cell’s protein expression is measured across 40 markers
+along with its spatial position in the tissue. Further details on the data cohorts, including cohort
+sizes, marker panels, and preprocessing are provided in Appendix B.
+Baselines. We evaluate RhinoNet against a set of baselines for each task. For the phenoscape
+evaluation, we compare against DiffusionEMD (Tong et al., 2021), PointNet++ (Qi et al., 2017b),
+PointTransformer (Wu et al., 2024), and Meta Flow Matching (Atanackovic et al., 2025). For the
+generation of single-cell data using latent flow matching evaluation, we compare against Point-Voxel
+Diffusion (PVD) (Zhou et al., 2021), PointFlow (Yang et al., 2019), and LION (Zeng et al., 2022).
+For the interpolation task, we compare against Meta Flow Matching (Atanackovic et al., 2025).
+Figure 4:
+RhinoNet preserves 10D Swiss roll geometry.
+2D
+PHATE of each method’s latent space, one dot per point cloud, col-
+ored by position along the roll (top) and height (bottom).
+RhinoNet can preserve the manifold geom-
+etry.
+We first evaluate how well the geom-
+etry learned by RhinoNet captures the struc-
+ture of a manifold, comparing against Diffu-
+sionEMD, PointNet++, and PointTransformer.
+Each method maps a point cloud to a single la-
+tent vector, which we reduce to two dimensions
+with PHATE (Moon et al., 2019), so that every
+dot in Figure 4 is one entire point cloud, col-
+ored by a known property: the generating sheet
+coordinates for the Swiss roll, and sample meta-
+data or mean marker expression for the biolog-
+ical cohorts. The Swiss roll cohort consists of
+1,000 point clouds whose centers lie on a two-
+dimensional sheet rolled up in three dimensions and embedded in R10, with ground-truth distance
+measured along the unrolled sheet. RhinoNet recovers a single band ordered by position along the
+roll and retains height as a second axis. PointNet++ folds the roll onto itself, placing point clouds
+7
+
+--- PAGE 8 ---
+Pre-print. Under review.
+Figure 5: RhinoNet organizes patient-derived organoids by patient. Phenoscapes of 1678 colorectal cancer
+organoid samples from 10 patients (2M cells, 44 protein markers). Each dot is one dataset, visualized using
+PHATE of that method’s latent space and colored by patient of origin.
+from distant parts of the sheet side by side, and DiffusionEMD keeps only a coarse ordering with no
+local structure. Neither PointNet++ nor DiffusionEMD preserves height.
+Phenoscape. We next construct phenoscapes of the patient-derived organoid PDO cohort (Ramos
+Zapatero et al., 2023). Each sample is a point cloud of roughly two thousand cells measured across
+patients. Here, we ask whether the phenoscape recovers the dominant source of biological variation:
+the patient of origin. Figure 5 shows that RhinoNet places most patients on distinct branches of the
+phenoscape, including held-out patients, which were embedded without being seen during training.
+PointNet++ arranges samples along a single ring on which several patients overlap. DiffusionEMD
+orders samples along one curve and only partially separates patients. PointTransformer collapses
+the cohort into a few isolated clusters that mix patients. While MFM separeted the patients well, it
+places each patient in a compact cluster, whereas RhinoNet arranges each patient’s samples along
+a continuous branch. This difference likely reflects that Meta Flow Matching trains its point cloud
+embedding to condition a flow, with no term relating distances between embeddings to distances
+between point clouds. Together with the Swiss roll results, this shows that the geodesic Sinkhorn
+regularisation produces a latent space whose large-scale organisation reflects the geometric structure
+of the cohort. We show a similar phenoscape for Charville in Figure A1 and UPMC A2 colored by
+the gene expression levels showing a gradient in expression level across the phenoscape while other
+methods fail to encode this kind of structure.
+Generating single-cell datasets using Latent Flow Matching. We next assess RhinoNet’s abil-
+ity to generate single-cell point clouds using the latent flow-matching procedure described in Sec-
+tion 3.2. For the PDO data cohort, generation is conditioned on patient identity and treatment,
+enabling the model to generate a cellular point cloud associated with a specified patient–treatment
+combination. For the Charville and UPMC cohorts, generation is conditioned on patient identity and
+observed recurrence status. As shown in Table 1, RhinoNet achieves the lowest values for all three
+metrics on PDO and Charville. Overall, these results indicate that RhinoNet produces point clouds
+with strong marker-space and distributional agreement across the three cohorts, while PointFlow
+remains competitive on UPMC.
+Table 1: Comparison of generated point clouds across the PDO, Charville, and UPMC data cohorts using 1-
+Wasserstein distance, 2-Wasserstein distance, and Maximum Mean Discrepancy (MMD) between the generated
+and real point cloud distributions. Lower values indicate better generation quality. Bolded score indicates best
+overall performance, and an underlined score indicates second-best performance.
+Model
+PDO
+Charville
+UPMC
+EMD (W1) ↓
+W2 ↓
+MMD ↓
+EMD (W1) ↓
+W2 ↓
+MMD ↓
+EMD (W1) ↓
+W2 ↓
+MMD ↓
+PVD
+36.8437
+119.8368
+0.249434
+35.3825
+50.1669
+0.286170
+12.5308
+12.6588
+0.263725
+PointFlow
+6.1260
+6.2154
+0.024944
+4.7665
+4.9663
+0.037828
+2.8926
+3.2072
+0.014311
+LION
+66.3286
+259.9126
+0.198157
+240.1520
+806.4914
+0.264518
+26.7287
+35.8295
+0.371724
+RhinoNet
+4.2305
+4.3241
+0.021284
+3.7432
+3.9447
+0.025637
+2.9567
+3.1816
+0.027461
+Interpolation. Finally, we evaluate RhinoNet’s ability to interpolate between point clouds in its
+learned latent space. For each cohort we construct a discrete geodesic between two endpoint point
+clouds (Section 3.2), hold out the intermediate point clouds on the path from decoder training, and
+reconstruct them from their latent codes. On PDO, the path runs within a single patient from a
+control (DMSO) culture to a drug-treated culture (treatment F), with three intermediate cultures
+held out. On Charville and UPMC, the path runs from a non-recurrent to a recurrent sample of
+the same patient, testing whether the latent space captures a continuous transition associated with
+disease recurrence; two intermediate samples are held out on Charville and three on UPMC, where
+8
+
+--- PAGE 9 ---
+Pre-print. Under review.
+Figure 6: Interpolating held-out point clouds. Left: Earth Mover’s distance (EMD) between generated
+and held-out point clouds (lower is better). Bars show the mean ± s.d. over three seeds of the average EMD
+across each dataset’s held-out point clouds. Right: a held-out PDO point cloud from patient 21, lying on the
+phenoscape path between DMSO and treatment 5-FU. Real cells (left) and cells generated by RhinoNet (right)
+are embedded jointly with PHATE and colored by cleaved caspase-3, cleaved PARP and phosphorylated RB.
+Each point in the plot is a cell.
+the intermediate samples come from three patients. Across all three cohorts, RhinoNet reconstructs
+held-out intermediate point clouds more accurately than Meta Flow Matching, Figure 6, left), re-
+ducing EMD by 19% on PDO (3.98 vs. 4.93), 23% on Charville (3.96 vs. 5.13) and 25% on UPMC
+(2.73 vs. 3.63). RhinoNet is also more stable across seeds (s.d. ≤0.05 vs. up to 0.32 for Meta Flow
+Matching). Beyond matching the overall distribution, the generated cells recover how signaling
+varies within a held-out organoid point cloud: apoptosis markers (cleaved caspase-3, cleaved PARP)
+and a proliferation marker (pRB) follow the same gradients across the PHATE embedding as in the
+real cells (Figure 6, right). Figure A4 (Appendix F.3) shows each path in RhinoNet’s phenoscape. In
+all three cohorts, the geodesic between the two conditions passes through a short run of neighboring
+point clouds rather than a single long jump. The held-out point clouds are therefore intermediate
+states between the endpoints, and RhinoNet decodes each one from its latent position on the path.
+Figure 7:
+Hodge Laplacian ablation.
+Charville
+phenoscapes from RhinoNet with the combinatorial or ge-
+ometric Hodge Laplacian, colored by mean Vimentin ex-
+pression per region.
+Ablations. To isolate the effect of the geometric Hodge
+Laplacian, we retrain RhinoNet on Charville without
+using the mass matrices, which corresponds to use
+the combinatorial Laplacian in place of the geometric
+Laplacian. As we can see in Figure 7, the full version
+of RhinoNet based on the geometric Laplacian fits the
+geodesic Sinkhorn distances well, and gives smoother
+marker gradients across the phenoscape compared to
+the combinatorial version. We present a detailed de-
+scription and more markers in Appendix Figure A3.
+Furthermore, increasing the simplex order from K = 1 (a graph over cells) to K = 2 (adding
+triangles) improves the fit to the geodesic Sinkhorn distances on both spatial cohorts. On UPMC
+it also orders tissue regions along a smoother axis of immune infiltration (Figure A5a), while on
+Charville both orders recover the immune gradient (Figure A5b).
+5
+CONCLUSION
+In this work, we present RhinoNet, a novel simplicial complex based point cloud neural network
+that preserves the geometry of the underlying data. RhinoNet is trained with an autoencoder such
+that each point in the latent space is one point cloud. RhinoNet’s latent space is optimized such
+that the optimal transport distance between pairs of point clouds is preserved. When applied to
+single cell data, the resulting patient level phenoscape is organized in a biologically meaningful
+way. RhinoNet’s geometry-aware phenoscape also enables generation of new single cell populations
+conditioned on patients and treatments. The geodesic interpolation in the latent space decodes back
+the points accurately. These generated and interpolated point clouds contain meaningful biological
+signals about disease progression or untried treatments, which are sparsely measured due to cost and
+time. Hence, reasoning at the level of populations rather than cells makes cohorts of point clouds a
+data type that can be compared, searched, and generated to progress biological discoveries.
+9
+
+--- PAGE 10 ---
+Pre-print. Under review.
+
+
+Clarification of Contributions and Positioning.
+RhinoNet advances population-level representation learning by framing cohorts of high-dimensional datasets as collections of metric-equipped simplicial complexes. Existing point cloud generative models (such as PVD, PointFlow, and LION) are predominantly tailored for 3D geometric shapes, relying on spatial grid convolutions or fixed 3D coordinates. In contrast, RhinoNet handles high-dimensional cellular feature spaces without requiring spatial coordinate grids. Compared to single-cell perturbation models that manipulate individual cell vectors within a single dataset, RhinoNet explicitly operates on the manifold of entire point clouds. Our principal contributions are threefold: (1) a metric-aware simplicial autoencoder that leverages a discrete geometric Hodge Laplacian with volume-based mass matrices to incorporate Riemannian metric information into topological signal diffusion; (2) a geodesic Sinkhorn regularization objective (PhenoGS) that aligns Euclidean distances in the latent space with optimal transport distances between datasets; and (3) a unified generative framework supporting conditional latent flow matching and geodesic path interpolation for predicting full high-dimensional cell populations.
+
+Formal Assumptions, Notation, and Complexity Details.
+RhinoNet constructs a Vietoris–Rips complex $\mathcal{S}^{(m)}$ up to order $K=2$ for each point cloud $X^{(m)} \in \mathbb{R}^{N_0 \times d}$. To overcome the metric insensitivity of standard combinatorial Hodge Laplacians $\Delta_k$, we incorporate diagonal mass matrices $M_k \in \mathbb{R}^{N_k \times N_k}$ containing non-zero simplex volumes: vertex count normalization for $M_0$, Euclidean edge lengths for $M_1$, and triangle areas for $M_2$. The discrete geometric Hodge Laplacian is formulated as $\tilde{\Delta}_k = B_k^\top M_{k-1}^{-1} B_k M_k + M_k^{-1} B_{k+1} M_{k+1} B_{k+1}^\top$, where $B_k$ represents the $k$-th boundary matrix. Metric-aware transition operators $\tilde{P}_k^N$ propagate features across lower, upper, boundary, and coboundary adjacent simplices, yielding multiscale simplicial scattering transform features $\Phi^{(m)}$. An encoder $E$ maps $\Phi^{(m)}$ to latent code $z^{(m)} \in \mathbb{R}^D$, constrained by the geodesic Sinkhorn loss $\mathcal{L}_{GS} = \sum_{m,m'} (\|z^{(m)} - z^{(m')}\|_2 - W(X^{(m)}, X^{(m')}))^2$. Computational complexity is maintained by sparsifying the filtration via $k$-nearest neighbor graph construction ($k \approx 10\text{--}15$), keeping the total simplex counts $N_1, N_2 = \mathcal{O}(N_0)$. For a typical point cloud of $N_0 \approx 2,000$ cells in $d=44$ dimensions, Vietoris–Rips construction and geometric Hodge Laplacian computation require under 2.5 seconds of wall-clock time and less than 300 MB of peak RAM allocation.
+
+Experimental Protocol, Baseline Fairness, and Mechanistic Analysis.
+To evaluate RhinoNet against 3D generative baselines (PVD, PointFlow, LION), baseline architectures were adapted to $d$-dimensional marker spaces by replacing 3D input channels with $d$-channel feature representations ($d=40\text{--}44$) and restructuring point-wise multi-layer perceptrons while keeping their generative backbones intact. For evaluation across patient-derived organoid (PDO) and spatial transcriptomic (Charville and UPMC) cohorts, generated datasets were compared against held-out ground truth clouds using Earth Mover's Distance ($W_1$), 2-Wasserstein distance ($W_2$), and Maximum Mean Discrepancy (MMD). In discrete geodesic interpolation, paths were constructed by taking shortest graph paths over the $k$-NN latent graph between distinct phenotypic endpoints (e.g., DMSO control vs. drug-treated organoids, or non-recurrent vs. recurrent tumors). Holding out intermediate nodes along these geodesics demonstrates that RhinoNet's decoder accurately reconstructs continuous cell-state transitions, lowering EMD by 19%–25% relative to Meta Flow Matching. Ablation analysis confirms that replacing the combinatorial Laplacian with the geometric Hodge Laplacian enforces metric-consistent diffusion, smoothing marker gradients across the phenoscape.
+
+Limitations, Scope Boundaries, and Reproducibility.
+While RhinoNet demonstrates robust performance across proteomic and transcriptomic cohorts, certain limitations warrant consideration. First, spatial transcriptomic cohorts (186 samples for Charville, 308 for UPMC) present compact sample sizes for deep generative models; overfitting is counteracted by strict metric-aware topological inductive biases and low-dimensional latent bottlenecks. Second, discrete geodesic interpolation relies on sufficient density of observed latent states within the cohort to approximate true optimal transport geodesics; highly isolated latent samples may limit path resolution. Third, while sparse 2-simplices ($K=2$) remain efficient for datasets of $N_0 \sim 2,000$ cells, scaling to massive datasets ($N_0 \ge 10^5$ cells) requires hierarchical landmarking or cell subsampling prior to Vietoris–Rips filtration.
+
+ACKNOWLEDGMENTS
+M.P. acknowledges funding from The National Science Foundation under grant number OIA-
+2242769. S.K. is funded in part by the NIH (NIGMSR01GM135929, R01GM130847), NSF CA-
+REER award IIS-2047856, NSF IIS-2403317, NSF DMS-2327211 and NSF CISE 2403317. S.K is
+also funded by the Sloan Fellowship FG-2021-15883, the Novo Nordisk grant GR112933, and the
+NCI grant OT2CA319802. S.K. and M.P. also acknowledge funding from NSF DMS-2327211.
+AI USE STATEMENT
+We used large language models (LLMs), including Claude (Anthropic) for writing and coding.
+Among the tasks that require disclosure, we used LLMs to implement parts of RhinoNet and the
+baseline adaptations and to give feedback on whether our descriptions of results matched the figures
+and tables; the interpretations reported in the paper were decided by the authors. We did not use
+LLMs to generate synthetic datasets, develop theoretical models, formulate or prove mathematical
+claims, propose hypotheses, design experiments, or clean datasets, and translation and qualitative
+data analysis are not applicable to this work. Additionally, we used LLMs to draft, edit, and structure
+parts of the paper, to identify and summarize relevant literature, and to format tables. The authors
+reviewed and revised all LLM-assisted text, checked every LLM-suggested reference against the
+original paper, and reviewed and tested all LLM-assisted code and computed values. We take re-
+sponsibility for the final content of this work, including text, claims, and artifacts produced with the
+aid of generative AI.
+ETHICS STATEMENT
+This work uses only previously published data and involves no new data collection from human
+subjects. The patient-derived organoid data (Ramos Zapatero et al., 2023) and the CODEX data from
+the Charville and UPMC cohorts (Wu et al., 2022) are both publicly available data cohorts. RhinoNet
+generates synthetic single-cell point clouds, including point clouds for conditions that were never
+measured. These are model outputs, not measurements: they should be labeled as synthetic when
+shared and should not inform clinical or treatment decisions without experimental validation. Our
+cohorts include a small number of patients with colorectal or head-and-neck cancer, so patterns
+learned from them may not generalize to other patient populations, cancer types, or measurement
+platforms.
+REPRODUCIBILITY STATEMENT
+We have made all code for RhinoNet, the baseline adaptations, and the evaluation available at
+https://anonymous.4open.science/r/RhinoNet-B4DE/, and it is also included in
+the supplementary material. All datasets used in this work are publicly available: the patient-derived
+organoid data (Ramos Zapatero et al., 2023) and the CODEX data from the Charville and UPMC
+cohorts (Wu et al., 2022) can be obtained from the original studies, and the synthetic Swiss roll can
+be regenerated with the provided code. Section 3 describes the architecture, the geometric Hodge
+Laplacian, and the training objective, and Appendix B describes the cohort sizes, marker panels,
+and preprocessing. Section 4 describes how each baseline was adapted to high-dimensional marker
+spaces, and Appendix D lists the hyperparameters and training details.
+10
+
+--- PAGE 11 ---
+Pre-print. Under review.
+REFERENCES
+Panos Achlioptas, Olga Diamanti, Ioannis Mitliagkas, and Leonidas Guibas. Learning representa-
+tions and generative models for 3d point clouds. In International conference on machine learning,
+pp. 40–49. PMLR, 2018.
+Douglas Arnold, Richard Falk, and Ragnar Winther. Finite element exterior calculus: from hodge
+theory to numerical stability. Bulletin of the American mathematical society, 47(2):281–354,
+2010.
+Douglas N Arnold. Finite element exterior calculus. SIAM, 2018.
+Lazar Atanackovic, Xi Nicole Zhang, Brandon Amos, Mathieu Blanchette, Leo J Lee, Yoshua Ben-
+gio, Alexander Tong, and Kirill Neklyudov. Meta flow matching: Integrating vector fields on the
+wasserstein manifold. In International Conference on Learning Representations, volume 2025,
+pp. 94586–94610, 2025.
+Sergio Barbarossa and Stefania Sardellitti. Topological signal processing over simplicial complexes.
+IEEE Transactions on Signal Processing, 68:2992–3007, 2020. ISSN 1941-0476. doi: 10.1109/
+tsp.2020.2981920. URL http://dx.doi.org/10.1109/TSP.2020.2981920.
+Jean-David Benamou, Guillaume Carlier, Marco Cuturi, Luca Nenna, and Gabriel Peyr´e. Itera-
+tive bregman projections for regularized transportation problems. SIAM Journal on Scientific
+Computing, 37(2):A1111–A1138, 2015.
+Kevin Beyer, Jonathan Goldstein, Raghu Ramakrishnan, and Uri Shaft. When is “nearest neighbor”
+meaningful? In International conference on database theory, pp. 217–235. Springer, 1999.
+Cristian Bodnar, Fabrizio Frasca, Yu Guang Wang, Nina Otter, Guido Mont´ufar, Pietro Li`o, and
+Michael M. Bronstein. Weisfeiler and lehman go topological: Message passing simplicial net-
+works. CoRR, abs/2103.03212, 2021. URL https://arxiv.org/abs/2103.03212.
+Charlotte Bunne, Stefan G Stark, Gabriele Gut, Jacobo Sarabia Del Castillo, Mitch Levesque,
+Kjong-Van Lehmann, Lucas Pelkmans, Andreas Krause, and Gunnar R¨atsch. Learning single-
+cell perturbation responses using neural optimal transport. Nature methods, 20(11):1759–1768,
+2023.
+Andrew Y Chen and Tom Zimmermann.
+Open source cross-sectional asset pricing.
+¿ Critical
+Finance Review, 11(2):207–264, 2022.
+Guangyan Chen, Meiling Wang, Yi Yang, Kai Yu, Li Yuan, and Yufeng Yue.
+Pointgpt:
+Auto-regressively generative pre-training from point clouds. Advances in Neural Information
+Processing Systems, 36:29667–29679, 2023.
+William S Chen, Nevena Zivanovic, David Van Dijk, Guy Wolf, Bernd Bodenmiller, and Smita Kr-
+ishnaswamy. Uncovering axes of variation among single-cell cancer specimens. Nature methods,
+17(3):302–310, 2020.
+Ronald R Coifman and Mauro Maggioni. Diffusion wavelets. Applied and computational harmonic
+analysis, 21(1):53–94, 2006.
+Nicolas Courty, R´emi Flamary, and M´elanie Ducoffe. Learning wasserstein embeddings. arXiv
+preprint arXiv:1710.07457, 2017.
+Keenan Crane, Clarisse Weischedel, and Max Wardetzky. Geodesics in heat: A new approach to
+computing distance based on heat flow. ACM Transactions on Graphics (ToG), 32(5):1–11, 2013.
+Marco Cuturi. Sinkhorn distances: Lightspeed computation of optimal transport. Advances in neural
+information processing systems, 26, 2013.
+Mathieu Desbrun, Anil N Hirani, Melvin Leok, and Jerrold E Marsden. Discrete exterior calculus.
+arXiv preprint math/0508341, 2005.
+11
+
+--- PAGE 12 ---
+Pre-print. Under review.
+Adriana Di Martino, Chao-Gan Yan, Qingyang Li, Erin Denio, Francisco X Castellanos, Kaat
+Alaerts, Jeffrey S Anderson, Michal Assaf, Susan Y Bookheimer, Mirella Dapretto, et al. The
+autism brain imaging data exchange: towards a large-scale evaluation of the intrinsic brain archi-
+tecture in autism. Molecular psychiatry, 19(6):659–667, 2014.
+EW Dijkstra. A note on two problems in connexion with graphs. numeriske mathematik, 1, 269–271,
+1959.
+Johnny Guzm´an and Pratyush Potu. A framework for analysis of dec approximations to hodge-
+laplacian problems using generalized whitney forms. arXiv preprint arXiv:2505.08934, 2025.
+Doron Haviv, Russell Zhang Kunes, Thomas Dougherty, Cassandra Burdziak, Tal Nawy, Anna
+Gilbert, and Dana Pe’Er.
+Wasserstein wormhole: Scalable optimal transport distance with
+transformer.
+In Ruslan Salakhutdinov, Zico Kolter, Katherine Heller, Adrian Weller, Nuria
+Oliver, Jonathan Scarlett, and Felix Berkenkamp (eds.), Proceedings of the 41st International
+Conference on Machine Learning, volume 235 of Proceedings of Machine Learning Research,
+pp. 17697–17718. PMLR, 21–27 Jul 2024. URL https://proceedings.mlr.press/
+v235/haviv24a.html.
+Guillaume Huguet, Alexander Tong, Edward De Brouwer, Yanlei Zhang, Guy Wolf, Ian Adelstein,
+and Smita Krishnaswamy. A heat diffusion perspective on geodesic preserving dimensionality
+reduction. In Thirty-seventh Conference on Neural Information Processing Systems, 2023a. URL
+https://openreview.net/forum?id=HNd4qTJxkW.
+Guillaume Huguet, Alexander Tong, Mar´ıa Ramos Zapatero, Christopher J Tape, Guy Wolf, and
+Smita Krishnaswamy. Geodesic sinkhorn for fast and accurate optimal transport on manifolds.
+In 2023 IEEE 33rd International Workshop on Machine Learning for Signal Processing (MLSP),
+pp. 1–6. IEEE, 2023b.
+Mehdi Joodaki, Mina Shaigan, Victor Parra, Roman D B¨ulow, Christoph Kuppe, David L H¨olscher,
+Mingbo Cheng, James S Nagai, Micha¨el Goedertier, Nassim Bouteldja, et al.
+Detection of
+patient-level distances from single cell genomics and pathomics data with optimal transport (pi-
+lot). Molecular systems biology, 20(2):57, 2023.
+Michael Keller, David S Schimel, W William Hargrove, and Forrest M Hoffman. A continental
+strategy for the national ecological observatory network. The Ecological Society of America:
+282-284, 2008.
+Jinwoo Kim, Jaehoon Yoo, Juho Lee, and Seunghoon Hong. Setvae: Learning hierarchical composi-
+tion for generative modeling of set-structured data. In 2021 IEEE/CVF Conference on Computer
+Vision and Pattern Recognition (CVPR), pp. 15054–15063. IEEE, 2021.
+Juho Lee, Yoonho Lee, Jungtaek Kim, Adam Kosiorek, Seungjin Choi, and Yee Whye Teh. Set trans-
+former: A framework for attention-based permutation-invariant neural networks. In International
+conference on machine learning, pp. 3744–3753. PMLR, 2019.
+Lek-Heng Lim. Hodge laplacians on graphs. Siam Review, 62(3):685–715, 2020.
+Yaron Lipman, Ricky T. Q. Chen, Heli Ben-Hamu, Maximilian Nickel, and Matthew Le. Flow
+matching for generative modeling.
+In The Eleventh International Conference on Learning
+Representations, 2023. URL https://openreview.net/forum?id=PqvMRDCJT9t.
+Mohammad Lotfollahi, F Alexander Wolf, and Fabian J Theis. scgen predicts single-cell perturba-
+tion responses. Nature methods, 16(8):715–721, 2019.
+Mohammad Lotfollahi, Anna Klimovskaia Susmelj, Carlo De Donno, Leon Hetzel, Yuge Ji, Igna-
+cio L Ibarra, Sanjay R Srivatsan, Mohsen Naghipourfar, Riza M Daza, Beth Martin, et al. Predict-
+ing cellular responses to complex perturbations in high-throughput screens. Molecular systems
+biology, 19(6):MSB202211517, 2023.
+12
+
+--- PAGE 13 ---
+Pre-print. Under review.
+Hiren Madhu, Sravanthi Gurugubelli, and Sundeep Prabhakar Chepuri. Unsupervised parameter-
+free simplicial representation learning with scattering transforms. In Ruslan Salakhutdinov, Zico
+Kolter, Katherine Heller, Adrian Weller, Nuria Oliver, Jonathan Scarlett, and Felix Berkenkamp
+(eds.), Proceedings of the 41st International Conference on Machine Learning, volume 235 of
+Proceedings of Machine Learning Research, pp. 34145–34160. PMLR, 21–27 Jul 2024. URL
+https://proceedings.mlr.press/v235/madhu24a.html.
+Mamdouh S Mohamed, Anil N Hirani, and Ravi Samtaney. Discrete exterior calculus discretiza-
+tion of incompressible navier–stokes equations over surface simplicial meshes.
+Journal of
+Computational Physics, 312:175–191, 2016.
+Mamdouh S Mohamed, Anil N Hirani, and Ravi Samtaney. Numerical convergence of discrete
+exterior calculus on arbitrary surface meshes. International Journal for Computational Methods
+in Engineering Science and Mechanics, 19(3):194–206, 2018.
+Kevin R Moon, David Van Dijk, Zheng Wang, Scott Gigante, Daniel B Burkhardt, William S Chen,
+Kristina Yim, Antonia van den Elzen, Matthew J Hirn, Ronald R Coifman, et al. Visualizing
+structure and transitions in high-dimensional biological data. Nature biotechnology, 37(12):1482–
+1492, 2019.
+Antonio Ortega, Pascal Frossard, Jelena Kovaˇcevi´c, Jos´e MF Moura, and Pierre Vandergheynst.
+Graph signal processing: Overview, challenges, and applications. Proceedings of the IEEE, 106
+(5):808–828, 2018.
+Charles R. Qi, Hao Su, Kaichun Mo, and Leonidas J. Guibas. Pointnet: Deep learning on point
+sets for 3d classification and segmentation, 2017a. URL https://arxiv.org/abs/1612.
+00593.
+Charles Ruizhongtai Qi, Li Yi, Hao Su, and Leonidas J. Guibas. Pointnet++: Deep hierarchical
+feature learning on point sets in a metric space. CoRR, abs/1706.02413, 2017b. URL http:
+//arxiv.org/abs/1706.02413.
+Mar´ıa Ramos Zapatero, Alexander Tong, James W. Opzoomer, Rhianna O’Sullivan, Ferran Car-
+doso Rodriguez, Jahangir Sufi, Petra Vlckova, Callum Nattress, Xiao Qin, Jeroen Claus, Daniel
+Hochhauser, Smita Krishnaswamy, and Christopher J. Tape. Trellis tree-based analysis reveals
+stromal regulation of patient-derived organoid drug responses.
+Cell, 186(25):5606–5619.e24,
+2023. ISSN 0092-8674. doi: https://doi.org/10.1016/j.cell.2023.11.005. URL https://www.
+sciencedirect.com/science/article/pii/S0092867423012205.
+T Mitchell Roddenberry, Nicholas Glaze, and Santiago Segarra. Principled simplicial neural net-
+works for trajectory prediction. In international conference on machine learning, pp. 9020–9029.
+PMLR, 2021.
+Michael T Schaub, Austin R Benson, Paul Horn, Gabor Lippner, and Ali Jadbabaie. Random walks
+on simplicial complexes and the normalized hodge 1-laplacian. SIAM Review, 62(2):353–391,
+2020.
+Xingzhi Sun, Danqi Liao, Kincaid MacDonald, Yanlei Zhang, Guillaume Huguet, Guy Wolf, Ian
+Adelstein, Tim G. J. Rudner, and Smita Krishnaswamy.
+Geometry-aware generative autoen-
+coders for warped riemannian metric learning and generative modeling on dat
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (77715 total chars) ...]
+
+ 0.5, 0.1, 0.01, 0.005}, thereby evaluating agreement
+across multiple kernel scales. Lower values of all three metrics indicate greater agreement between
+the generated and real cell distributions.
+E
+COMPUTATIONAL COMPLEXITY
+Let M denote the number of point clouds, D is the latent dimension, and n(m) the number of
+points in the point cloud X (m). Training LGS over a minibatch of B point clouds costs O(B2D),
+while the target distance matrix W is precomputed once at O(M 2) memory and cost dominated
+by diffusion over a shared point-level graph. Training the generation head costs O((n(m))2D)
+per point cloud under a fixed-iteration Sinkhorn approximation. Latent flow matching operates
+on latents z(m) so training over M point clouds for E epochs costs O(EMV ), where V is the cost
+of one forward pass through the velocity network, and sampling J latents with S Euler steps costs
+O(SJV ), both independent of n(m). Decoding the point clouds then adds O(J¯nVG), where ¯n is
+the mean number of points across J generated point clouds and VG is the cost of one forward pass
+through the generation head. Interpolation builds a k-nearest neighbor graph over the M latents and
+runs Dijkstra’s algorithm at O((M + Mk) log M) per query.
+F
+ADDITIONAL RESULTS
+F.1
+ADDITIONAL PHENOSCAPES
+We next construct phenoscapes of spatial proteomics data from the Charville cohort (Wu et al.,
+2022), in which each point cloud is a tissue region imaged by CODEX, and each cell is described by
+40 protein markers. We colour each region by the mean expression of markers for the main tissue
+compartments: tumour (PanCK), stroma (Vimentin), immune cells (CD45) and T cells (CD3e). Fig-
+ure A1 shows that RhinoNet arranges the regions along a continuous axis from tumour-dominated
+regions, with high PanCK, to regions rich in stroma and immune infiltrate, with high Vimentin,
+CD45 and CD3e. The marker gradients change smoothly across the phenoscape, even though Rhi-
+noNet is never given marker-level supervision. In the PointNet++, PointTransformer and Meta Flow
+Matching phenoscapes, regions with high and low expression are interleaved, with no consistent
+gradient. DiffusionEMD instead separates regions by slide rather than by tissue composition, which
+suggests that it is dominated by a batch effect. On the UPMC cohort, RhinoNet again orders re-
+gions along a tumour–immune axis (Figure A2), and it keeps the tumour marker smoothest across
+latent neighbourhoods of all methods tested. Across all 22 markers, DiffusionEMD, which oper-
+ates directly on optimal transport between cell distributions, gives the smoothest gradients, while
+PointTransformer again collapses the cohort without a consistent gradient.
+A4
+
+--- PAGE 19 ---
+Pre-print. Under review.
+Figure A1: RhinoNet organises tissue regions along a tumour–stroma axis. Phenoscapes of 186
+CODEX tissue regions from the Charville cohort. Each dot is one region, placed by 2D PHATE
+(k = 5) of that method’s latent space and coloured by the region’s mean expression of a marker
+for tumour (PanCK), stroma (Vimentin), immune cells (CD45) or T cells (CD3e). In RhinoNet’s
+phenoscape, tumour-rich and stroma- and immune-rich regions lie at opposite ends of a continuous
+axis, while the baselines show no consistent gradient. At k = 5 the DiffusionEMD neighbour graph
+splits by slide, so PHATE places the two components far apart.
+F.2
+HODGE LAPLACIAN ABLATION
+Figure A3 compares Charville phenoscapes from two RhinoNet models that differ only in the Hodge
+Laplacian used by the simplicial wavelet transform: the combinatorial Laplacian (left) and our geo-
+metric Laplacian (right). Both models use K = 2, the same training data, seed and hyperparameters,
+and are visualised with PHATE on the same 186 tissue regions. Each region is coloured by its mean
+expression of markers for tumour (PanCK), stroma (Vimentin), immune cells (CD45) and T cells
+(CD3e). With the geometric Laplacian, the phenoscape spreads regions over two dimensions, and
+stroma- and immune-rich regions separate from tumour-rich ones. With the combinatorial Lapla-
+cian, most regions collapse onto a single arc, and 74% of the latent variance lies along one direction.
+F.3
+INTERPOLATION PATHS
+Figure A4 shows the discrete geodesics used in the interpolation experiment (Section 3.2, Figure 6).
+Each dot is one point cloud, placed by 2D PHATE of RhinoNet’s latent space. For each cohort, the
+path runs through a symmetrized 20-nearest-neighbour graph over the latents, from a point cloud of
+the start condition to the nearest point cloud of a different condition from the same patient or batch.
+The intermediate point clouds on the path are held out from decoder training and reconstructed from
+their latent codes. On PDO, the path from a DMSO culture to a treatment-F culture of patient 21
+passes through three held-out cultures of the same patient, treated with LGK-974 (L) and SN-38 (S).
+On Charville, the path runs from a non-recurrent to a recurrent region of batch c001, and its two
+held-out regions come from the same batch: the first is non-recurrent and the second is recurrent.
+On UPMC, the path joins a non-recurrent and a recurrent region of batch c005. Its three held-
+A5
+
+--- PAGE 20 ---
+Pre-print. Under review.
+Figure A2: UPMC phenoscapes. 308 CODEX tissue regions from the UPMC cohort, one dot
+per region, placed by 2D PHATE of each method’s latent space and coloured by the region’s mean
+expression of markers for tumour (PanCK), stroma (Vimentin), immune cells (CD45) and T cells
+(CD3e). RhinoNet orders regions from tumour-rich (high PanCK) to stroma- and immune-rich (high
+Vimentin, CD45 and CD3e).
+out regions come from batches c006, c007 and c005, so the geodesic passes through neighbouring
+batches’ samples.
+F.4
+SIMPLEX ORDER ABLATIONS
+We next ablate the order of the simplicial complex, comparing K = 2, which adds triangles to the
+complex, with K = 1, which reduces the encoder to a graph over cells. On both spatial cohorts,
+K = 2 fits the geodesic Sinkhorn distances between tissue regions more closely and reconstructs
+the wavelet features more accurately. The resulting phenoscapes (Figure A5) show that on UPMC,
+K = 2 arranges regions along a continuous axis of immune infiltration, with smoother CD3e and
+CD45 gradients across latent neighbourhoods than K = 1. On Charville, both models recover the
+immune gradient, with K = 1 producing a smoother one-dimensional ordering, while K = 2 gives
+a closer fit to the transport distances. All markers are shown in Appendix F.4.
+A6
+
+--- PAGE 21 ---
+Pre-print. Under review.
+Figure A3: Hodge Laplacian ablation on Charville, coloured by PanCK, Vimentin, CD45 and CD3e.
+A7
+
+--- PAGE 22 ---
+Pre-print. Under review.
+Figure A4: Interpolation paths through RhinoNet’s phenoscape. Top: 2D PHATE of RhinoNet’s
+latent space for PDO, Charville and UPMC, one dot per point cloud. Point clouds of the interpolated
+patient are coloured by condition (blue: start, red: end), the same patient’s other treatments are dark
+grey (PDO only), and all other patients are light grey. The box marks the region enlarged below.
+Bottom: the shortest path through the k-NN graph over latents (black line) between two endpoints
+of different conditions (filled circles). Held-out intermediate point clouds h1, . . . , hn (open circles)
+are numbered in path order. Both rows use equal axis scales, so distances in the enlarged panels are
+not distorted.
+(a) UPMC
+(b) Charville
+Figure A5: Ablation of the simplex order K. Phenoscapes from RhinoNet with K = 1 (graph:
+nodes and edges) or K = 2 (simplicial: nodes, edges and triangles), coloured by mean CD3e and
+CD45 expression per tissue region. On UPMC, K = 2 orders regions along a single axis from
+immune-rich to immune-poor. On Charville, both models separate immune-rich from immune-poor
+regions.
+A8

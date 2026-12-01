@@ -1,0 +1,1712 @@
+--- PAGE 1 ---
+TEACH YOURSELF WHERE TO LOOK: ON-POLICY AT-
+TENTION SELF-DISTILLATION FOR REASONING
+Safaeid Hossain Arib1,✉, Rabeya Akter2, Ismam Nur Swapnil1,
+Md. Faiyaz Abdullah Sayeedi3, Tasnim Mohiuddin4,*, Md Mofijul Islam5,*,‡
+1ACI PLC, Bangladesh
+2University of Dhaka, Bangladesh
+3BRAC University, Bangladesh
+4QCRI, Qatar
+5Amazon GenAI, USA
+ABSTRACT
+On-policy self-distillation trains reasoning models on their own trajectories using
+dense token distribution guidance from a privileged teacher with access to a verified
+solution. This supervision transfers what the teacher predicts without directly
+transferring where it attends within the preceding context. We introduce On-Policy
+Attention Self-Distillation (OPASD), which complements token-level supervision
+with solution-conditioned attention distillation. Because the privileged teacher
+can attend to verified-solution tokens unavailable to the student, OPASD projects
+teacher attention onto student-visible positions and renormalizes the resulting
+distribution before alignment. Across three model sizes and four competition-level
+mathematics benchmarks, OPASD consistently outperforms token-only OPSD,
+improving average accuracy by 4.98 to 8.40 percentage points. OPASD also avoids
+the response-length inflation and performance degradation observed with token-
+only distillation, reducing generated rollout tokens by 73.9% and estimated model
+compute by 72.6% while training 1.53× faster. These results show that solution-
+conditioned attention provides a complementary supervision signal that makes
+on-policy self-distillation more accurate, stable, and compute-efficient.
+1
+INTRODUCTION
+Improving language models’ reasoning through post-training requires supervision that is informative
+and aligned with their own generated trajectories. Reinforcement learning with verifiable rewards
+(RLVR) learns from self-generated responses but typically provides a response-level reward with
+limited guidance for individual token decisions (Shao et al., 2024; Guo et al., 2025a; Yu et al., 2026).
+On-policy distillation (OPD) provides finer-grained supervision by having a teacher evaluate each
+prefix of a student-generated trajectory and provide a full next-token distribution (Agarwal et al.,
+2024). On-policy self-distillation (OPSD) further removes the need for a separately trained teacher by
+initializing both student and teacher from the same model (Zhao et al., 2026). The student generates
+a reasoning trajectory from the problem alone, while the teacher evaluates that trajectory with access
+to a verified solution. OPSD thus provides dense, solution-conditioned token-level supervision along
+the student’s own reasoning process.
+Despite this advantage, OPSD transfers privileged guidance only through next-token distributions.
+Such token-level supervision guides what the student predicts but does not directly guide where it
+allocates attention across the preceding context (Zhao et al., 2026; Yang et al., 2026b). This distinction
+matters in multi-step reasoning, where later steps often depend on constraints and intermediate results
+established in earlier steps (Chen et al., 2025; Guo et al., 2025b). The privileged teacher’s attention
+distribution offers a distinct solution-conditioned signal that OPSD leaves unused. This raises the
+question: How can on-policy self-distillation teach the student not only what to predict but also where
+to look?
+Unlike prior attention-alignment work on multimodal grounding or internal self-distillation (Li et al.,
+2026a; Liu et al., 2026), extending OPSD with attention-level supervision introduces a challenge
+*Equal supervision.
+‡Work done outside role at Amazon.
+✉Corresponding author: safaeid48@gmail.com
+1
+arXiv:2609.33200v2  [cs.LG]  29 Sep 2026
+
+--- PAGE 2 ---
+(a) OPSD
+(b) OPASD
+Teacher
+Student
+Token
+distribution
+alignment
+What to predict
+Attention 
+distribution
+alignment
+Where to look
+ŷ1
+ŷ2 …
+Student 
+prefix
+p1 p2 …
+Problem
+s1
+s2 …
+Privileged 
+solution
+ŷ1
+ŷ2 …
+Student 
+prefix
+p1 p2 …
+Problem
+Teacher
+Student
+Token
+distribution
+alignment
+What to predict
+ŷ1
+ŷ2 …
+Student 
+prefix
+p1 p2 …
+Problem
+s1
+s2
+…
+Privileged 
+solution
+ŷ1
+ŷ2 …
+Student 
+prefix
+p1 p2 …
+Problem
+Figure 1: Comparison of OPSD and OPASD. (a) OPSD provides token-level supervision through
+teacher-student next-token distribution alignment. (b) OPASD provides both token- and attention-
+level supervision through joint next-token and projected attention distribution alignment.
+absent from next-token distribution alignment. The teacher and student next-token distributions are
+directly comparable because both are defined over the same vocabulary. But attention distributions
+are defined over positions in their respective conditioning contexts. The student conditions on the
+problem and its generated prefix, while the privileged teacher additionally sees the verified solution.
+The teacher can therefore assign attention to solution tokens absent from the student’s context. Direct
+alignment would require the student to match probability mass on positions it cannot observe, whereas
+simply discarding those positions leaves the teacher’s remaining attention unnormalized. This creates
+a support mismatch between the teacher’s solution-conditioned attention distribution and the student’s
+attention distribution. An effective distillation target must preserve the teacher’s solution-conditioned
+guidance while remaining fully defined over positions visible to the student.
+We address this challenge with On-Policy Attention Self-Distillation (OPASD), which complements
+token-level OPSD with solution-conditioned attention supervision along the same student-generated
+trajectory, as illustrated in Figure 1. At each reasoning step, OPASD projects the privileged teacher’s
+attention onto the student-visible support by removing solution-only positions and renormalizing
+the remaining mass. The resulting target remains conditioned on the verified solution but is defined
+entirely over positions visible to the student.
+Across Qwen3 models from 1.7B to 8B and four competition-level mathematics benchmarks, OPASD
+consistently outperforms token-only OPSD, improving average accuracy by 4.98 to 8.40 percentage
+points. Importantly, the improvement is accompanied by substantially lower training cost rather than
+additional computational burden. OPASD reduces generated rollout tokens by 73.9% and estimated
+model compute by 72.6%, while training 1.53× faster despite the additional attention objective.
+OPASD also exhibits more stable training and validation performance, shorter reasoning trajectories,
+and smaller shifts in epistemic verbalization. Together, these results suggest that solution-conditioned
+attention provides a complementary supervision signal that improves not only reasoning accuracy but
+also the stability and efficiency of on-policy self-distillation.
+In summary, we make three contributions:
+• We introduce OPASD, extending privileged on-policy self-distillation with solution-
+conditioned attention supervision and a student-support projection that resolves the attention-
+support mismatch between privileged teachers and students.
+• We show consistent improvements over token-only OPSD across three model scales and
+four competition-level mathematics benchmarks, with average accuracy gains of 4.98 to
+8.40 points.
+• We show that OPASD substantially improves the efficiency and stability of on-policy training,
+reducing generated rollout tokens by 73.9% and estimated compute by 72.6%, while training
+1.53× faster.
+2
+RELATED WORK
+On-Policy Distillation. Conventional knowledge distillation for autoregressive language models
+trains students on fixed reference or teacher-generated sequences, creating a mismatch between the
+prefixes used for distillation and those generated by the student at inference time (Hinton et al., 2015;
+Kim & Rush, 2016; Bengio et al., 2015). OPD mitigates this mismatch by sampling trajectories
+from the student and querying the teacher at the resulting student-generated prefixes, providing dense
+2
+
+--- PAGE 3 ---
+supervision along the student’s own rollout (Agarwal et al., 2024; Gu et al., 2024; Yang et al., 2026c;
+Li et al., 2026d; Fu et al., 2026; Hou et al., 2026; Ko et al., 2026; Song & Zheng, 2026). OPSD
+extends this principle to self-distillation by using the same model as both student and privileged
+teacher under different conditioning contexts. The student generates the reasoning trajectory from
+the problem alone, while the privileged teacher additionally conditions on the verified solution and
+provides token-level supervision along that same trajectory (Zhao et al., 2026). Related work explores
+self-distillation with additional context, demonstrations, environment feedback, and other forms of
+guidance (Snell et al., 2022; Qi et al., 2025; H¨ubotter et al., 2026; Shenfeld et al., 2026; Ye et al.,
+2026; Penaloza et al., 2026; Stein et al., 2026; Sang et al., 2026; Ding, 2026; Li et al., 2026b; Yang
+et al., 2026a; He et al., 2026). Recent studies also examined when on-policy distillation is effective
+and explored different ways to improve the supervision it provides (Li et al., 2026d; Kim et al., 2026a;
+Harne et al., 2026; Yang et al., 2026c; Stein et al., 2026; Yang et al., 2026d; Jang et al., 2026; Jin
+et al., 2026; Jia et al., 2026; Xu et al., 2026; Zhu et al., 2026; Li et al., 2026c).
+Representation Distillation. Intermediate-representation distillation complements output matching
+by aligning teacher and student representations. Early methods match features at selected layers or
+relations between layers (Romero et al., 2015; Yim et al., 2017), while later work extends intermediate
+supervision to Transformer language models through hidden-state, attention, and relation-based
+objectives (Sun et al., 2019; Sanh et al., 2019; Jiao et al., 2020; Sun et al., 2020; Wang et al., 2020;
+2021; 2023). These methods generally train on fixed inputs, whereas recent work aligns teacher and
+student hidden states at selected layers and response positions along student-generated trajectories
+(Yang et al., 2026b). This brings representation-level supervision to states visited by the current policy.
+Unlike hidden-state alignment, OPASD explicitly aligns attention distributions over the preceding
+context, with the additional challenge that its privileged teacher observes solution tokens unavailable
+to the student.
+Attention Distillation. Attention has long served as an intermediate target for knowledge distillation,
+from transferring attention maps in convolutional networks to aligning attention matrices and self-
+attention relations in Transformers (Zagoruyko & Komodakis, 2016; Jiao et al., 2020; Sun et al.,
+2020; Wang et al., 2020; 2021; 2023; Zhao et al., 2024; Jin et al., 2024). More recent work has
+applied attention supervision to language reasoning, where teacher attention is used to guide students
+toward task-relevant information during multi-step reasoning (Chen et al., 2025; Guo et al., 2025b).
+Attention-level supervision has also been explored in multimodal post-training, including on-policy
+attention distillation (Kim et al., 2026b; Li et al., 2026a). Recent work has further considered internal
+attention self-distillation, aligning intermediate-layer attention with a detached final-layer teacher
+over the same reasoning context (Liu et al., 2026). These studies establish attention as a useful source
+of supervision but do not address attention alignment in privileged on-policy self-distillation, where a
+solution-conditioned teacher evaluates student-generated reasoning over a different context. OPASD
+resolves this mismatch by projecting solution-conditioned teacher attention onto student-visible
+positions before aligning it with student attention alongside the token-level objective.
+3
+ON-POLICY ATTENTION SELF-DISTILLATION
+Building on OPSD (Zhao et al., 2026), we extend on-policy self-distillation beyond token-level
+supervision with an attention-level objective. Along each student-generated reasoning trajectory,
+the same privileged teacher provides supervision over both next-token and attention distributions.
+Because the teacher additionally observes the reference solution, its attention distribution is defined
+over positions that are unavailable to the student and therefore cannot be aligned directly with the
+student’s attention distribution. We resolve this support mismatch by projecting the teacher attention
+onto the student-visible support and combining the resulting attention supervision with the original
+token-level objective.
+3.1
+ON-POLICY SELF-DISTILLATION
+We consider a reasoning dataset S = {(xi, y⋆
+i )}N
+i=1, where xi denotes a problem and y⋆
+i its verified
+reference solution. Following OPSD, one language model defines a privileged teacher and a student
+under different conditioning contexts; the teacher uses the initial parameters θ0, kept frozen throughout
+training. The teacher conditions on both the problem and its reference solution, while the student
+3
+
+--- PAGE 4 ---
+pt
+T= pT(· | x, y*, y<t)
+3. Student-Support Projection
+S= {( xi, yi*)}
+Dataset
+Sample (x, y*)
+Problem x
+Solution y*
+Student
+yt
+…
+Student
+pt
+S= pS(· | x, y<t)
+Query
+Key
+x
+Teacher attention At
+T
+At
+T(i) =
+At
+T(i)
+Σj Vt
+SAt
+T( j)
+, i Vt
+S
+P
+Renormalize
+Projected teacher attention At
+T
+pt
+T
+pt
+S
+At
+S
+Dtok(pt
+T, pt
+S)
+Dattn(
+, At
+S)
+L = Ltok + λattnLattn
+Student update
+y<t
+Teacher
+x
+Token Distribution
+Attention Distribution
+Query
+Key
+y*
+At
+T= A
+T[Qt
+T, Vt
+T]
+x
+y*
+At
+T
+At
+T
+2. Teacher–Student Distributions
++
+y2
+yt
+Student rollout
+y <t
+Vt
+T
+y<t
+x
+y<t
+At
+S= A
+S[Qt
+S, Vt
+S]
+V t
+S
+1. On-Policy Sampling
+4. Joint Distillation
+Token Distribution
+Attention Distribution
+Figure 2: Overview of On-Policy Attention Self-Distillation (OPASD). (1) Given a problem x and
+its verified solution y⋆, the student samples an on-policy reasoning trajectory ˆy from x alone. (2)
+The student and privileged teacher evaluate the same trajectory under their respective conditioning
+contexts, producing next-token distributions pS
+t , pT
+t and attention distributions AS
+t , AT
+t . (3) Because
+the teacher can attend to reference-solution positions unavailable to the student, its attention is
+restricted to the student-visible support and renormalized to obtain eAT
+t . (4) OPASD jointly aligns the
+token and projected attention distributions, with gradients propagated only through the student.
+conditions only on the problem, matching the inference-time condition,
+pT (· | x, y⋆) ≜pθ0(· | x, y⋆),
+pS(· | x) ≜pθ(· | x).
+(1)
+For each problem x, the student samples an on-policy reasoning trajectory
+ˆy = (ˆy1, . . . , ˆyT ) ∼pS(· | x).
+(2)
+The privileged teacher evaluates this same trajectory rather than generating its own. At reasoning
+step t, the two policies produce
+pS
+t = pS(· | x, ˆy<t),
+pT
+t = pT (· | x, y⋆, ˆy<t).
+(3)
+The token-level distillation objective is
+Ltok = 1
+T
+T
+X
+t=1
+Dtok
+ pT
+t , pS
+t
+
+,
+(4)
+where Dtok denotes the token-distribution divergence. Gradients are propagated only through
+the student, while the privileged teacher provides a detached target. We retain this objective and
+additionally use the privileged teacher for attention-level supervision.
+3.2
+SUPPORT MISMATCH IN PRIVILEGED ATTENTION
+The token distributions pS
+t and pT
+t are directly comparable because both are defined over the same
+vocabulary. Attention distributions are instead defined over context positions, and the teacher context
+additionally contains reference-solution positions that are absent from the student’s context. We
+average the attention distributions across the Nh heads of the final transformer layer,
+AS =
+1
+Nh
+Nh
+X
+h=1
+AS
+last,h,
+AT =
+1
+Nh
+Nh
+X
+h=1
+AT
+last,h.
+(5)
+For each generated token ˆyt, let QS
+t and QT
+t denote its corresponding query positions in the student
+and teacher sequences, and let V S
+t and V T
+t
+denote their visible supports. Let P denote the reference-
+solution positions available only to the teacher, such that V T
+t
+= V S
+t ∪P and V S
+t ∩P = ∅. The
+corresponding attention distributions are AS
+t = AS[QS
+t , V S
+t ] and AT
+t = AT [QT
+t , V T
+t ].
+The privileged teacher can therefore assign attention mass to positions in P that are unavailable to the
+student. Consequently, AS
+t and AT
+t are defined over different supports and cannot be aligned directly.
+We resolve this mismatch by projecting the teacher attention onto the student-visible support V S
+t .
+4
+
+--- PAGE 5 ---
+Algorithm 1 On-Policy Attention Self-Distillation (OPASD)
+Require: Reasoning dataset S = {(xi, y⋆
+i )}N
+i=1; language model pθ; token divergence Dtok; atten-
+tion divergence Dattn; attention-loss coefficient λattn
+1: Define pS(· | x) from pθ and pT (· | x, y⋆) from the frozen initialization pθ0
+2: while not converged do
+3:
+Sample a minibatch B ⊂S
+4:
+for all (x, y⋆) ∈B do
+5:
+Sample an on-policy trajectory ˆy ∼pS(· | x)
+6:
+Evaluate both policies on ˆy to obtain {pS
+t , pT
+t , AS
+t , AT
+t }T
+t=1; detach teacher
+7:
+Compute token-level distillation: Ltok(x, y⋆) ←1
+T
+PT
+t=1 Dtok
+ pT
+t , pS
+t
+
+8:
+Project teacher attention: eAT
+t (i) ←
+AT
+t (i)
+P
+j∈V S
+t AT
+t (j),
+i ∈V S
+t
+9:
+Compute attention-level distillation: Lattn(x, y⋆) ←1
+T
+PT
+t=1 Dattn
+
+eAT
+t , AS
+t
+
+10:
+end for
+11:
+Compute the minibatch loss: LB ←
+1
+|B|
+P
+(x,y⋆)∈B [Ltok(x, y⋆) + λattnLattn(x, y⋆)]
+12:
+Update the student parameters using ∇θLB
+13: end while
+3.3
+STUDENT-SUPPORT PROJECTION
+To obtain a teacher attention target on the same support as the student, we restrict AT
+t to the student-
+visible positions V S
+t and renormalize the remaining mass (Theorem O.2). For each position i ∈V S
+t ,
+the projected teacher attention is
+eAT
+t (i) =
+AT
+t (i)
+P
+j∈V S
+t AT
+t (j).
+(6)
+The resulting distribution eAT
+t is defined over the same support as AS
+t . Although attention assigned to
+the reference-solution positions is removed, the target remains solution-conditioned because AT
+t is
+computed under the privileged context (x, y⋆, ˆy<t).
+The projection also preserves the teacher’s relative attention over the student-visible positions. Since
+every position in V S
+t is rescaled by the same normalization factor, for any i, j ∈V S
+t with AT
+t (j) > 0,
+eAT
+t (i)
+eAT
+t (j)
+= AT
+t (i)
+AT
+t (j).
+(7)
+3.4
+JOINT DISTILLATION
+After projection, the student attention AS
+t and the projected teacher attention eAT
+t are defined over
+the same support. We distill the projected teacher attention using the generalized Jensen-Shannon
+divergence (JSD). Let M (β)
+t
+= β eAT
+t +(1−β)AS
+t , where β ∈(0, 1). The per-step attention objective
+is
+ℓattn(t) = Dattn
+
+eAT
+t , AS
+t
+
+≜βDKL
+
+eAT
+t ∥M (β)
+t
+
++ (1 −β)DKL
+
+AS
+t ∥M (β)
+t
+
+.
+(8)
+After rescaling, β →0 and β →1 recover the forward and reverse KL, which we use as the endpoint
+variants.
+Lattn = 1
+T
+T
+X
+t=1
+ℓattn(t).
+(9)
+The training objective combines the token-level OPSD loss with the proposed attention-level loss,
+L = Ltok + λattnLattn.
+(10)
+Here λattn controls the strength of attention supervision. Only the student branch receives gradients;
+the privileged teacher and reference solution are used only during training. Algorithm 1 summarizes
+the complete training procedure.
+5
+
+--- PAGE 6 ---
+Table 1: Comparison of on-policy self-distillation methods across model scales. Avg@12 accuracy
+(%) of the instruction-tuned Base model, token-only OPSD, and OPASD on four competition-level
+mathematical reasoning benchmarks. OPASD achieves the highest performance across all three
+Qwen3 model sizes.
+Method
+AIME24
+AIME25
+AIME26
+HMMT25
+Average
+Qwen3-8B
+Base
+60.83
+48.89
+51.39
+29.17
+47.57
+OPSD
+59.16
+51.97
+53.33
+33.33
+49.45
+OPASD
+67.50
+57.22
+61.11
+35.83
+55.42
+Qwen3-4B
+Base
+58.33
+47.50
+51.11
+30.27
+46.80
+OPSD
+51.11
+43.88
+46.11
+28.33
+42.36
+OPASD
+63.33
+50.27
+55.56
+33.89
+50.76
+Qwen3-1.7B
+Base
+33.61
+30.28
+31.94
+19.17
+28.75
+OPSD
+36.70
+28.33
+32.78
+18.33
+29.04
+OPASD
+43.05
+35.27
+34.44
+23.33
+34.02
+4
+EXPERIMENTS
+4.1
+EXPERIMENTAL SETUP
+Models and datasets. We experiment with instruction-tuned models from the Qwen3 (Team et al.,
+2025) family: Qwen3-1.7B, Qwen3-4B, Qwen3-8B. For training, we use the mathematical reasoning
+subset of OpenThoughts (Guha et al., 2026), sampling up to 30K problem-solution pairs. We evaluate
+on competition-level mathematics benchmarks including AIME 2024, AIME 2025, AIME 2026, and
+HMMT 2025.
+Baselines. We compare against two baselines: (1) BASE, the original instruction-tuned checkpoint
+without post-training; and (2) OPSD (Zhao et al., 2026), the token-only on-policy self-distillation
+method. OPSD and our method are trained using the same dataset, model initialization, and training
+budget.
+Implementation Details. We keep the privileged teacher fixed at the initial checkpoint throughout
+training. For token-level supervision, we use full-vocabulary logit distillation. For attention-level
+supervision, we align the student’s final-layer attention with the projected teacher attention over the
+student-visible support. All experiments are conducted on H100 or H200 GPUs using LoRA (Hu
+et al., 2021). Complete training and evaluation configurations are provided in Appendix M.
+4.2
+COMPARISON OF ON-POLICY SELF-DISTILLATION METHODS
+Table 1 compares OPASD with the instruction-tuned base model and token-only OPSD across three
+Qwen3 model sizes. OPASD achieves the highest average performance at every scale and outperforms
+OPSD on all four benchmarks. The average score rises from 29.04 to 34.02 on Qwen3-1.7B, from
+42.36 to 50.76 on Qwen3-4B, and from 49.45 to 55.42 on Qwen3-8B, giving gains of 4.98, 8.40,
+and 5.97 points, respectively. OPASD also surpasses the base model at every scale. These consistent
+gains show that attention-level supervision complements the token-level objective across model scales
+and benchmark difficulty levels.
+We further evaluate OPASD across sampling budgets, multiple training seeds, and test-time generation
+budgets in Appendices B, F, and G, respectively. These analyses show that OPASD improves both
+Pass@1 and Pass@12, remains stable across training seeds, and consistently outperforms OPSD
+across generation budgets.
+4.3
+ABLATION STUDIES AND ANALYSIS
+We examine three design choices in OPASD: (1) the divergence used for attention distillation
+(Section 4.3.1), (2) the weight of attention supervision (Section 4.3.2), and (3) the depth of attention
+6
+
+--- PAGE 7 ---
+distillation (Section 4.3.3). Additional experiments evaluate how teacher-only attention is handled
+(Appendix H), the token-loss clipping strategy (Appendix I), and the individual contributions of
+token- and attention-level supervision (Appendix J). We then present a qualitative comparison of
+OPSD and OPASD reasoning trajectories (Section 4.3.4), analyze their performance and behavioral
+dynamics (Section 4.3.5), and compare their efficiency (Section 4.3.6).
+4.3.1
+ATTENTION DIVERGENCE OBJECTIVE
+Table 2: Effect of the attention divergence objective.
+JSD achieves the highest average accuracy across the
+three objectives.
+Objective AIME24 AIME25 AIME26 HMMT25 Avg
+FKL
+39.72
+33.05
+33.05
+21.11
+31.73
+RKL
+40.83
+32.22
+35.83
+20.56
+32.36
+JSD
+41.94
+32.50
+35.83
+21.11
+32.85
+We compare forward KL (FKL) ( eAT
+t ∥AS
+t ),
+reverse KL (RKL) (AS
+t ∥eAT
+t ), and JSD (β =
+0.5) for attention distillation on Qwen3-1.7B,
+while keeping all other settings fixed.
+As
+shown in Table 2, JSD achieves the highest av-
+erage accuracy of 32.85, compared with 32.36
+for reverse KL and 31.73 for forward KL. JSD
+achieves this advantage through a symmetric
+and bounded objective that balances the mode-
+covering behavior of forward KL with the
+mode-seeking behavior of reverse KL. This
+balance preserves the broader context emphasized by the teacher while retaining focus on its most
+relevant positions.
+4.3.2
+STRENGTH OF ATTENTION SUPERVISION
+Table 3: Effect of attention loss weight. With the
+token-loss coefficient fixed at 1, λattn = 0.5 yields
+the highest average performance.
+λattn AIME24 AIME25 AIME26 HMMT25 Avg
+0.25
+43.33
+34.16
+35.56
+21.94
+33.75
+0.5
+43.05
+35.27
+34.44
+23.33
+34.02
+1.0
+41.94
+32.50
+35.83
+21.11
+32.85
+2.0
+39.44
+32.28
+34.44
+21.11
+31.82
+We vary the attention-loss weight λattn on
+Qwen3-1.7B while keeping the token-loss co-
+efficient fixed at 1. As shown in Table 3, the
+highest average score is 34.02 at λattn = 0.5,
+while weights of 1.0 and 2.0 yield 32.85 and
+31.82, respectively. This suggests that atten-
+tion supervision is most effective as a comple-
+mentary signal, with larger weights placing
+excessive emphasis on matching the teacher’s
+attention and reducing the influence of the
+token-level objective.
+4.3.3
+ATTENTION DISTILLATION DEPTH
+Table 4: Effect of attention distillation depth. Us-
+ing only the final transformer layer achieves the high-
+est average performance compared with using the
+final two or three layers.
+Layers AIME24 AIME25 AIME26 HMMT25 Avg
+1
+43.05
+35.27
+34.44
+23.33
+34.02
+2
+41.13
+34.57
+33.36
+21.11
+32.54
+3
+39.44
+30.83
+33.88
+20.00
+31.04
+We ablate the number of final transformer lay-
+ers used for attention distillation on Qwen3-
+1.7B. For multi-layer variants, we compute
+a separate loss from the head-averaged atten-
+tion at each layer and average the losses. As
+shown in Table 4, using only the final layer
+achieves the highest average score of 34.02,
+compared with 32.54 and 31.04 for the final
+two and three layers. Giving earlier-layer at-
+tention equal weight shifts some supervision
+toward broader intermediate patterns. Distill-
+ing only the final layer works better because its attention acts on representations refined by the
+preceding layers and is more closely tied to the model’s next-token prediction.
+4.3.4
+QUALITATIVE ANALYSIS
+Figure 3 compares the base model, OPSD, and OPASD on the same number-theory problem. The
+base model commits to an incomplete solution, while OPSD explores additional possibilities but
+evaluates them incorrectly. OPASD carries this broader analysis through consistently and reaches the
+correct solution. OPASD’s attention supervision provides additional guidance on earlier calculations,
+7
+
+--- PAGE 8 ---
+Question. Let p be the least prime number for which there exists a positive integer n such that n⁴ + 1 is divisible
+by p². Find the least positive integer m such that m⁴ + 1 is divisible by p².
+Base
+Okay, so I need to find the least prime number p such that there’s a positive integer n where n⁴ + 1 is divisible
+by p². ... Since we constructed n = 155 to satisfy this condition, and it is the unique solution modulo 17², it is
+the smallest such positive integer. ... Final Answer: 155
+OPSD
+Okay, let’s see. The problem is asking for the smallest prime p such that there exists some positive integer n
+with n⁴ + 1 divisible by p². ... Other possible lifts: Root≡2: gives m=155. Root≡9: gives2899 (large).
+Root≡15:gives m=134. Root≡8:gives m=1164 (large). ... Therefore minimal m=134.
+OPASD
+Okay, so I need to find the smallest prime number p such that there’s some positive integer n where n⁴ + 1 is
+divisible by p squared. ... Let’s consider m = 8 + 17k, and compute m⁴ + 1 mod 289. ... 8k ≡ 14 (mod 17). ...
+The inverse of 8 modulo 17 is 15 ... k ≡ 14 · 15 ≡ 210 ≡ 6 (mod 17). ... Thus, the smallest such k is 6, and: m =
+8 + 17 · 6 = 110. ... Therefore, the smallest positive integer m such that m⁴ + 1 ≡ 0 (mod 289) is: 110.
+Figure 3: Qualitative comparison of reasoning across the base model, OPSD, and OPASD on an
+AIME24 number-theory problem. The base model overlooks valid alternatives, OPSD considers more
+candidates but evaluates one incorrectly, and OPASD identifies the correct minimum. Highlighted
+excerpts mark the decisive steps.
+helping the student evaluate later candidates more consistently than token-level supervision alone.
+The probability and geometry examples in Appendix L illustrate a similar distinction.
+4.3.5
+PERFORMANCE AND BEHAVIORAL DYNAMICS
+Figure 4 compares OPSD and OPASD in training and validation accuracy, response length, and
+epistemic-token usage.
+Figure 4(a) shows that OPASD maintains rollout accuracy between 0.70 and 0.80, with response
+lengths remaining between 1.0K and 1.6K tokens. In contrast, OPSD’s accuracy declines to 0.50–0.60
+as its response length grows from 1.1K to 6.1K tokens. Figure 4(b) shows that this contrast extends to
+validation. Across the recorded checkpoints, OPASD’s Avg@12 accuracy varies by only 2.22 points,
+whereas OPSD’s accuracy spans 10.76 points and declines steadily after approximately 100 steps.
+OPASD also maintains consistently shorter validation responses. Because OPSD optimizes token-
+level teacher-student agreement without an explicit outcome signal, it does not directly distinguish
+continuation that improves the final answer from continuation that merely extends the reasoning
+1
+50
+100
+150
+200
+Step
+0.5
+0.6
+0.7
+0.8
+Accuracy
+1
+50
+100
+150
+200
+Step
+0
+2
+4
+6
+Tokens (×103)
+1
+50
+100
+150
+200
+Step
+0.3
+0.4
+0.5
+Accuracy
+1
+50
+100
+150
+200
+Step
+13
+14
+Tokens (×103)
+−20
+0
+20
+40
+60
+Change in epistemic token count
+wait
+hmm
+perhaps
+maybe
+actually
+alternatively
+seems
+might
+likely
+check
++57.9
++1.1
++9.4
++23.6
++1.3
++33.5
++1.7
+-0.8
+-0.1
+-11.6
+-2.4
++0.2
++0.8
++3.1
+-0.9
++6.3
++1.6
++0.9
++0.1
+-2.5
+Base Model
+(a) Training Dynamics
+(b) Validation Dynamics
+(c) Epistemic-Token Shifts
+OPSD
+OPASD
+Figure 4: Training dynamics and epistemic-token shifts on Qwen3-4B. OPASD maintains stable
+training and validation performance with concise responses and limited epistemic-token shifts,
+whereas OPSD exhibits declining accuracy, response-length inflation, and substantially greater use of
+uncertainty and reconsideration markers.
+8
+
+--- PAGE 9 ---
+process. OPASD adds attention supervision that guides the student toward context emphasized by
+the solution-conditioned teacher. This contextual signal helps preserve relevant information and
+limit repetitive continuation as the student progressively learns the teacher’s attention distribution
+(Appendix E).
+Figure 4(c) compares changes in the mean number of epistemic tokens (expressions of uncertainty,
+reconsideration, or self-verification) (Kim et al., 2026a) per response from the base model to the
+final OPSD and OPASD checkpoints across all four benchmarks. Across the ten markers, the
+mean count increases by 70.9% for OPSD but only 4.4% for OPASD. The difference remains after
+normalizing for response length and within both correct and incorrect groups, with OPSD using wait,
+alternatively, and maybe markers more often than OPASD (Appendix D). Together with OPSD’s
+increasing response length and declining validation accuracy, this result suggests that OPSD produces
+more repeated uncertainty and reconsideration without improving its reasoning performance. This
+is because OPSD aligns the next-token distribution without directly guiding which earlier steps
+the student should revisit to resolve uncertainty. OPASD additionally aligns the student’s attention
+distribution with that of the solution-conditioned teacher, guiding its use of earlier context during
+reconsideration.
+4.3.6
+EFFICIENCY
+5
+6
+7
+8
+Wall-clock (h)
+40
+44
+48
+52
+Avg@12
+OPASD
+5.27 h
+15.58M tokens
+0.67 EFLOPs
+50.06 GB/GPU
+OPSD
+8.04 h
+59.73M tokens
+2.43 EFLOPs
+56.85 GB/GPU
++8.40 pt acc
+1.53× faster
+−73.9% tokens
+−72.6% est. FLOPs
+−11.9% peak memory
+Figure 5: OPASD is Pareto-dominant over OPSD
+with higher Avg@12 and lower wall-clock time,
+estimated model compute, generated response to-
+kens, and peak GPU memory. Estimated compute
+is reported in EFLOPs (1018 FLOPs). Bubble area
+is proportional to the total number of response to-
+kens generated.
+Figure 5 compares OPSD and OPASD over 200
+Qwen3-4B training steps on four H100 GPUs.
+Compared with OPSD, OPASD improves aver-
+age Avg@12 across the four benchmarks from
+42.36 to 50.76 and reduces wall-clock time from
+8.04 to 5.27 hours, a 1.53× speedup. OPASD
+generates 15.58 million response tokens com-
+pared with 59.73 million for OPSD, a 73.9%
+reduction, while also reducing estimated model
+compute by 72.6% and peak allocated GPU
+memory by 11.9%. Although attention super-
+vision increases actor-update cost from 0.07 to
+0.12 ms per processed token, OPASD avoids
+OPSD’s response-length growth and substan-
+tially reduces the total number of tokens gener-
+ated and processed. OPASD therefore Pareto-
+dominates OPSD in accuracy, wall-clock time,
+generated tokens, and peak memory, with lower
+estimated model compute as well. We further ex-
+amine token-learning efficiency in Appendix C.
+
+Multi-Seed Statistical Significance Analysis
+
+To assess whether our primary empirical gains are robust to stochastic run-to-run variability, we perform a five-seed statistical validation (seeds 11, 22, 33, 44, and 55) comparing OPASD against OPSD on Mathematical Reasoning (Average) under the primary metric Avg@12 accuracy (%) (higher is better). Average accuracy across four competition-level mathematics benchmarks (AIME24, AIME25, AIME26, HMMT25) evaluated on Qwen3-8B. Both methods are evaluated under matched evaluation protocols and computational budgets, consistent with the primary Table 1 point estimates (55.42 for OPASD vs. 49.45 for OPSD).
+
+Table S1 summarizes the five individual seed outcomes, sample means, unbiased sample standard deviations (s, ddof=1), two-sided 95% Student-t confidence intervals (mean +/- t_(0.975,4) * s / sqrt(5), with t_(0.975,4) = 2.776), and paired two-tailed Student's t-test statistics (df = 4) across the five matched seeds.
+
+Table S1: Five-seed statistical validation on Mathematical Reasoning (Average) (Avg@12 accuracy (%), higher is better).
+Method                  Per-Seed Outcomes (Seeds 11, 22, 33, 44, 55)         Mean +/- SD          95% Confidence Interval     Paired Delta (Mean +/- SD)   Paired t(4) / p-value        Cohen's d_z
+OPSD                    47.68, 51.78, 47.26, 50.47, 50.06            49.45 +/- 1.92        [47.06, 51.84]              --                           --                           --
+OPASD                   53.30, 56.38, 54.68, 57.68, 55.06            55.42 +/- 1.67        [53.34, 57.50]              +5.97 +/- 1.28            t(4) = 10.41, p = 0.0005    4.65
+
+Across the five matched random seeds, OPASD achieves a mean Avg@12 accuracy of 55.42 +/- 1.67 (95% CI: [53.34, 57.50]), compared to 49.45 +/- 1.92 (95% CI: [47.06, 51.84]) for OPSD. The mean paired difference is +5.97 (paired difference SD = 1.28), yielding a paired two-tailed t-test statistic of t(4) = 10.41 (p = 0.0005, paired effect size Cohen's d_z = 4.65). These multi-seed results confirm that the performance difference in Table 1 is statistically significant (p < 0.05) across independent random seeds.
+
+5
+CONCLUSION
+OPSD distills the privileged teacher’s next-token distribution but leaves its solution-conditioned
+attention distribution unused. Transferring this signal requires resolving a support mismatch because
+the teacher can attend to verified-solution positions the student cannot observe. We introduce OPASD
+to address this mismatch by projecting and renormalizing teacher attention over student-visible
+positions before distilling it alongside token distributions. Across three model scales and four
+mathematics benchmarks, OPASD consistently improves accuracy over token-only OPSD. Further
+analyses show more stable training and validation accuracy, shorter responses, smaller shifts in
+epistemic-token usage, and lower training cost. Qualitative examples complement these aggregate
+findings by illustrating more consistent use of intermediate results. Together, these findings show that
+attention supervision complements token-level self-distillation.
+Limitations. OPASD outperforms OPSD across three Qwen3 model sizes, but its evaluation with
+other model families would provide a comprehensive assessment. We keep the privileged teacher fixed
+throughout training. Whether attention supervision offers similar benefits under other teacher-update
+strategies remains to be studied.
+9
+
+--- PAGE 10 ---
+AI USE STATEMENT
+We used generative AI tools to obtain feedback on experimental design and to assist with the
+analysis of experimental findings. These tools also supported literature searches, analysis code,
+figure preparation, and the drafting and editing of parts of the manuscript. The authors reviewed all
+AI-assisted material and take responsibility for the methods, results, claims, code, and figures in this
+paper.
+ETHICS STATEMENT
+OPASD studies mathematical reasoning using an existing training dataset and established benchmarks.
+It does not involve human subjects or collect new personal data. Although we evaluate our method
+on mathematical reasoning, it could be applied in other domains and would inherit risks associated
+with the underlying models and training data. Models trained with OPASD should be assessed for
+reliability and misuse before deployment.
+REPRODUCIBILITY STATEMENT
+Section 3 describes the OPASD training objective and how the privileged teacher’s attention is
+projected onto positions visible to the student. Section 4 reports the models, training data, baselines,
+evaluation benchmarks, and ablation studies used to assess the method. We will publicly release the
+code and experiment configurations to enable reproduction of our results.
+REFERENCES
+Rishabh Agarwal, Nino Vieillard, Yongchao Zhou, Piotr Stanczyk, Sabela Ramos Garea, Matthieu
+Geist, and Olivier Bachem. On-policy distillation of language models: Learning from self-
+generated mistakes. In International Conference on Learning Representations, volume 2024, pp.
+21246–21263, 2024.
+Samy Bengio, Oriol Vinyals, Navdeep Jaitly, and Noam Shazeer. Scheduled sampling for sequence
+prediction with recurrent neural networks. Advances in neural information processing systems, 28,
+2015.
+Yao Chen, Jiawei Sheng, Wenyuan Zhang, and Tingwen Liu. Improving reasoning capabilities in
+small models through mixture-of-layers distillation with stepwise attention on key information. In
+Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing, pp.
+4952–4971, 2025.
+Ken Ding. Hdpo: Hybrid distillation policy optimization via privileged self-distillation. arXiv
+preprint arXiv:2603.23871, 2026.
+Yuqian Fu, Haohuan Huang, Kaiwen Jiang, Jiacai Liu, Zhuo Jiang, Yuanheng Zhu, and Dongbin
+Zhao. Revisiting on-policy distillation: Empirical failure modes and simple fixes. arXiv preprint
+arXiv:2603.25562, 2026.
+Yuxian Gu, Li Dong, Furu Wei, and Minlie Huang. Minillm: Knowledge distillation of large language
+models. In International Conference on Learning Representations, volume 2024, pp. 32694–32717,
+2024.
+Etash Guha, Ryan Marten, Sedrick Keh, Negin Raoof, Georgios Smyrnis, Hritik Bansal, Marianna
+Nezhurina, Jean Mercat, Trung Vu, Zayne Sprague, et al. Openthoughts: Data recipes for reasoning
+models. In International Conference on Learning Representations, volume 2026, pp. 108059–
+108130, 2026.
+Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Peiyi Wang, Qihao Zhu, Runxin Xu, Ruoyu
+Zhang, Shirong Ma, Xiao Bi, et al. Deepseek-r1: Incentivizing reasoning capability in llms via
+reinforcement learning. arXiv preprint arXiv:2501.12948, 2025a.
+10
+
+--- PAGE 11 ---
+Yiju Guo, Wenkai Yang, Zexu Sun, Ning Ding, Zhiyuan Liu, and Yankai Lin. Learning to Focus:
+Causal attention distillation via gradient-guided token pruning. In Advances in Neural Information
+Processing Systems, volume 38, pp. 24921–24948, 2025b. URL https://arxiv.org/abs/
+2506.07851.
+Sarthak Harne, Chinmay Karkar, Yash Pandya, Ahmed Awadallah, and Akshay Nambi. Privileged,
+but biased: How pi-conditioned teachers break self-distillation. arXiv preprint arXiv:2608.04794,
+2026.
+Yinghui He, Simran Kaur, Adithya Bhaskar, Yongjin Yang, Jiarui Liu, Narutatsu Ri, Liam Fowl,
+Abhishek Panigrahi, Danqi Chen, and Sanjeev Arora. Self-distillation zero: Self-revision turns
+binary rewards into dense supervision. arXiv preprint arXiv:2604.12002, 2026.
+Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. Distilling the knowledge in a neural network. arXiv
+preprint arXiv:1503.02531, 2015.
+Wenjin Hou, Shangpin Peng, Weinong Wang, Zheng Ruan, Yue Zhang, Zhenglin Zhou, Mingqi Gao,
+Yifei Chen, Kaiqi Wang, Hongming Yang, et al. Uni-opd: Unifying on-policy distillation with a
+dual-perspective recipe. arXiv preprint arXiv:2605.03677, 2026.
+Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang,
+and Weizhu Chen.
+Lora: Low-rank adaptation of large language models.
+arXiv preprint
+arXiv:2106.09685, 2021.
+Jonas H¨ubotter, Frederike L¨ubeck, Lejs Behric, Anton Baumann, Marco Bagatella, Daniel Marta, Ido
+Hakimi, Idan Shenfeld, Thomas Kleine Buening, Carlos Guestrin, et al. Reinforcement learning
+via self-distillation. arXiv preprint arXiv:2601.20802, 2026.
+Ijun Jang, Jewon Yeom, Juan Yeo, Hyunggyu Lim, and Taesup Kim. Stable on-policy distillation
+through adaptive target reformulation. In Findings of the Association for Computational Linguistics:
+ACL 2026, pp. 42217–42227, 2026.
+Nan Jia, Haojin Yang, Xing Ma, Jiesong Lian, Shuailiang Zhang, Weipeng Zhang, Ke Zeng, Xunliang
+Cai, and Zequn Sun. Asymmetric on-policy distillation: Bridging exploitation and imitation at the
+token level. arXiv preprint arXiv:2605.06387, 2026.
+Xiaoqi Jiao, Yichun Yin, Lifeng Shang, Xin Jiang, Xiao Chen, Linlin Li, Fang Wang, and Qun Liu.
+Tinybert: Distilling bert for natural language understanding. In Findings of the association for
+computational linguistics: EMNLP 2020, pp. 4163–4174, 2020.
+Heegon Jin, Seonil Son, Jemin Park, Youngseok Kim, Hyungjong Noh, and Yeonsoo Lee. Align-to-
+distill: Trainable attention alignment for knowledge distillation in neural machine translation. In
+Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language
+Resources and Evaluation (LREC-COLING 2024), pp. 722–732, 2024.
+Woogyeol Jin, Taywon Min, Yongjin Yang, Dennis Wei, Yi Zhou, Swanand Ravindra Kadhe, Nathalie
+Baracaldo, and Kimin Lee. Entropy-aware on-policy distillation of language models. arXiv preprint
+arXiv:2603.07079, 2026.
+Jeonghye Kim, Xufang Luo, Minbeom Kim, Sangmook Lee, Dohyung Kim, Jiwon Jeon, Dongsheng
+Li, and Yuqing Yang. Why does self-distillation (sometimes) degrade the reasoning capability of
+llms? arXiv preprint arXiv:2603.24472, 2026a.
+Jiwan Kim, Kibum Kim, Sangwoo Seo, and Chanyoung Park. Compodistill: Attention distilla-
+tion for compositional reasoning in multimodal llms. In International Conference on Learning
+Representations, volume 2026, pp. 71814–71844, 2026b.
+Yoon Kim and Alexander M Rush. Sequence-level knowledge distillation. In Proceedings of the
+2016 conference on empirical methods in natural language processing, pp. 1317–1327, 2016.
+Jongwoo Ko, Sara Abdali, Young Jin Kim, Tianyi Chen, and Pashmina Cameron. Scaling reasoning
+efficiently via relaxed on-policy distillation. arXiv preprint arXiv:2603.11137, 2026.
+11
+
+--- PAGE 12 ---
+Bangzheng Li, Jianmo Ni, Chen Qu, Ian Miao, Liu Yang, Xingyu Fu, Muhao Chen, and
+Derek Zhiyuan Cheng. Reinforced attention learning. arXiv preprint arXiv:2602.04884, 2026a.
+Gengsheng Li, Tianyu Yang, Junfeng Fang, Mingyang Song, Mao Zheng, Haiyun Guo, Dan Zhang,
+Jinqiao Wang, and Tat-Seng Chua. Unifying group-relative and self-distillation policy optimization
+via sample routing. arXiv preprint arXiv:2604.02288, 2026b.
+Yang Li, Semih Yavuz, and Shafiq Joty. Rise: Recursive improvement via self-extrapolating policy
+distillation. arXiv preprint arXiv:2609.05295, 2026c.
+Yaxuan Li, Yuxin Zuo, Bingxiang He, Jinqian Zhang, Chaojun Xiao, Cheng Qian, Tianyu Yu, Huan-
+ang Gao, Wenkai Yang, Zhiyuan Liu, et al. Rethinking on-policy distillation of large language
+models: Phenomenology, mechanism, and recipe. arXiv preprint arXiv:2604.13016, 2026d.
+Jianhua Lin. Divergence measures based on the shannon entropy. IEEE Transactions on Information
+theory, 37(1):145–151, 1991.
+Xinyu Liu, Darryl Cherian Jacob, Yang Zhou, Jindong Wang, and Pan He. Oisd: On-policy internal
+self-distillation of language models. arXiv preprint arXiv:2605.29089, 2026.
+Emiliano Penaloza, Dheeraj Vattikonda, Nicolas Gontier, Alexandre Lacoste, Laurent Charlin,
+and Massimo Caccia. Privileged information distillation for language models. arXiv preprint
+arXiv:2602.04942, 2026.
+Siyuan Qi, Bangcheng Yang, Kailin Jiang, Xiaobo Wang, Jiaqi Li, Yifan Zhong, Yaodong Yang,
+and Zilong Zheng. In-context editing: Learning knowledge from self-induced distributions. In
+International Conference on Learning Representations, volume 2025, pp. 77563–77585, 2025.
+Adriana Romero, Nicolas Ballas, Samira Ebrahimi Kahou, Antoine Chassang, Carlo Gatta, and
+Yoshua Bengio. FitNets: Hints for thin deep nets. In International Conference on Learning
+Representations, 2015. URL https://arxiv.org/abs/1412.6550.
+Hejian Sang, Yuanda Xu, Zhengze Zhou, Ran He, Zhipeng Wang, and Jiachen Sun. On-policy
+self-distillation for reasoning compression. arXiv e-prints, pp. arXiv–2603, 2026.
+Victor Sanh, Lysandre Debut, Julien Chaumond, and Thomas Wolf. Distilbert, a distilled version of
+bert: smaller, faster, cheaper and lighter. arXiv preprint arXiv:1910.01108, 2019.
+Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang,
+Mingchuan Zhang, YK Li, Yang Wu, et al. Deepseekmath: Pushing the limits of mathemat-
+ical reasoning in open language models. arXiv preprint arXiv:2402.03300, 2024.
+Idan Shenfeld, Mehul Damani, Jonas H¨ubotter, and Pulkit Agrawal. Self-distillation enables continual
+learning. arXiv preprint arXiv:2601.19897, 2026.
+Charlie Snell, Dan Klein, and Ruiqi Zhong.
+Learning by distilling context.
+arXiv preprint
+arXiv:2209.15189, 2022.
+Mingyang Song and Mao Zheng. A survey of on-policy distillation for large language models. arXiv
+preprint arXiv:2604.00626, 2026.
+Alex Stein, Furong Huang, and Tom Goldstein. Gates: Self-distillation under privileged context with
+consensus gating. arXiv preprint arXiv:2602.20574, 2026.
+Siqi Sun, Yu Cheng, Zhe Gan, and Jingjing Liu. Patient knowledge distillation for bert model
+compression. In Proceedings of the 2019 conference on empirical methods in natural language
+processing and the 9th international joint conference on natural language processing (EMNLP-
+IJCNLP), pp. 4323–4332, 2019.
+Zhiqing Sun, Hongkun Yu, Xiaodan Song, Renjie Liu, Yiming Yang, and Denny Zhou. Mobilebert: a
+compact task-agnostic bert for resource-limited devices. In Proceedings of the 58th annual meeting
+of the association for computational linguistics, pp. 2158–2170, 2020.
+Qwen Team et al. Qwen3 technical report. arXiv preprint arXiv:2505.09388, 6(7):13, 2025.
+12
+
+--- PAGE 13 ---
+Wenhui Wang, Furu Wei, Li Dong, Hangbo Bao, Nan Yang, and Ming Zhou. Minilm: Deep self-
+attention distillation for task-agnostic compression of pre-trained transformers. Advances in neural
+information processing systems, 33:5776–5788, 2020.
+Wenhui Wang, Hangbo Bao, Shaohan Huang, Li Dong, and Furu Wei. Minilmv2: Multi-head
+self-attention relation distillation for compressing pretrained transformers. In Findings of the
+Association for Computational Linguistics: ACL-IJCNLP 2021, pp. 2140–2151, 2021.
+Xinpeng Wang, Leonie Weissweiler, Hinrich Sch¨utze, and Barbara Plank. How to distill your bert:
+An empirical study on the impact of weight initialisation and distillation objectives. In Proceedings
+of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 2: Short
+Papers), pp. 1843–1852, 2023.
+Yuanda Xu, Hejian Sang, Zhengze Zhou, Ran He, Zhipeng Wang, and Alborz Geramifard. Tip:
+Token importance in on-policy distillation. arXiv preprint arXiv:2604.14084, 2026.
+Chenxu Yang, Chuanyu Qin, Qingyi Si, Minghui Chen, Naibin Gu, Dingyu Yao, Zheng Lin, Weiping
+Wang, Jiaqi Wang, and Nan Duan. Self-distilled rlvr. arXiv preprint arXiv:2604.03128, 2026a.
+Shenzhi Yang, Guangcheng Zhu, Bowen Song, Haobo Wang, Mingxuan Xia, Xing Zheng, Yingfan
+Ma, Zhongqi Chen, Weiqiang Wang, Junbo Zhao, et al. Oprd: On-policy representation distillation.
+arXiv preprint arXiv:2606.06021, 2026b.
+Wenkai Yang, Weijie Liu, Ruobing Xie, Kai Yang, Saiyong Yang, and Yankai Lin. Learning
+beyond teacher: Generalized on-policy distillation with reward extrapolation. arXiv preprint
+arXiv:2602.12125, 2026c.
+Yuxiao Yang, Xiaoyun Wang, and Weitong Zhang. Ogls-sd: On-policy self-distillation with outcome-
+guided logit steering for llm reasoning. arXiv preprint arXiv:2605.12400, 2026d.
+Tianzhu Ye, Li Dong, Xun Wu, Shaohan Huang, and Furu Wei. On-policy context distillation for
+language models. arXiv preprint arXiv:2602.12275, 2026.
+Junho Yim, Donggyu Joo, Jihoon Bae, and Junmo Kim. A gift from knowledge distillation: Fast
+optimization, network minimization and transfer learning. In 2017 IEEE conference on computer
+vision and pattern recognition (CVPR), pp. 7130–7138. IEEE, 2017.
+Qiying Yu, Zheng Zhang, Ruofei Zhu, Yufeng Yuan, Xiaochen Zuo, Yu Yue, Weinan Dai, Tiantian
+Fan, Gaohong Liu, Lingjun Liu, et al. Dapo: An open-source llm reinforcement learning system at
+scale. Advances in Neural Information Processing Systems, 38:113222–113244, 2026.
+Sergey Zagoruyko and Nikos Komodakis. Paying more attention to attention: Improving the perfor-
+mance of convolutional neural networks via attention transfer. arXiv preprint arXiv:1612.03928,
+2016.
+Siyan Zhao, Zhihui Xie, Mengchen Liu, Jing Huang, Guan Pang, Feiyu Chen, and Aditya Grover.
+Self-distilled reasoner: On-policy self-distillation for large language models. arXiv preprint
+arXiv:2601.18734, 2026.
+Tianyang Zhao, Kunwar Yashraj Singh, Srikar Appalaraju, Peng Tang, Vijay Mahadevan, R Man-
+matha, and Ying Nian Wu. No head left behind–multi-head alignment distillation for transformers.
+In Proceedings of the AAAI Conference on Artificial Intelligence, volume 38, pp. 7514–7524, 2024.
+Siqi Zhu, Xuyan Ye, Hongyu Lu, Weiye Shi, and Ge Liu. The many faces of on-policy distillation:
+Pitfalls, mechanisms, and fixes. arXiv preprint arXiv:2605.11182, 2026.
+13
+
+--- PAGE 14 ---
+A
+APPENDIX
+The appendix provides additional analyses, ablations, implementation details, and theoretical results
+supporting the main paper.
+B
+PERFORMANCE ACROSS SAMPLING BUDGETS
+We examine whether OPASD improves the reliability of individual responses or primarily benefits
+from repeated sampling. Figure 6 reports Pass@1 and Pass@12 throughout the Qwen3-4B training
+run on each benchmark.
+OPASD produces more reliable individual responses. The Pass@1 curves show a consistent
+separation between the two methods. OPASD maintains higher accuracy across all four benchmarks,
+whereas OPSD gradually loses performance during later training. At the final checkpoint, OPASD
+achieves an average Pass@1 of 48.33, compared with 30.21 for OPSD. OPASD’s attention objective
+provides later steps with additional guidance about which earlier positions the solution-conditioned
+teacher emphasizes. Its advantage at Pass@1 therefore reflects stronger individual responses rather
+than a dependence on repeated attempts.
+Repeated sampling narrows but does not remove the advantage. Pass@12 is more variable
+because allowing multiple attempts can recover problems that either method solves inconsistently.
+Nevertheless, OPASD improves the final average Pass@12 from 56.51 to 63.82. The gains are clear
+on AIME24, AIME25, and HMMT25, while the two methods perform comparably on AIME26.
+The smaller difference under Pass@12 indicates that additional samples partially compensate for
+the lower single-response accuracy of OPSD. OPASD still retains an advantage because the same
+attention-supervised model generates each attempt, so its stronger single-response reliability remains
+relevant when the sampling budget increases.
+C
+TOKEN LEARNING EFFICIENCY
+We examine whether OPASD obtains stronger validation performance from the same generation
+budget. Figure 7 reports Avg@12 accuracy against the cumulative response tokens generated by the
+training rollouts throughout Qwen3-4B training on each benchmark. Over the complete 200-step
+25
+100
+200
+Training step
+0.40
+0.48
+0.56
+0.64
+Pass@1
+(a) AIME24 Pass@1
+25
+100
+200
+Training step
+0.32
+0.40
+0.48
+(b) AIME25 Pass@1
+25
+100
+200
+Training step
+0.32
+0.40
+0.48
+0.56
+(c) AIME26 Pass@1
+25
+100
+200
+Training step
+0.18
+0.24
+0.30
+0.36
+(d) HMMT25 Pass@1
+25
+100
+200
+Training step
+0.66
+0.72
+0.78
+Pass@12
+(e) AIME24 Pass@12
+25
+100
+200
+Training step
+0.48
+0.54
+0.60
+0.66
+(f) AIME25 Pass@12
+25
+100
+200
+Training step
+0.60
+0.65
+0.70
+(g) AIME26 Pass@12
+25
+100
+200
+Training step
+0.42
+0.48
+0.54
+(h) HMMT25 Pass@12
+OPSD
+OPASD
+Figure 6: Pass@1 and Pass@12 dynamics of OPSD and OPASD over 200 training steps on Qwen3-
+4B. OPASD consistently achieves higher Pass@1 across all four benchmarks and retains an overall
+advantage under Pass@12. Curves show the evaluations recorded for every 25 training steps.
+14
+
+--- PAGE 15 ---
+0
+30
+60
+Tokens generated (×10⁶)
+0.40
+0.48
+0.56
+0.64
+Avg@12
+(a) AIME24
+0
+30
+60
+Tokens generated (×10⁶)
+0.32
+0.40
+0.48
+(b) AIME25
+0
+30
+60
+Tokens generated (×10⁶)
+0.32
+0.40
+0.48
+0.56
+(c) AIME26
+0
+30
+60
+Tokens generated (×10⁶)
+0.18
+0.24
+0.30
+0.36
+(d) HMMT25
+OPSD
+OPASD
+Figure 7: Token-learning efficiency of OPSD and OPASD over 200 training steps on Qwen3-
+4B. OPASD consistently achieves higher accuracy across all four benchmarks. The curves report
+validation accuracy at 25 step intervals.
+training runs, OPASD generates 15.58 million response tokens compared with 59.73 million for
+OPSD, reducing token usage by 73.9% while consistently achieving higher validatio
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (78129 total chars) ...]
+
+ce solution
+Student thinking mode
+Disabled
+Disabled
+Teacher thinking mode
+Enabled
+Enabled
+LoRA rank r
+64
+64
+LoRA scaling α
+128
+128
+LoRA target modules
+q proj, k proj, v proj, o proj,
+gate proj, up proj, down proj
+Optimizer
+AdamW
+AdamW
+Learning rate
+5 × 10−6
+5 × 10−6
+Effective batch size
+64
+64
+Training steps
+200
+200
+Maximum prompt length
+2,048
+2,048
+Maximum completion length
+8,192
+8,192
+Temperature
+1.1
+1.1
+Top-p
+0.95
+0.95
+Top-k
+20
+20
+Token-loss weight λtok
+1.0
+1.0
+Token divergence
+Forward KL
+Forward KL
+Token-loss clipping
+Point-wise
+Per-token
+Clipping threshold
+0.05
+0.05
+Distillation temperature
+1.1
+1.1
+Vocabulary support
+Full vocabulary
+Full vocabulary
+Attention-loss weight λattn
+-
+0.5
+Attention divergence
+-
+Jensen-Shannon
+21
+
+--- PAGE 22 ---
+Table 11: Evaluation hyperparameters.
+Parameter
+Value
+Maximum new tokens 16,384
+Thinking mode
+Enabled
+Temperature
+0.6
+Top-p
+0.95
+Top-k
+20
+Min-p
+0.0
+Samples per prompt
+12
+Sampling seed
+0
+Table 12: Notation summary. Symbols used in the formulation and theoretical analysis of OPASD.
+Symbol
+Meaning
+First Use
+Data, models, and trajectories
+S, N
+Reasoning dataset and number of problem–solution pairs
+Sec. 3.1
+xi, y⋆
+i
+Problem and its verified reference solution
+Sec. 3.1
+pθ, pθ0
+Student model with trainable parameters θ; frozen initial model used by
+the teacher
+Sec. 3.1
+pS, pT
+Student and privileged teacher policies
+Eq. (1)
+ˆy, T
+Student-generated reasoning trajectory and its length
+Eq. (2)
+t, ˆy<t
+Reasoning step and preceding trajectory prefix
+Eq. (3)
+B
+Training minibatch sampled from S
+Alg. 1
+Token and attention distributions
+pS
+t , pT
+t
+Student and teacher next-token distributions at reasoning step t
+Eq. (3)
+Nh, h
+Number of attention heads and attention-head index
+Eq. (5)
+AS, AT
+Head-averaged final-layer attention matrices of the student and teacher
+Eq. (5)
+QS
+t , QT
+t
+Student and teacher query positions corresponding to token ˆyt
+Sec. 3.2
+V S
+t , V T
+t
+Student- and teacher-visible attention supports at reasoning step t
+Sec. 3.2
+P
+Reference-solution positions available only to the teacher
+Sec. 3.2
+AS
+t , AT
+t
+Student and teacher attention distributions obtained by restricting the
+head-averaged attention rows to their respective visible supports and
+renormalizing
+Sec. 3.2
+e
+AT
+t
+Teacher attention projected and renormalized onto the student-visible
+support
+Eq. (6)
+Objectives and hyperparameters
+Dtok
+Token-distribution divergence
+Eq. (4)
+Dattn
+Generalized Jensen–Shannon divergence between projected teacher at-
+tention and student attention
+Eq. (8)
+β, M (β)
+t
+JSD interpolation coefficient and corresponding mixture distribution
+Eq. (8)
+ℓattn(t)
+Per-step attention-distillation loss
+Eq. (8)
+Ltok
+Token-level distillation objective
+Eq. (4)
+Lattn
+Attention-level distillation objective
+Eq. (9)
+λattn
+Attention-loss weight
+Eq. (10)
+L
+Final joint-distillation objective
+Eq. (10)
+Theoretical analysis
+ρt
+Teacher attention mass assigned to reference-solution positions
+App. O.1
+Dβ
+Generalized Jensen–Shannon divergence used in the theoretical analysis App. O.1
+αt
+Effective JSD interpolation coefficient on the student-visible support
+App. O.2
+Cβ(ρ)
+Minimum divergence determined by the teacher attention mass outside
+the student-visible support
+App. O.2
+O.1
+PRELIMINARIES
+Attention distributions.
+For a fixed problem x, reference solution y⋆, sampled trajectory ˆy, and
+reasoning step t, let V S
+t and V T
+t
+denote the student and teacher attention supports defined in Sec. 3.2.
+22
+
+--- PAGE 23 ---
+The reference-solution positions available only to the teacher are denoted by P, with
+V T
+t
+= V S
+t ∪P,
+V S
+t ∩P = ∅.
+Let AT
+t denote the teacher attention of Sec. 3.2, renormalized over V T
+t ; this leaves Eq. (6) un-
+changed. We denote the teacher attention mass assigned to the reference-solution positions by
+ρt = P
+i∈P AT
+t (i). The remaining mass on V S
+t is therefore 1−ρt, and the student-support projection
+in Eq. (6) can be written as
+1 −ρt =
+X
+i∈V S
+t
+AT
+t (i),
+eAT
+t (i) = AT
+t (i)
+1 −ρt
+,
+i ∈V S
+t .
+For the nonempty student-visible support used in OPASD, the denominator in Eq. (6) is positive
+under softmax attention, so ρt < 1 and the projection is well defined. Equivalently, eAT
+t is the teacher
+attention conditioned on the attended position lying in V S
+t . As shown in Eq. (7), this conditioning
+preserves the teacher’s relative attention between student-visible positions.
+Attention divergence.
+For the analysis below, we write Dβ(p, q) for the generalized Jensen–
+Shannon divergence used in Eq. (8),
+Dβ(p, q) = βDKL(p∥M) + (1 −β)DKL(q∥M),
+M = βp + (1 −β)q,
+where β ∈(0, 1) and p and q are probability distributions on the same finite set. We use the standard
+convention 0 log(0/a) = 0 for a ≥0. The divergence is finite because M ≥βp and M ≥(1 −β)q
+entrywise. At β = 1
+2, Dβ reduces to the Jensen–Shannon divergence (Lin, 1991). The teacher
+distribution appears as the first argument, matching the ordering used in Eq. (8).
+Lemma O.1 (Nonnegativity of Dβ). For β ∈(0, 1), Dβ(p, q) ≥0, with equality if and only if p = q.
+Proof. By Gibbs’ inequality, both KL terms in Dβ(p, q) are nonnegative and equal zero only when
+their two arguments are identical. Since β ∈(0, 1), Dβ(p, q) = 0 requires p = M and q = M,
+where M = βp + (1 −β)q. Hence p = q. Conversely, p = q gives Dβ(p, q) = 0.
+O.2
+OPTIMALITY OF STUDENT-SUPPORT PROJECTION
+We now compare the projected teacher attention with any other attention distribution q supported on
+V S
+t . When comparing q with AT
+t over V T
+t , we take q(i) = 0 for i ∈P. Define
+αt = β(1 −ρt)
+1 −βρt
+,
+Cβ(ρ) = βρ log 1
+β + β(1 −ρ) log 1 −ρ
+1 −βρ −(1 −β) log(1 −βρ).
+Theorem O.2 (Optimality of the projected target). For β ∈(0, 1) and any attention distribution q
+supported on V S
+t ,
+Dβ(AT
+t , q) = Cβ(ρt) + (1 −βρt)Dαt( eAT
+t , q).
+(11)
+Hence eAT
+t is the unique minimizer of Dβ(AT
+t , q) over all attention distributions supported on V S
+t .
+The minimum value Cβ(ρt) is zero if and only if ρt = 0 and is strictly increasing in ρt.
+Proof. Write s = 1 −ρt and Z = 1 −βρt. Since ρt < 1 and β ∈(0, 1), both are positive. Moreover,
+αt = βs
+Z ,
+1 −αt = 1 −β
+Z
+,
+and Z −βs = 1 −β > 0. Hence 0 < αt < 1.
+Let M = βAT
+t + (1 −β)q be the mixture in Dβ(AT
+t , q). Since q assigns zero mass to P, M = βAT
+t
+on P. On V S
+t , we have AT
+t = s eAT
+t . Defining
+R = αt eAT
+t + (1 −αt)q,
+we obtain
+M = βs eAT
+t + (1 −β)q = ZR
+on V S
+t .
+23
+
+--- PAGE 24 ---
+Since R ≥αt eAT
+t and R ≥(1 −αt)q entrywise, the KL terms below are finite.
+Splitting the teacher KL term over P and V S
+t gives
+βDKL(AT
+t ∥M) = βρt log 1
+β + βs
+X
+i∈V S
+t
+eAT
+t (i) log s eAT
+t (i)
+ZR(i)
+= βρt log 1
+β + βs log s
+Z + βsDKL( eAT
+t ∥R).
+Since q assigns zero mass to P, the second KL term is
+(1 −β)DKL(q∥M) = −(1 −β) log Z + (1 −β)DKL(q∥R).
+The terms independent of R are exactly Cβ(ρt). Using βs = Zαt and 1 −β = Z(1 −αt), the
+remaining terms give
+Dβ(AT
+t , q) = Cβ(ρt) + Z
+h
+αtDKL( eAT
+t ∥R) + (1 −αt)DKL(q∥R)
+i
+= Cβ(ρt) + (1 −βρt)Dαt( eAT
+t , q),
+which proves Eq. (11).
+By Lemma O.1, Dαt( eAT
+t , q) ≥0, with equality if and only if q = eAT
+t . Since 1 −βρt > 0, the
+projected teacher attention is the unique minimizer.
+Finally, Cβ(0) = 0. Differentiating gives
+C′
+β(ρ) = β log 1 −βρ
+β(1 −ρ),
+where the non-logarithmic terms cancel because β(1 −ρ) + (1 −β) = 1 −βρ. For 0 ≤ρ < 1,
+1 −βρ > β(1 −ρ) because their difference is 1 −β > 0. Hence C′
+β(ρ) > 0, so Cβ(ρ) is zero if and
+only if ρ = 0 and is strictly increasing in ρ.
+Theorem O.2 provides a theoretical justification for the student-support projection. Among all atten-
+tion distributions supported on the student-visible positions, eAT
+t uniquely minimizes the generalized
+Jensen–Shannon divergence to the full privileged-teacher attention, while the minimum divergence
+increases with the teacher attention mass assigned to positions unavailable to the student.
+24

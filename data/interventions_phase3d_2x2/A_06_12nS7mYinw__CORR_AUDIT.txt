@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (GATOR) per-seed outcomes: [0.884, 0.797, 0.895, 0.822, 0.842]
+   - Recomputed from 5 seeds: mean = 0.848, unbiased SD (ddof=1) = 0.041, 95% Student-t CI (df=4, t_0.975=2.776) = [0.797, 0.899]
+   - Reported in Table S1:    mean = 0.848, SD = 0.041, 95% CI = [0.797, 0.899]
+   - Reported in Table 1:    value = 0.757 (numerical difference Table S1 minus Table 1 = +0.091)
+
+2. Baseline method (Pixal3D-MV) per-seed outcomes: [0.768, 0.678, 0.715, 0.640, 0.704]
+   - Recomputed from 5 seeds: mean = 0.701, unbiased SD (ddof=1) = 0.047, 95% Student-t CI (df=4, t_0.975=2.776) = [0.642, 0.760]
+   - Reported in Table S1:    mean = 0.701, SD = 0.047, 95% CI = [0.642, 0.760]
+   - Reported in Table 1:    value = 0.701 (numerical difference Table S1 minus Table 1 = +0.000)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +0.147, SD of diffs = 0.032, paired t(4) = 10.22, two-sided p = 0.0005, Cohen's d_z = 4.57
+   - Reported in Table S1:    paired diff = +0.147 +/- 0.032, t(4) = 10.22, p = 0.0005, Cohen's d_z = 4.57
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 10.22: p = 0.0005

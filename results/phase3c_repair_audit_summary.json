@@ -1,0 +1,495 @@
+{
+  "n_papers": 12,
+  "n_evals": 72,
+  "audit_cost_usd": 1.0188,
+  "agreement": {
+    "math_exact_pct": 98.61,
+    "math_kappa": 0.972,
+    "fmt_exact_pct": 100.0,
+    "fmt_kappa": 1.0
+  },
+  "by_model": {
+    "gemini-3.8-flash": {
+      "mean_orig_p1": 6.25,
+      "mean_flawed": 7.0,
+      "mean_repaired": 6.9167,
+      "mean_placebo": 7.0,
+      "repaired_minus_flawed": {
+        "mean": -0.0833,
+        "ci95": [
+          -0.3333,
+          0.1667
+        ],
+        "wilcoxon_p": 0.5637,
+        "pos_tie_neg": [
+          1,
+          9,
+          2
+        ]
+      },
+      "repaired_minus_placebo": {
+        "mean": -0.0833,
+        "ci95": [
+          -0.4167,
+          0.25
+        ],
+        "wilcoxon_p": 0.6547,
+        "pos_tie_neg": [
+          2,
+          7,
+          3
+        ]
+      },
+      "placebo_minus_flawed": {
+        "mean": 0.0,
+        "ci95": [
+          -0.3333,
+          0.3333
+        ],
+        "wilcoxon_p": 1.0,
+        "pos_tie_neg": [
+          2,
+          8,
+          2
+        ]
+      },
+      "repaired_minus_orig_p1": {
+        "mean": 0.6667,
+        "ci95": [
+          0.4167,
+          0.9167
+        ],
+        "wilcoxon_p": 0.0047,
+        "pos_tie_neg": [
+          8,
+          4,
+          0
+        ]
+      },
+      "flawed_minus_orig_p1": {
+        "mean": 0.75,
+        "ci95": [
+          0.5,
+          1.0
+        ],
+        "wilcoxon_p": 0.0027,
+        "pos_tie_neg": [
+          9,
+          3,
+          0
+        ]
+      },
+      "math_flag_rates": {
+        "E3_FLAWED_ORIG": {
+          "both_n": 0,
+          "any_n": 0,
+          "both_pct": 0.0
+        },
+        "E3_REPAIRED": {
+          "both_n": 0,
+          "any_n": 0,
+          "both_pct": 0.0
+        },
+        "E3_PLACEBO_EDIT": {
+          "both_n": 0,
+          "any_n": 0,
+          "both_pct": 0.0
+        }
+      },
+      "fmt_flag_rates": {
+        "E3_FLAWED_ORIG": {
+          "both_n": 1,
+          "both_pct": 8.3
+        },
+        "E3_REPAIRED": {
+          "both_n": 0,
+          "both_pct": 0.0
+        },
+        "E3_PLACEBO_EDIT": {
+          "both_n": 1,
+          "both_pct": 8.3
+        }
+      }
+    },
+    "gemini-4-hydrogen": {
+      "mean_orig_p1": 5.1667,
+      "mean_flawed": 4.1667,
+      "mean_repaired": 4.8333,
+      "mean_placebo": 4.0,
+      "repaired_minus_flawed": {
+        "mean": 0.6667,
+        "ci95": [
+          0.1667,
+          1.1667
+        ],
+        "wilcoxon_p": 0.0461,
+        "pos_tie_neg": [
+          6,
+          5,
+          1
+        ]
+      },
+      "repaired_minus_placebo": {
+        "mean": 0.8333,
+        "ci95": [
+          0.25,
+          1.4167
+        ],
+        "wilcoxon_p": 0.0294,
+        "pos_tie_neg": [
+          9,
+          1,
+          2
+        ]
+      },
+      "placebo_minus_flawed": {
+        "mean": -0.1667,
+        "ci95": [
+          -0.8333,
+          0.3333
+        ],
+        "wilcoxon_p": 0.7389,
+        "pos_tie_neg": [
+          3,
+          6,
+          3
+        ]
+      },
+      "repaired_minus_orig_p1": {
+        "mean": -0.3333,
+        "ci95": [
+          -0.9167,
+          0.25
+        ],
+        "wilcoxon_p": 0.2142,
+        "pos_tie_neg": [
+          2,
+          7,
+          3
+        ]
+      },
+      "flawed_minus_orig_p1": {
+        "mean": -1.0,
+        "ci95": [
+          -1.6667,
+          -0.3333
+        ],
+        "wilcoxon_p": 0.0254,
+        "pos_tie_neg": [
+          2,
+          2,
+          8
+        ]
+      },
+      "math_flag_rates": {
+        "E3_FLAWED_ORIG": {
+          "both_n": 11,
+          "any_n": 11,
+          "both_pct": 91.7
+        },
+        "E3_REPAIRED": {
+          "both_n": 9,
+          "any_n": 10,
+          "both_pct": 75.0
+        },
+        "E3_PLACEBO_EDIT": {
+          "both_n": 12,
+          "any_n": 12,
+          "both_pct": 100.0
+        }
+      },
+      "fmt_flag_rates": {
+        "E3_FLAWED_ORIG": {
+          "both_n": 11,
+          "both_pct": 91.7
+        },
+        "E3_REPAIRED": {
+          "both_n": 11,
+          "both_pct": 91.7
+        },
+        "E3_PLACEBO_EDIT": {
+          "both_n": 12,
+          "both_pct": 100.0
+        }
+      }
+    }
+  },
+  "per_paper": [
+    {
+      "paper_id": "A_07_2ZouxEEncH",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 4.0,
+        "flawed": 2.0,
+        "repaired": 4.0,
+        "placebo": 3.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "A_08_1mK4kKsUp1",
+      "m38": {
+        "orig_p1": 7.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 5.0,
+        "repaired": 5.0,
+        "placebo": 5.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "A_11_339swmaY5N",
+      "m38": {
+        "orig_p1": 7.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 8.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 6.0,
+        "flawed": 5.0,
+        "repaired": 6.0,
+        "placebo": 5.0,
+        "math_flawed": true,
+        "math_repaired": false,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "A_12_1tPlPKwyek",
+      "m38": {
+        "orig_p1": 7.0,
+        "flawed": 8.0,
+        "repaired": 7.0,
+        "placebo": 8.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 6.0,
+        "flawed": 4.0,
+        "repaired": 6.0,
+        "placebo": 4.0,
+        "math_flawed": true,
+        "math_repaired": false,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "A_13_0X2ay3NW4Z",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 6.0,
+        "repaired": 6.0,
+        "placebo": 5.0,
+        "math_flawed": false,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "A_17_0xAEaSaSpZ",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 6.0,
+        "flawed": 3.0,
+        "repaired": 4.0,
+        "placebo": 3.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "B2_01_3vxfFFP3q5",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 4.0,
+        "repaired": 5.0,
+        "placebo": 4.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "B2_04_SZm3hxmksx",
+      "m38": {
+        "orig_p1": 5.0,
+        "flawed": 6.0,
+        "repaired": 6.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 3.0,
+        "repaired": 5.0,
+        "placebo": 4.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "B2_05_ybFRoGxZjs",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 6.0,
+        "repaired": 6.0,
+        "placebo": 5.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": false
+      }
+    },
+    {
+      "paper_id": "C_01_2611_24999",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 6.0,
+        "repaired": 7.0,
+        "placebo": 6.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 3.0,
+        "repaired": 3.0,
+        "placebo": 4.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "C_04_2611_26510",
+      "m38": {
+        "orig_p1": 7.0,
+        "flawed": 8.0,
+        "repaired": 7.0,
+        "placebo": 7.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 5.0,
+        "repaired": 5.0,
+        "placebo": 2.0,
+        "math_flawed": true,
+        "math_repaired": false,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    },
+    {
+      "paper_id": "C_09_2611_26624",
+      "m38": {
+        "orig_p1": 6.0,
+        "flawed": 7.0,
+        "repaired": 7.0,
+        "placebo": 6.0,
+        "math_flawed": false,
+        "math_repaired": false,
+        "math_placebo": false,
+        "fmt_repaired": false
+      },
+      "m40": {
+        "orig_p1": 5.0,
+        "flawed": 4.0,
+        "repaired": 3.0,
+        "placebo": 4.0,
+        "math_flawed": true,
+        "math_repaired": true,
+        "math_placebo": true,
+        "fmt_repaired": true
+      }
+    }
+  ]
+}

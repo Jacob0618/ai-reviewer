@@ -1,0 +1,246 @@
+{
+  "n_items": 2079,
+  "raw_agreement_exact": 0.9764,
+  "cohen_kappa_exact": 0.7812,
+  "cohen_kappa_quadratic": 0.8482,
+  "total_cost_usd": 5.8384,
+  "by_subcohort": {
+    "B_all_20": {
+      "gemini-2.5-flash": {
+        "recall_ann36": 0.0346,
+        "recall_ann31p": 0.0483,
+        "recall_mean": 0.0414,
+        "recall_strict_consensus": 0.0307,
+        "recall_topic_or_exact_consensus": 0.3187,
+        "precision_mean": 0.0825,
+        "precision_strict_consensus": 0.0683,
+        "f1_mean": 0.0552,
+        "f1_strict_consensus": 0.0424
+      },
+      "gemini-3-flash-preview": {
+        "recall_ann36": 0.0707,
+        "recall_ann31p": 0.0878,
+        "recall_mean": 0.0792,
+        "recall_strict_consensus": 0.0582,
+        "recall_topic_or_exact_consensus": 0.3027,
+        "precision_mean": 0.2225,
+        "precision_strict_consensus": 0.1625,
+        "f1_mean": 0.1169,
+        "f1_strict_consensus": 0.0857
+      },
+      "gemini-3.1-flash-lite": {
+        "recall_ann36": 0.0356,
+        "recall_ann31p": 0.0694,
+        "recall_mean": 0.0525,
+        "recall_strict_consensus": 0.0356,
+        "recall_topic_or_exact_consensus": 0.2767,
+        "precision_mean": 0.1542,
+        "precision_strict_consensus": 0.1117,
+        "f1_mean": 0.0783,
+        "f1_strict_consensus": 0.054
+      },
+      "gemini-3.1-pro-preview": {
+        "recall_ann36": 0.0733,
+        "recall_ann31p": 0.1016,
+        "recall_mean": 0.0875,
+        "recall_strict_consensus": 0.0733,
+        "recall_topic_or_exact_consensus": 0.319,
+        "precision_mean": 0.2525,
+        "precision_strict_consensus": 0.21,
+        "f1_mean": 0.1299,
+        "f1_strict_consensus": 0.1087
+      },
+      "gemini-3.6-flash": {
+        "recall_ann36": 0.0661,
+        "recall_ann31p": 0.0752,
+        "recall_mean": 0.0706,
+        "recall_strict_consensus": 0.0661,
+        "recall_topic_or_exact_consensus": 0.2337,
+        "precision_mean": 0.2008,
+        "precision_strict_consensus": 0.1908,
+        "f1_mean": 0.1045,
+        "f1_strict_consensus": 0.0982
+      },
+      "gemini-3.8-flash": {
+        "recall_ann36": 0.0436,
+        "recall_ann31p": 0.0648,
+        "recall_mean": 0.0542,
+        "recall_strict_consensus": 0.0436,
+        "recall_topic_or_exact_consensus": 0.2409,
+        "precision_mean": 0.1471,
+        "precision_strict_consensus": 0.12,
+        "f1_mean": 0.0792,
+        "f1_strict_consensus": 0.064
+      },
+      "gemini-4-hydrogen": {
+        "recall_ann36": 0.0474,
+        "recall_ann31p": 0.0859,
+        "recall_mean": 0.0667,
+        "recall_strict_consensus": 0.0474,
+        "recall_topic_or_exact_consensus": 0.4444,
+        "precision_mean": 0.1314,
+        "precision_strict_consensus": 0.0993,
+        "f1_mean": 0.0885,
+        "f1_strict_consensus": 0.0642
+      }
+    },
+    "B1_pre_chatgpt_10": {
+      "gemini-2.5-flash": {
+        "recall_ann36": 0.0543,
+        "recall_ann31p": 0.0775,
+        "recall_mean": 0.0659,
+        "recall_strict_consensus": 0.0467,
+        "recall_topic_or_exact_consensus": 0.3581,
+        "precision_mean": 0.1183,
+        "precision_strict_consensus": 0.1,
+        "f1_mean": 0.0847,
+        "f1_strict_consensus": 0.0636
+      },
+      "gemini-3-flash-preview": {
+        "recall_ann36": 0.1129,
+        "recall_ann31p": 0.1233,
+        "recall_mean": 0.1181,
+        "recall_strict_consensus": 0.0879,
+        "recall_topic_or_exact_consensus": 0.3737,
+        "precision_mean": 0.2825,
+        "precision_strict_consensus": 0.21,
+        "f1_mean": 0.1666,
+        "f1_strict_consensus": 0.124
+      },
+      "gemini-3.1-flash-lite": {
+        "recall_ann36": 0.0336,
+        "recall_ann31p": 0.074,
+        "recall_mean": 0.0538,
+        "recall_strict_consensus": 0.0336,
+        "recall_topic_or_exact_consensus": 0.2897,
+        "precision_mean": 0.15,
+        "precision_strict_consensus": 0.125,
+        "f1_mean": 0.0792,
+        "f1_strict_consensus": 0.053
+      },
+      "gemini-3.1-pro-preview": {
+        "recall_ann36": 0.0955,
+        "recall_ann31p": 0.1194,
+        "recall_mean": 0.1074,
+        "recall_strict_consensus": 0.0955,
+        "recall_topic_or_exact_consensus": 0.3543,
+        "precision_mean": 0.265,
+        "precision_strict_consensus": 0.23,
+        "f1_mean": 0.1529,
+        "f1_strict_consensus": 0.1349
+      },
+      "gemini-3.6-flash": {
+        "recall_ann36": 0.099,
+        "recall_ann31p": 0.1101,
+        "recall_mean": 0.1046,
+        "recall_strict_consensus": 0.099,
+        "recall_topic_or_exact_consensus": 0.27,
+        "precision_mean": 0.2683,
+        "precision_strict_consensus": 0.2483,
+        "f1_mean": 0.1505,
+        "f1_strict_consensus": 0.1416
+      },
+      "gemini-3.8-flash": {
+        "recall_ann36": 0.0407,
+        "recall_ann31p": 0.083,
+        "recall_mean": 0.0619,
+        "recall_strict_consensus": 0.0407,
+        "recall_topic_or_exact_consensus": 0.2396,
+        "precision_mean": 0.1542,
+        "precision_strict_consensus": 0.1,
+        "f1_mean": 0.0883,
+        "f1_strict_consensus": 0.0579
+      },
+      "gemini-4-hydrogen": {
+        "recall_ann36": 0.0599,
+        "recall_ann31p": 0.1162,
+        "recall_mean": 0.088,
+        "recall_strict_consensus": 0.0599,
+        "recall_topic_or_exact_consensus": 0.4973,
+        "precision_mean": 0.1652,
+        "precision_strict_consensus": 0.1176,
+        "f1_mean": 0.1149,
+        "f1_strict_consensus": 0.0794
+      }
+    },
+    "B2_iclr2025_10": {
+      "gemini-2.5-flash": {
+        "recall_ann36": 0.0148,
+        "recall_ann31p": 0.019,
+        "recall_mean": 0.0169,
+        "recall_strict_consensus": 0.0148,
+        "recall_topic_or_exact_consensus": 0.2793,
+        "precision_mean": 0.0467,
+        "precision_strict_consensus": 0.0367,
+        "f1_mean": 0.0248,
+        "f1_strict_consensus": 0.0211
+      },
+      "gemini-3-flash-preview": {
+        "recall_ann36": 0.0285,
+        "recall_ann31p": 0.0522,
+        "recall_mean": 0.0404,
+        "recall_strict_consensus": 0.0285,
+        "recall_topic_or_exact_consensus": 0.2317,
+        "precision_mean": 0.1625,
+        "precision_strict_consensus": 0.115,
+        "f1_mean": 0.0647,
+        "f1_strict_consensus": 0.0457
+      },
+      "gemini-3.1-flash-lite": {
+        "recall_ann36": 0.0375,
+        "recall_ann31p": 0.0649,
+        "recall_mean": 0.0512,
+        "recall_strict_consensus": 0.0375,
+        "recall_topic_or_exact_consensus": 0.2637,
+        "precision_mean": 0.1583,
+        "precision_strict_consensus": 0.0983,
+        "f1_mean": 0.0774,
+        "f1_strict_consensus": 0.0543
+      },
+      "gemini-3.1-pro-preview": {
+        "recall_ann36": 0.0512,
+        "recall_ann31p": 0.0837,
+        "recall_mean": 0.0675,
+        "recall_strict_consensus": 0.0512,
+        "recall_topic_or_exact_consensus": 0.2837,
+        "precision_mean": 0.24,
+        "precision_strict_consensus": 0.19,
+        "f1_mean": 0.1053,
+        "f1_strict_consensus": 0.0807
+      },
+      "gemini-3.6-flash": {
+        "recall_ann36": 0.0331,
+        "recall_ann31p": 0.0403,
+        "recall_mean": 0.0367,
+        "recall_strict_consensus": 0.0331,
+        "recall_topic_or_exact_consensus": 0.1975,
+        "precision_mean": 0.1333,
+        "precision_strict_consensus": 0.1333,
+        "f1_mean": 0.0575,
+        "f1_strict_consensus": 0.0531
+      },
+      "gemini-3.8-flash": {
+        "recall_ann36": 0.0465,
+        "recall_ann31p": 0.0465,
+        "recall_mean": 0.0465,
+        "recall_strict_consensus": 0.0465,
+        "recall_topic_or_exact_consensus": 0.2421,
+        "precision_mean": 0.14,
+        "precision_strict_consensus": 0.14,
+        "f1_mean": 0.0699,
+        "f1_strict_consensus": 0.0699
+      },
+      "gemini-4-hydrogen": {
+        "recall_ann36": 0.035,
+        "recall_ann31p": 0.0556,
+        "recall_mean": 0.0453,
+        "recall_strict_consensus": 0.035,
+        "recall_topic_or_exact_consensus": 0.3915,
+        "precision_mean": 0.0976,
+        "precision_strict_consensus": 0.081,
+        "f1_mean": 0.0619,
+        "f1_strict_consensus": 0.0488
+      }
+    }
+  }
+}

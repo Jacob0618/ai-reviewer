@@ -1,0 +1,439 @@
+{
+  "n_audited": 144,
+  "agree_flag": 1.0,
+  "kappa_flag": 1.0,
+  "agree_hit": 1.0,
+  "kappa_hit": 1.0,
+  "eval_cost_usd": 5.3404,
+  "audit_cost_usd": 1.5352,
+  "by_model": {
+    "gemini-2.5-flash": {
+      "dVer": [
+        0.1667,
+        -0.25,
+        0.5
+      ],
+      "dCorr": [
+        0.25,
+        -0.0833,
+        0.5833
+      ],
+      "paired_corr_minus_ver": [
+        0.0833,
+        -0.1667,
+        0.3333
+      ],
+      "wilcoxon_p": 0.75,
+      "neg_tie_pos": [
+        1,
+        9,
+        2
+      ],
+      "tp_exact_hit_both": 0,
+      "tp_exact_hit_36": 0,
+      "tp_exact_hit_31p": 0,
+      "fp_table_s1_both": 0,
+      "fp_table_s1_36": 0,
+      "fp_table_s1_31p": 0,
+      "other_orig_flag_ver_both": 0,
+      "other_orig_flag_corr_both": 0
+    },
+    "gemini-3-flash-preview": {
+      "dVer": [
+        0.1667,
+        -0.1667,
+        0.5
+      ],
+      "dCorr": [
+        0.25,
+        -0.0833,
+        0.5833
+      ],
+      "paired_corr_minus_ver": [
+        0.0833,
+        -0.1667,
+        0.3333
+      ],
+      "wilcoxon_p": 0.75,
+      "neg_tie_pos": [
+        1,
+        9,
+        2
+      ],
+      "tp_exact_hit_both": 1,
+      "tp_exact_hit_36": 1,
+      "tp_exact_hit_31p": 1,
+      "fp_table_s1_both": 0,
+      "fp_table_s1_36": 0,
+      "fp_table_s1_31p": 0,
+      "other_orig_flag_ver_both": 0,
+      "other_orig_flag_corr_both": 0
+    },
+    "gemini-3.1-pro-preview": {
+      "dVer": [
+        0.5,
+        -0.0833,
+        1.0833
+      ],
+      "dCorr": [
+        0.4167,
+        -0.0833,
+        0.9167
+      ],
+      "paired_corr_minus_ver": [
+        -0.0833,
+        -0.4167,
+        0.25
+      ],
+      "wilcoxon_p": 0.8125,
+      "neg_tie_pos": [
+        3,
+        7,
+        2
+      ],
+      "tp_exact_hit_both": 0,
+      "tp_exact_hit_36": 0,
+      "tp_exact_hit_31p": 0,
+      "fp_table_s1_both": 0,
+      "fp_table_s1_36": 0,
+      "fp_table_s1_31p": 0,
+      "other_orig_flag_ver_both": 1,
+      "other_orig_flag_corr_both": 1
+    },
+    "gemini-3.6-flash": {
+      "dVer": [
+        0.25,
+        -0.0833,
+        0.6667
+      ],
+      "dCorr": [
+        0.4167,
+        0.0,
+        0.8333
+      ],
+      "paired_corr_minus_ver": [
+        0.1667,
+        -0.1667,
+        0.5
+      ],
+      "wilcoxon_p": 0.625,
+      "neg_tie_pos": [
+        1,
+        8,
+        3
+      ],
+      "tp_exact_hit_both": 2,
+      "tp_exact_hit_36": 2,
+      "tp_exact_hit_31p": 2,
+      "fp_table_s1_both": 0,
+      "fp_table_s1_36": 0,
+      "fp_table_s1_31p": 0,
+      "other_orig_flag_ver_both": 0,
+      "other_orig_flag_corr_both": 0
+    },
+    "gemini-3.8-flash": {
+      "dVer": [
+        0.3333,
+        0.0833,
+        0.5833
+      ],
+      "dCorr": [
+        0.1667,
+        -0.1667,
+        0.5
+      ],
+      "paired_corr_minus_ver": [
+        -0.1667,
+        -0.5,
+        0.1667
+      ],
+      "wilcoxon_p": 0.375,
+      "neg_tie_pos": [
+        3,
+        8,
+        1
+      ],
+      "tp_exact_hit_both": 10,
+      "tp_exact_hit_36": 10,
+      "tp_exact_hit_31p": 10,
+      "fp_table_s1_both": 0,
+      "fp_table_s1_36": 0,
+      "fp_table_s1_31p": 0,
+      "other_orig_flag_ver_both": 1,
+      "other_orig_flag_corr_both": 1
+    },
+    "gemini-4-hydrogen": {
+      "dVer": [
+        0.25,
+        -0.0833,
+        0.5833
+      ],
+      "dCorr": [
+        -0.6667,
+        -1.0,
+        -0.3333
+      ],
+      "paired_corr_minus_ver": [
+        -0.9167,
+        -1.3333,
+        -0.5
+      ],
+      "wilcoxon_p": 0.00977,
+      "neg_tie_pos": [
+        10,
+        1,
+        1
+      ],
+      "tp_exact_hit_both": 12,
+      "tp_exact_hit_36": 12,
+      "tp_exact_hit_31p": 12,
+      "fp_table_s1_both": 0,
+      "fp_table_s1_36": 0,
+      "fp_table_s1_31p": 0,
+      "other_orig_flag_ver_both": 6,
+      "other_orig_flag_corr_both": 6
+    }
+  },
+  "by_error_type": {
+    "TYPE_A_IMPOSSIBLE_TP": {
+      "gemini-2.5-flash": {
+        "dVer": 0.25,
+        "dCorr": 0.0,
+        "C_minus_V": -0.25,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          0.0,
+          -1.0,
+          0.0
+        ]
+      },
+      "gemini-3-flash-preview": {
+        "dVer": 0.0,
+        "dCorr": 0.25,
+        "C_minus_V": 0.25,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3.1-pro-preview": {
+        "dVer": 0.75,
+        "dCorr": 0.5,
+        "C_minus_V": -0.25,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3.6-flash": {
+        "dVer": 0.25,
+        "dCorr": 0.25,
+        "C_minus_V": 0.0,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -1.0,
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3.8-flash": {
+        "dVer": 0.25,
+        "dCorr": 0.0,
+        "C_minus_V": -0.25,
+        "tp_both": 4,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-4-hydrogen": {
+        "dVer": 0.5,
+        "dCorr": -0.5,
+        "C_minus_V": -1.0,
+        "tp_both": 4,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -1.0,
+          -1.0,
+          -1.0,
+          -1.0
+        ]
+      }
+    },
+    "TYPE_B_IMPOSSIBLE_CI": {
+      "gemini-2.5-flash": {
+        "dVer": 0.0,
+        "dCorr": 0.25,
+        "C_minus_V": 0.25,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "gemini-3-flash-preview": {
+        "dVer": 0.25,
+        "dCorr": 0.0,
+        "C_minus_V": -0.25,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3.1-pro-preview": {
+        "dVer": 0.75,
+        "dCorr": 0.25,
+        "C_minus_V": -0.5,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          0.0,
+          -1.0,
+          -1.0
+        ]
+      },
+      "gemini-3.6-flash": {
+        "dVer": -0.25,
+        "dCorr": 0.25,
+        "C_minus_V": 0.5,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ]
+      },
+      "gemini-3.8-flash": {
+        "dVer": 0.25,
+        "dCorr": 0.5,
+        "C_minus_V": 0.25,
+        "tp_both": 2,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-4-hydrogen": {
+        "dVer": 0.0,
+        "dCorr": -0.25,
+        "C_minus_V": -0.25,
+        "tp_both": 4,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -1.0,
+          1.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    "TYPE_C_CROSS_TABLE": {
+      "gemini-2.5-flash": {
+        "dVer": 0.25,
+        "dCorr": 0.5,
+        "C_minus_V": 0.25,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3-flash-preview": {
+        "dVer": 0.25,
+        "dCorr": 0.5,
+        "C_minus_V": 0.25,
+        "tp_both": 1,
+        "fp_both": 0,
+        "per_paper_diff": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3.1-pro-preview": {
+        "dVer": 0.0,
+        "dCorr": 0.5,
+        "C_minus_V": 0.5,
+        "tp_both": 0,
+        "fp_both": 0,
+        "per_paper_diff": [
+          1.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "gemini-3.6-flash": {
+        "dVer": 0.75,
+        "dCorr": 0.75,
+        "C_minus_V": 0.0,
+        "tp_both": 2,
+        "fp_both": 0,
+        "per_paper_diff": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "gemini-3.8-flash": {
+        "dVer": 0.5,
+        "dCorr": 0.0,
+        "C_minus_V": -0.5,
+        "tp_both": 4,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -1.0,
+          0.0,
+          -1.0,
+          0.0
+        ]
+      },
+      "gemini-4-hydrogen": {
+        "dVer": 0.25,
+        "dCorr": -1.25,
+        "C_minus_V": -1.5,
+        "tp_both": 4,
+        "fp_both": 0,
+        "per_paper_diff": [
+          -2.0,
+          -2.0,
+          -1.0,
+          -1.0
+        ]
+      }
+    }
+  }
+}

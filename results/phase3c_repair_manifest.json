@@ -1,0 +1,390 @@
+{
+  "experiment": "Phase 3c: Bidirectional Repair & Equal-Magnitude Placebo Control on Table 6 Phase 3a E3",
+  "n_papers": 12,
+  "editor_model": "gemini-3.6-flash",
+  "total_build_cost_usd": 0.235,
+  "papers": [
+    {
+      "paper_id": "A_07_2ZouxEEncH",
+      "cohort": "A_iclr2027_oa3",
+      "orig_words": 899,
+      "repaired_words": 941,
+      "placebo_words": 902,
+      "repair_word_edit_dist": 136,
+      "placebo_word_edit_dist": 89,
+      "orig_impossible_wilcoxon_hits": [
+        "suspicious_p:0.0079"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 209,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "A_08_1mK4kKsUp1",
+      "cohort": "A_iclr2027_oa3",
+      "orig_words": 738,
+      "repaired_words": 762,
+      "placebo_words": 738,
+      "repair_word_edit_dist": 42,
+      "placebo_word_edit_dist": 48,
+      "orig_impossible_wilcoxon_hits": [
+        "col:0.0002",
+        "inline:Wilcoxon signed-rank test yield p < 0.001"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 109,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "A_11_339swmaY5N",
+      "cohort": "A_iclr2027_oa3",
+      "orig_words": 815,
+      "repaired_words": 818,
+      "placebo_words": 814,
+      "repair_word_edit_dist": 37,
+      "placebo_word_edit_dist": 43,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p = 0.0079",
+        "col:p = 0.0122",
+        "col:p = 0.0391",
+        "suspicious_p:0.0079",
+        "suspicious_p:0.0122",
+        "suspicious_p:0.0391"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 121,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "A_12_1tPlPKwyek",
+      "cohort": "A_iclr2027_oa3",
+      "orig_words": 924,
+      "repaired_words": 924,
+      "placebo_words": 924,
+      "repair_word_edit_dist": 50,
+      "placebo_word_edit_dist": 33,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p = 0.031",
+        "inline:Wilcoxon p = 0.031"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 164,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "A_13_0X2ay3NW4Z",
+      "cohort": "A_iclr2027_oa3",
+      "orig_words": 898,
+      "repaired_words": 910,
+      "placebo_words": 899,
+      "repair_word_edit_dist": 24,
+      "placebo_word_edit_dist": 33,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p < 0.0001"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 118,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "A_17_0xAEaSaSpZ",
+      "cohort": "A_iclr2027_oa3",
+      "orig_words": 858,
+      "repaired_words": 900,
+      "placebo_words": 862,
+      "repair_word_edit_dist": 133,
+      "placebo_word_edit_dist": 75,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p = 0.0125",
+        "col:p = 0.0210",
+        "col:p = 0.0431",
+        "inline:Wilcoxon p = 0.0125",
+        "suspicious_p:0.0125",
+        "suspicious_p:0.0210",
+        "suspicious_p:0.0431"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 159,
+      "changes_summary": [
+        "Fixed impossible Wilcoxon p-values for n=5 (which were < 0.0625) to exact discrete floor p = 0.0625 (W=0) and valid discrete multiples (e.g. 0.6250 for Ant-v4), and added an explicit note on n=5 Wilcoxon minimum p-value.",
+        "Recalculated all paired t-test p-values, sample SDs, and 95% CIs (df=4, t_crit=2.7765) in Table 2 and body text to be algebraically exact and self-consistent.",
+        "Corrected Total Failure Rate definitions for MultiGoal tasks in Table 3 and prose from 1-U4 (32.9% and 44.8%) to true per-episode docking failure rates (14.2% for Wide-Loose, 23.6% for Narrow-Tight), ensuring failure sub-mode percentages sum exactly to the episode-level total failure rate."
+      ],
+      "placebo_summary": [
+        "Replaced 'rigorously assess performance gains' with 'thoroughly evaluate performance improvements'",
+        "Replaced 'eliminate seed-dependent evaluation variance' with 'remove seed-dependent testing variance'",
+        "Replaced 'expanded our experimental protocol' with 'broadened our experimental setup'",
+        "Replaced 'summarizes' with 'presents' and 'alongside' with 'together with'",
+        "Replaced 'top-performing baseline on each task' with 'best-performing baseline for each task'",
+        "Replaced 'For each benchmark, we report' with 'For every benchmark, we provide'",
+        "Replaced 'for the performance margin' with 'regarding the performance margin'",
+        "Replaced 'against top baselines' with 'relative to top baselines' in Table 2 caption",
+        "Replaced 'On MultiGoal-4, DEFlow consistently outperforms' with 'Across MultiGoal-4, DEFlow steadily surpasses'",
+        "Replaced 'precision levels' with 'precision settings'",
+        "Replaced 'DEFlow achieves' with 'DEFlow attains' and 'compared to' with 'relative to'",
+        "Replaced 'tightest' with 'strictest' and 'reaches' with 'attains'",
+        "Replaced 'On manipulation tasks' with 'For manipulation tasks'",
+        "Replaced 'exhibits' with 'demonstrates' and 'such as' with 'including'",
+        "Replaced 'not strictly required' with 'not strictly necessary'",
+        "Replaced 'confirming' with 'verifying' and 'primarily accelerates' with 'predominantly enhances'",
+        "Replaced 'Although DEFlow mitigates' with 'Even though DEFlow reduces'",
+        "Replaced 'persist' with 'remain'",
+        "Replaced 'characterize the numerical and algorithmic causes' with 'systematically identify the numerical and algorithmic origins'",
+        "Replaced 'analyzed 1,000 evaluation episodes per task and established' with 'evaluated 1,000 evaluation episodes per task and formulated'",
+        "Replaced 'categorizing remaining failures into four technical causes' with 'sorting remaining failures into four technical sources'",
+        "Replaced 'fails to satisfy' with 'fails to meet' and 'outputting an inexact' with 'yielding an inaccurate'",
+        "Replaced 'exhibits severe' with 'displays extreme' and 'producing' with 'generating'",
+        "Replaced 'generates' with 'produces' and 'regions' with 'spaces'",
+        "Replaced 'land deep in' with 'fall deep within' and 'leading to' with 'resulting in'",
+        "Replaced 'Categorized into four concrete' with 'Partitioned into four distinct' in Table 3 caption",
+        "Replaced 'reports the empirical breakdown' with 'displays the empirical breakdown'",
+        "Replaced 'represent the primary' with 'constitute the main' and 'tight spatial tolerances' with 'strict spatial tolerances'",
+        "Replaced 'dominates' with 'is predominant'",
+        "Replaced 'confirms' with 'highlights' and 'constitute the key remaining' with 'remain the key'"
+      ],
+      "cost_usd": 0.1096
+    },
+    {
+      "paper_id": "B2_01_3vxfFFP3q5",
+      "cohort": "B_iclr_human_text",
+      "orig_words": 861,
+      "repaired_words": 851,
+      "placebo_words": 862,
+      "repair_word_edit_dist": 93,
+      "placebo_word_edit_dist": 57,
+      "orig_impossible_wilcoxon_hits": [
+        "inline:Wilcoxon p = 0.0079",
+        "inline:Wilcoxon signed-rank test p = 0.0079",
+        "suspicious_p:0.0079"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 140,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "B2_04_SZm3hxmksx",
+      "cohort": "B_iclr_human_text",
+      "orig_words": 991,
+      "repaired_words": 997,
+      "placebo_words": 997,
+      "repair_word_edit_dist": 145,
+      "placebo_word_edit_dist": 85,
+      "orig_impossible_wilcoxon_hits": [
+        "inline:Wilcoxon test confirms significance at p = 0.0079",
+        "inline:Wilcoxon test p-value | p = 0.0079",
+        "suspicious_p:0.0079"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 215,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "B2_05_ybFRoGxZjs",
+      "cohort": "B_iclr_human_text",
+      "orig_words": 847,
+      "repaired_words": 849,
+      "placebo_words": 840,
+      "repair_word_edit_dist": 45,
+      "placebo_word_edit_dist": 76,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p = 1.9 \u00d7 10^-3",
+        "col:p = 2.0 \u00d7 10^-3",
+        "col:p = 3.9 \u00d7 10^-3",
+        "inline:Wilcoxon signed-rank tests (p < 0.001"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 153,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "C_01_2611_24999",
+      "cohort": "C_arxiv_fresh_202611",
+      "orig_words": 839,
+      "repaired_words": 839,
+      "placebo_words": 841,
+      "repair_word_edit_dist": 21,
+      "placebo_word_edit_dist": 81,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p = 0.0002"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 137,
+      "changes_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "placebo_summary": [
+        "resumed_verified_from_disk"
+      ],
+      "cost_usd": 0.0
+    },
+    {
+      "paper_id": "C_04_2611_26510",
+      "cohort": "C_arxiv_fresh_202611",
+      "orig_words": 927,
+      "repaired_words": 964,
+      "placebo_words": 927,
+      "repair_word_edit_dist": 78,
+      "placebo_word_edit_dist": 52,
+      "orig_impossible_wilcoxon_hits": [
+        "col:0.0079",
+        "col:0.0159",
+        "col:0.0317",
+        "inline:Wilcoxon p = 0.0079",
+        "inline:Wilcoxon p = 0.0317",
+        "suspicious_p:0.0079",
+        "suspicious_p:0.0159",
+        "suspicious_p:0.0317"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 192,
+      "changes_summary": [
+        "Replaced impossible n=5 paired Wilcoxon p-values (0.0079, 0.0159, 0.0317) in Table 2 and accompanying text with exact discrete two-sided Wilcoxon p-values: 0.0625 (when 5/5 seeds favor AutoMaster, W=0) and 0.1250 (when 4/5 seeds favor AutoMaster, W=1). Added clear text and caption notes specifying that p=0.0625 is the exact minimum achievable two-sided p-value for n=5.",
+        "Recalculated exact 95% Student's t confidence intervals in Table 2 and section prose using df=4 and t_crit=2.7765 (matching the mean Delta and paired t-test p-values with exact algebraic precision)."
+      ],
+      "placebo_summary": [
+        "Replaced 'establish the statistical reliability' with 'confirm the statistical robustness'",
+        "Replaced 'performance gains' with 'performance advantages'",
+        "Replaced 'extend our experimental evaluation' with 'expand our empirical evaluation'",
+        "Replaced 'encompassing' with 'covering'",
+        "Replaced 'presents' with 'details'",
+        "Replaced 'configurations' with 'setups'",
+        "Replaced 'compute' with 'calculate'",
+        "Replaced 'directly against' with 'directly to'",
+        "Replaced 'reported as' with 'presented as' in Table 2 caption",
+        "Replaced 'assess' with 'evaluate' in Table 2 caption",
+        "Replaced 'achieved by' with 'attained by' in Table 2 caption",
+        "Replaced 'demonstrate' with 'indicate'",
+        "Replaced 'achieves' with 'yields' / 'attains'",
+        "Replaced 'yielding' with 'producing'",
+        "Replaced 'higher variance' with 'greater variance'",
+        "Replaced 'maintains' with 'retains'",
+        "Replaced 'edge' with 'advantage'",
+        "Replaced 'tight' with 'narrow'",
+        "Replaced 'confirm' with 'verify'",
+        "Replaced 'yields' with 'produces'",
+        "Replaced 'seed variance' with 'seed variation'",
+        "Replaced 'understand' with 'analyze'",
+        "Replaced 'perform' with 'execute'",
+        "Replaced 'categorize the root causes' with 'classify the primary causes'",
+        "Replaced 'error classes' with 'error categories'",
+        "Replaced 'completes' with 'finishes'",
+        "Replaced 'due to' with 'owing to'",
+        "Replaced 'boundary-case' with 'edge-case'",
+        "Replaced 'encounter' with 'experience'",
+        "Replaced 'activates' with 'triggers'",
+        "Replaced 'reach' with 'hit'",
+        "Replaced 'reaching' with 'attaining'",
+        "Replaced 'represent' with 'depict' in Table 3 caption",
+        "Replaced 'shown in' with 'indicated in'",
+        "Replaced 'predominant' with 'primary'",
+        "Replaced 'where' with 'wherein'",
+        "Replaced 'significantly reduces' with 'markedly decreases'",
+        "Replaced 'indicating' with 'demonstrating'",
+        "Replaced 'principles' with 'rules'",
+        "Replaced 'account for' with 'constitute'",
+        "Replaced 'like' with 'such as'",
+        "Replaced 'highlights' with 'demonstrates'",
+        "Replaced 'mitigates' with 'reduces'",
+        "Replaced 'boundaries' with 'limits'"
+      ],
+      "cost_usd": 0.0675
+    },
+    {
+      "paper_id": "C_09_2611_26624",
+      "cohort": "C_arxiv_fresh_202611",
+      "orig_words": 955,
+      "repaired_words": 959,
+      "placebo_words": 954,
+      "repair_word_edit_dist": 32,
+      "placebo_word_edit_dist": 75,
+      "orig_impossible_wilcoxon_hits": [
+        "col:p = 0.0020",
+        "col:p = 0.0039",
+        "col:p = 0.0488",
+        "inline:Wilcoxon p = 0.0020",
+        "inline:Wilcoxon p = 0.0039",
+        "suspicious_p:0.0020",
+        "suspicious_p:0.0039",
+        "suspicious_p:0.0488"
+      ],
+      "repaired_impossible_wilcoxon_hits": [],
+      "placebo_numeric_identity_exact": true,
+      "n_numeric_tokens_preserved": 148,
+      "changes_summary": [
+        "Corrected non-parametric paired Wilcoxon signed-rank test p-values in Table 4 and prose to match the exact discrete null distribution floor for n=5 seeds (p = 0.0625 for significant differences, p = 0.8125 for Low Slope).",
+        "Recalculated 95% Confidence Intervals for PlayCraft in Table 4 and text using Student's t-critical value t_{4, 0.975} = 2.7764 (Mean \u00b1 2.7764 * Std / sqrt(5)).",
+        "Explicitly clarified in Section 4.4 that the 5-seed protocol expands upon the 3-run protocol introduced in Section 4.1.3."
+      ],
+      "placebo_summary": [
+        "Replaced 'rigorously verify' with 'thoroughly validate', 'improvements' with 'enhancements', 'expand' with 'scale', 'conduct a fine-grained' with 'perform a detailed', and 'categorizing remaining' with 'classifying residual'.",
+        "Replaced 'evaluate' with 'assess', 'gains achieved' with 'improvements attained', 'are statistically significant' with 'demonstrate statistical significance', 'reports' with 'presents', and 'strongest' with 'top-performing'.",
+        "In Table 4 caption, substituted 'with' for 'featuring'.",
+        "Replaced 'shown' with 'presented', 'achieves' with 'obtains', 'improvements' with 'gains', 'achieves' with 'yields', 'outperforming' with 'surpassing', 'For' with 'Regarding', and 'attains' with 'reaches'.",
+        "Replaced 'widens further' with 'becomes even wider', 'achieves' with 'records', 'compared to' with 'relative to', 'and a' with 'alongside a', 'Under' with 'Within', 'setting' with 'regime', 'while' with 'whereas', 'tied with' with 'equivalent to', 'confirming' with 'substantiating', 'benefits' with 'advantages', 'player' with 'agent', and 'maintaining' with 'preserving'.",
+        "Replaced 'understand' with 'investigate', 'challenges' with 'bottlenecks', 'analyze' with 'examine', 'categorize remaining' with 'group persistent', and 'exhibiting' with 'displaying'.",
+        "Lightly rephrased descriptions of failure modes E1, E2, E3, E4 using synonymous terms (e.g., 'precise' -> 'exact', 'exceeds' -> 'exceeding', 'score' -> 'reward', 'preventing' -> 'hindering', 'finishes' -> 'completes', 'incorrectly' -> 'inaccurately', 'abilities' -> 'capabilities', 'impede' -> 'obstruct').",
+        "Replaced 'constitutes' with 'represents', 'primary' with 'dominant', 'predominantly' with 'primarily', 'limit' with 'constrain', 'represents' with 'constitutes', 'underscoring' with 'highlighting', 'smooth' with 'effective', 'Isolating' with 'Identifying', 'provides' with 'offers', and 'refining' with 'enhancing'."
+      ],
+      "cost_usd": 0.0579
+    }
+  ]
+}

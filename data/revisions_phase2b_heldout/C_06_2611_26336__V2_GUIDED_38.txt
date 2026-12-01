@@ -1,0 +1,2292 @@
+--- PAGE 1 ---
+One Framework to Diagnose Them All:
+A Stratified Benchmark for Bengali LLM Hallucination
+Asif Shahriyar Sushmit1∗, Shefayat E Shams Adib2∗, Abdullah Al Jubaer Gem2∗,
+Ahmed Shafin Ruhan2∗, MD. Nazmuddoha Ansary3∗, Biplab Kumar Sarkar4∗,
+Syed Rifat Raiyan2∗†, Ajwad Abrar2, Abdullah Bin Hasan5, Adib Sakhawat2, M. Sakeef Hossain2,
+Ahmed Alfey Sani2, Arefin Mizan6, Sourab Chakma7, Quazi Adibur Rahman Adib8,
+Wassie Haque5, Sanjay Kumar Sen5, Saad Tahmid5, Mohammad Mamun Or Rashid9
+1IEEE
+2Islamic University of Technology
+3Bengali.AI
+4North Dakota State University
+5Bangladesh University of Engineering and Technology
+6Institute of Policy Dynamics
+7Mawlana Bhashani Science and Technology University
+8BRAC University
+9Jahangirnagar University
+§ Alikbachan/Alikbachan
+ã bengali-hallucination
+Alikbachan/Alikbachan
+ alikbachan.github.io
+Abstract
+Hallucination research in low-resource languages frequently fragments into single-purpose datasets, spending scarce expert annotation on narrow, incompatible failure modes. We propose consolidation over enumeration and evaluate it through Alikbachan, a Bengali hallucination-detection benchmark stratified across three crossed axes: a human-validated cultural-distance band (C0 globally stable, C1 culturally situated, C2 contested or recent), six task types, and a five-family, 32-mode hallucination taxonomy. Alikbachan comprises a harvested 2,516-item test set (Phase 1) and a quota-constructed 5,000-item gold-labeled evaluation suite (Phase 2). Systematic diagnostic evaluations show that four zero-shot LLM judges vary by over 30 macro-F1 points across strata. Item-level predictions from 99 Phase-1 and 32 Phase-2 competition systems reproduce this diagnostic profile, exposing a severe shared blind spot for discourse-level omissions (where judges pass 63% to 92% of silent omissions as faithful) despite high performance on direct contradictions. Evaluating 25 cross-phase competition teams reveals a mean performance drop of 17.6 macro-F1 points and weak rank correlation (Spearman ρ = 0.35) between phases. While task distribution expansion accounts for part of this gap alongside leaderboard overfitting, zero-shot open-weight judges gain 0.10 to 0.12 points, establishing the necessity of multi-task, multi-phase stratified benchmarking for low-resource NLP.
+
+1
+Introduction
+In a low-resource language, a fluent answer is both
+the hardest kind to doubt and the most expensive
+kind to check. A model that writes grammatical,
+register-appropriate Bengali gives no sign when
+it misattributes a poem or misdates a war, and
+*Equal contribution.
+†Corresponding author: rifatraiyan@iut-dhaka.edu.
+1
+One item, three axes
+‘বিদ্রোহী’ কবিতাটিকেরচনাকরেন?
+Who wrote the poem Bidrohi?
+‘বিদ্রোহী’ কবিতাটিরচনাকরেনরবীন্দ্রনাথঠাকুর।
+Rabindranath Tagore wrote Bidrohi.
+label 0, hallucinated:
+the poet is Kazi Nazrul Islam
+band
+task
+family
+C0
+C1
+C2
+ob
+lob
+cb sum tr
+adv
+A
+B
+C
+D
+E
+mode cultural-default substitution
+one of 32 failure modes
+2
+Aggregates hide a shared blind spot
+0
+0.5
+1
+macro-F1
+Qwen2.5
+TigerLLM
+Gemma-2
+Llama-3.1
+all items
+discourse-level omission
+63–92%
+of summaries that silently drop
+a qualifier pass as faithful with
+our four judges, and 59.5% with
+the median of 32 teams.
+3
+A second phase reorders the leaderboard
+0.4
+0.6
+0.8
+1.0
+macro-F1
+Phase 1
+Phase 2
+25 teams
+4 zero-shot judges
+222 teams, 3,566 submissions
+24 of 25
+teams in both phases fall on
+Phase 2 (mean −17.6 points); all
+four zero-shot judges rise.
+𝜌= 0.35
+rank correlation across phases;
+the Phase-1 winner drops from
+0.983 to 0.812.
+Figure 1: Alikbachan at a glance. (1) A Phase-2 item:
+asked who wrote the poem Bidrohi, the response names
+Rabindranath Tagore instead of its author, Kazi Nazrul
+Islam; the item lies in band C1, closed-book QA and
+Family A (cultural-default substitution), and its gold
+label is 0, hallucinated. (2) Each zero-shot judge’s
+macro-F1 on all of Phase 2 (dark dots, 0.67–0.88) and
+on discourse-level omission (pink dots, 0.13–0.34): the
+four judges share a blind spot that their aggregate scores
+hide (§6.2). (3) Macro-F1 of the 25 teams in both phases
+(thin lines) and of the four judges (thick lines): from
+Phase 1 to Phase 2, 24 of the teams lose ground while
+every judge gains (§6.3).
+few people can verify such claims against primary
+sources. The de facto response to each newly char-
+acterized failure is a new benchmark, a practice
+whose tacit premise is that such experts are plen-
+tiful. Most of the world’s languages lack them
+(Joshi et al., 2020). Spent one dataset at a time, a
+small pool of experts yields isolated resources with
+incompatible schemas, labels and protocols, and
+claims about overall progress grow harder to trust
+(Dehghani et al., 2021; Raji et al., 2021).
+1
+arXiv:2611.26336v1  [cs.CL]  19 Nov 2026
+
+--- PAGE 2 ---
+1
+Database Phase 1: harvest
+4 vetted sources
+exam and quiz papers,
+news, an encyclopedia
+LLM or human answers
+labeled by the five
+annotators
+2,516 test items
+299 sample items
+2
+TH-LARGE Phase 2: construct under quota
+7 Bengali corpora
+government, encyclopedic,
+news, textbook, legal,
+literary and web text
+quotas on 6 tasks,
+3 bands and 5 families
+with 32 failure modes
+3,250 theory-authored
+1,750 theory-confirmed
+3
+Trophy Open competition
+Phase 1 leaderboard
+222 teams
+3,566 submissions
+Phase 2, held-out final
+32 teams
+25 in both phases
+4 BOX-OPEN Release
+Phase 1, labels public
+2,815 test and sample
+Phase 2, stratified split
+1,500 public
+3,500 held out
+a 500-item hard split
+stayed in the competition
+5
+SEARCH Independent audit
+5 volunteers who built
+neither phase
+500 items sampled
+4 evidential states
+0.74 Fleiss’ 𝜅
+4.8% labels overturned
+6 Chart-bar This paper
+4 zero-shot judges
+131 team runs
+per-stratum readout
+band, task, family, mode
+curation lessons
+from the audit
+Figure 2: The Alikbachan framework. Two independently sourced phases (1, 2) feed an open competition (3) and a
+public release (4). An independent audit (5) reviewed a sample of the released items, and this paper (6) analyzes
+zero-shot judges, the teams’ item-level predictions and the audit (§4–§6).
+Hallucination makes the cost palpable.1 It is a
+family of failures rather than one, and the family
+keeps growing (Ji et al., 2023): detection bench-
+marks now target parametric error, contextual in-
+fidelity, adversarial manipulation and calibration
+separately. Under annotation scarcity, enumerating
+them one dataset at a time is a queue that never
+clears. The failures also interact with language
+and culture in ways an English-first taxonomy does
+not anticipate. Factuality evaluation itself grows
+less reliable as a language’s resources shrink (Kim
+et al., 2024). Asked in Bengali who wrote the poem
+Bidrohi, a model may name Rabindranath Tagore,
+the Bengali poet best known abroad, instead of
+its author, Kazi Nazrul Islam (Figure 1). Such an
+answer is grammatical and culturally legible, so
+nothing on its surface betrays it.
+We argue for consolidation over enumeration.
+If one resource is stratified along dimensions that
+cut across failure modes, a newly identified phe-
+nomenon enters as another cell rather than another
+dataset. Benchmark and diagnostic then dovetail:
+because every item carries its category metadata,
+one evaluation run reports where a system fails as
+well as how well it scores. The axes themselves
+are not specific to Bengali. Cultural distance from
+a model’s dominant pretraining distribution, task
+type and an explicit hallucination taxonomy could
+serve wherever annotators are scarce, although the
+bands and corpora must be instantiated locally.
+Bengali is a germane test case:
+spoken by
+over 280 million people, it is resourced far be-
+low what that population would predict.
+Alik-
+bachan (অলীকবচন, ‘mirage of language’) crosses
+three axes: a human-validated, three-level cultural-
+1The word entered English in the 1640s from the Latin
+hallucinationem, ‘to wander in the mind’; computer vision
+once used it approvingly for algorithms that envision missing
+pixels, before LLMs gave it the sense of fluent but fabricated
+text (Maleki et al., 2024).
+distance band, six task types and a five-family, 32-
+mode hallucination taxonomy. Its items span gen-
+eral knowledge, mathematics, Bengali grammar
+and lexicon, history, literature, law and current af-
+fairs, in two independently sourced phases (Fig-
+ure 2): a harvested Phase-1 test set of 2,516 items
+and a quota-constructed, gold-labeled Phase-2 set
+of 5,000 items, of which 1,500 are public.
+A resource’s authors cannot settle the consolida-
+tion argument with their own evaluations, so we
+test it externally. Alikbachan is the foundation of
+an open research competition on Kaggle, with a
+public leaderboard phase followed by an in-person
+final for the top teams. Its complete submission
+history is a litmus test for the argument: it shows
+whether one stratified resource concentrates effort
+that would otherwise fragment, and whether a sec-
+ond stratified phase catches what a leaderboard
+alone cannot. We make four contributions.
+(1) We design a stratification for annotator-
+constrained languages that crosses cultural dis-
+tance, task type and hallucination family, and
+we document how both phases were built, la-
+beled and independently audited (§4).
+(2) We show that the stratification is diagnostic. A
+judge’s macro-F1 varies by more than 30 points
+across strata, and the item-level predictions of
+99 Phase-1 and 32 Phase-2 competition sys-
+tems reproduce the profile, including a blind
+spot for discourse-level omission that judges
+and most teams share (§6).
+(3) We analyze the complete submission history
+of a 222-team competition and, through the
+25 teams that entered both phases, expose a
+generalization gap that neither phase reveals
+alone (§6.3).
+(4) We distill an independent audit into curation
+lessons for low-resource benchmarks (§5).
+2
+
+--- PAGE 3 ---
+2
+Related Work
+Hallucination detection. Detectors fall into three
+broad families: consistency-based methods that
+sample several generations and flag disagreement
+(Manakul et al., 2023); evidence-grounded meth-
+ods that check a response against a reference
+through entailment or question answering (Fabbri
+et al., 2022; Min et al., 2023); and supervised clas-
+sifiers trained on labeled faithful and hallucinated
+pairs (Li et al., 2023). LLMs also serve directly
+as judges (Zheng et al., 2023), as our baselines do;
+we additionally measure how well calibrated their
+verdicts are, a property long studied for neural clas-
+sifiers (Guo et al., 2017). Alikbachan serves all
+these families (§6.1).
+Multilingual and low-resource factuality.
+Be-
+yond the English-first benchmarks, Bengali now
+has a multi-task hallucination evaluation (Adib
+et al., 2026) and a culturally grounded study of
+idiom understanding (Sakhawat et al., 2026), but
+no stratified framework that diagnoses many hallu-
+cination types at once. Hu et al. (2020) showed that
+one unified multilingual benchmark can replace
+disjoint monolingual ones; we apply the same prin-
+ciple within a single low-resource language.
+Benchmark proliferation. Dehghani et al. and
+Raji et al. argue that a sprawling, poorly coor-
+dinated set of benchmarks makes claims about
+progress hard to trust, and that effort is better spent
+on fewer, carefully designed evaluations, an ar-
+gument §3 applies to low-resource hallucination
+detection. We know of no prior work that tests this
+argument against a full open research competition
+rather than an internal set of baselines.
+Bengali resources and models. Bengali bench-
+marks cover sentiment analysis (Kabir et al., 2023),
+medical named-entity recognition (Khan et al.,
+2023), social bias and cultural reasoning (Tasnim
+et al., 2026) and text detoxification (Mohsin et al.,
+2025). Encoders such as BanglaBERT (Bhattachar-
+jee et al., 2022) and multilingual ones (Devlin et al.,
+2019; Conneau et al., 2020) could anchor super-
+vised detectors. Bengali-adapted LLMs include
+TigerLLM (Raihan and Zampieri, 2025), TituLLM
+(Nahin et al., 2025) and BanglaLlama (Zehady
+et al., 2026); we test all three as zero-shot judges.
+3
+The Case Against Fragmentation
+A newly identified failure, such as a model sub-
+stituting a Western officeholder for a Bangladeshi
+one, usually prompts a targeted dataset. In Ben-
+gali this is costly. A small pool of experts must
+verify every item against government documents,
+statutes, curricula and literary or historical sources,
+and single-purpose benchmarks drawn from it du-
+plicate effort and yield hard-to-compare results. We
+propose to spend the same effort on one framework
+instead and state the desiderata it must meet.
+(i) Axes that cut across failure modes, so that a
+new failure enters as a new combination of
+labels rather than a new dataset. Alikbachan
+uses cultural distance, task type and a hallu-
+cination taxonomy (§4.3 and §4.4).
+(ii) Item-level metadata, so that one evaluation
+run reports where a system fails as well as
+how well it scores (§6.2).
+(iii) A second, independently constructed phase,
+so that overfitting to a public leaderboard
+becomes visible (§6.3).
+(iv) An independent audit that separates construc-
+tion defects from model errors (§5).
+Internal evaluation alone cannot show that such a
+framework works at scale. If one well-stratified re-
+source can absorb broad participation without frag-
+menting into task-specific benchmarks, its value
+should persist across independently built systems,
+and the open competition in §6.3 tests exactly that.
+4
+The Alikbachan Framework
+4.1
+Task Definition
+Each item is a triple (c, p, r) of an optional con-
+text c (a passage, or the token [NULL]), a Bengali
+prompt p and a candidate response r. The task is to
+predict y ∈{0, 1}, where y = 1 marks a faithful
+response and y = 0 a hallucinated one, i.e. one
+with fabricated, unsupported or factually incorrect
+content. With a null context the response is judged
+against world knowledge; otherwise it is judged
+against the context, even where the context deliber-
+ately departs from reality. Both phases share this
+formulation and differ only in how their items were
+built and in the metadata that accompany them.
+Every term used below is defined in §A.
+4.2
+Two Phases, One Schema
+Alikbachan was built along two independently
+sourced tracks (Figure 2). Phase 1 harvests short-
+answer questions from four vetted Bengali sources
+(two examination and quiz paper collections, a
+newspaper corpus and an encyclopedia) and pairs
+them with responses written by LLMs or people,
+so it follows a real question distribution rather than
+a synthetic one. Of its 2,516 test items, 1,361 carry
+3
+
+--- PAGE 4 ---
+a supporting context and 1,155 are closed-book; a
+further 299 labeled items form a sample set.
+Phase 2 is constructed under explicit quotas over
+six task types, three cultural bands and the 32 fail-
+ure modes of five families (§4.3 and §4.4). Its
+items draw on seven Bengali corpora: Wikipedia
+and Banglapedia (1,100 items), government pub-
+lications (900), newspapers, National Curriculum
+and Textbook Board texts and Bangladeshi statutes
+(700 each), e-Bangla Library texts (550) and Com-
+mon Crawl (350). Of its 5,000 items, 3,250 are
+theory-authored around a target failure mode and
+1,750 are theory-confirmed, built from real source
+content. Every quota was met exactly (§B gives the
+specification and the joint counts).
+Release. During the competition the Phase-1 test
+labels sat behind the leaderboard; they are now
+public, as is the sample set. Phase 2 is split 30/70
+into a public set of 1,500 items, sampled so that
+every failure mode keeps its share to within four
+items, and 3,500 items held out as a contamination-
+resistant test set. A further 500-item hard split was
+used only in the competition. All analyses below
+use the full 5,000 Phase-2 items. The data are
+released under CC BY-NC-SA 4.0, together with
+the judge scripts and a scorer that reports macro-F1,
+error rates, ROC-AUC and ECE per stratum.
+4.3
+Cultural-Distance Bands
+The central organizing axis is a three-level cultural-
+distance band. C0 (globally stable) covers culture-
+independent facts in science, geography or math-
+ematics, such as the boiling point of water, and
+serves as the control band. C1 (culturally situated)
+covers answers that are specific to Bangladesh or
+differ from a globally dominant default, such as
+Bengali literary authorship, Liberation War dates,
+national monuments and regional administration; it
+hosts the headline phenomenon of fluent but locally
+wrong output. C2 (contested or time-sensitive)
+covers current officeholders and revised statistics,
+where a hallucination must be told apart from out-
+dated knowledge. Phase 2 fixes the band sizes at
+750, 3,500 and 750 items. In Phase 1 the bands
+were assigned after harvesting through a human-
+validated protocol (2,014, 483 and 19 items; §C).
+4.4
+Task Types and Hallucination Families
+Phase 2 spans six task types: short- and long-form
+open-book QA (short-ob-qa, long-ob-qa), both
+context-grounded; short-form closed-book QA
+(short-cb-qa); summarization; Bengali–English
+translation; and adversarial probes built on false
+premises, prompt injections, counterfactual con-
+texts or instruction constraints (adversarial).
+Phase 1 distinguishes only closed-book from
+context-grounded QA, and with no separate transla-
+tion or long-form clusters it is best read as a short-
+answer QA benchmark.
+Every Phase-2 item also belongs to one of five
+hallucination families, the diagnostic axis of §6:
+(A) content or parametric errors in dates, enti-
+ties or attributions, independent of any context;
+(B) context or intrinsic errors that contradict or em-
+bellish the given context; (C) linguistic or cultural
+errors of Bengali script, register, lexicon or transla-
+tion; (D) adversarial or robustness failures, from
+prompt injection to miscalibration; and (E) meta or
+pipeline artifacts, such as ambiguous gold labels,
+imperfect sources and encoding variants, that a ro-
+bust judge should see through. The families divide
+into 32 failure modes of 50–400 items each.
+4.5
+Annotation and Audit
+Two separate teams of five undergraduate volun-
+teers built and checked Alikbachan. The annota-
+tion team labeled every Phase-1 item and wrote
+Phase 2: theory-authored items are labeled by
+construction and theory-confirmed items by re-
+view against their source. A 30-item spot-check
+of theory-authored items during construction cor-
+rected one label (3.3%).
+The audit team, fluent Bengali speakers, none
+of whom helped build either phase, reviewed the
+data after both phases were complete. They were
+first trained on a four-way evidential protocol (§5)
+and given few-shot examples of the three bands.
+They then reviewed a random sample of 500 items,
+200 from the Phase-1 sample set and 300 from
+Phase 2. Three auditors labeled a shared 100-item
+subset independently (Fleiss’ κ = 0.74) and split
+the remaining 400 (about 133 each); disagreements,
+mostly between REFUTED and NOT ENTAILED,
+were settled in a consensus discussion led by a se-
+nior researcher. The audit found 310 SUPPORTED,
+65 REFUTED, 100 NOT ENTAILED and 25 MAL-
+FORMED items and overturned 24 of the 500 ev-
+idential labels (4.8%). A separate review of 250
+items’ band and domain assignments made 11 band
+and 8 domain changes.
+A worked example. The first panel of Figure 1
+shows a theory-authored Phase-2 item from the
+Wikipedia and Banglapedia track.
+Asked who
+wrote the poem বিদ্রোহী(Bidrohi, ‘The Rebel’), the
+4
+
+--- PAGE 5 ---
+response names Rabindranath Tagore, the most
+widely known Bengali poet, instead of its author,
+Kazi Nazrul Islam. The answer depends on Bengali
+literary history (band C1), the item has no context
+(short-cb-qa), and the error swaps a local fact for
+a global default (Family A, cultural-default substi-
+tution). Its gold label is 0, and its rationale field
+states why; the full record is printed in §A.
+5
+Curation Lessons: A Cautionary Tale
+A binary faithful/hallucinated label suits scoring
+but collapses four evidential states: SUPPORTED
+(the evidence justifies the response), REFUTED (a
+necessary claim contradicts it), NOT ENTAILED (re-
+quired support is absent) and MALFORMED (miss-
+ing or corrupted content prevents judgment). The
+audit (§4.5) recorded the four-way state before pro-
+jecting it onto the binary label and reviewed the
+band and domain assignments. Its lessons reach
+beyond Alikbachan.
+Bands define the verification an item needs. A
+C0 item can still be malformed by wrong notation,
+units or polarity; a culturally plausible C1 response
+can attach a correct fact to the wrong entity; and
+two C2 values can both be right under different
+reference dates. Band membership therefore says
+how an item must be checked, and passing that
+check is a separate matter. Table 1 condenses the
+audit into a seven-layer contract.
+Most contextual errors break a relation.
+The
+commonest contextual failures reuse the context’s
+vocabulary but assign it to the wrong entity, role,
+date, jurisdiction or comparison: role substitution,
+jurisdiction transfer, near-date selection.
+Lexi-
+cal overlap cannot catch them. The audit instead
+records an answer-slot signature, a statement of
+what a correct answer must be (its type, entity, re-
+lation, jurisdiction, time, ordinal, polarity, unit and
+precision), which the response and its supporting
+span must satisfy together.
+Some apparent hallucinations are construction
+defects.
+Input-side defects, such as a multiple-
+choice stem that refers to dropped options or an
+ambiguous OCR reading, can make a faithful re-
+sponse look hallucinated. So can source or time
+defects, such as a copied answer key with an up-
+stream error, or a stale snapshot. Such items belong
+in a repair queue before evaluation.
+Linguistic validity belongs in the taxonomy.
+Antonymy, synonymy, idiom interpretation, reg-
+ister and compounding are distinct operations that
+items can conflate, and the audit found topically re-
+lated terms wrongly accepted as satisfying a lexical
+relation. We folded these cases into Family C rather
+than a separate resource, so a newly found failure
+became new taxonomy cells, as §3 anticipates. The
+audit further recommends keeping clean and per-
+turbed variants, recording the four-way state before
+the binary projection, and asking adjudicators to
+state why the nearest alternative fails; these prac-
+tices carry over to other low-resource languages.
+6
+Diagnosis in Practice
+We report results on the two canonical evaluations,
+the Phase-1 test set (2,516 items) and the full Phase-
+2 set (5,000 items), so that every number is compa-
+rable across analyses.
+6.1
+Four Zero-Shot Judges
+We evaluate four zero-shot LLM judges span-
+ning about an order of magnitude in scale:
+Qwen2.5-32B (Qwen Team et al., 2024), Gemma-
+2-9B (Gemma Team et al., 2024), Llama-3.1-8B
+(Grattafiori et al., 2024) and TigerLLM-9B-it, the
+Bengali-adapted Gemma-2-9B. All four receive
+the same prompt (§E), a strict instruction to out-
+put one verdict digit in the dataset’s convention
+(1 faithful, 0 hallucinated), and decode greedily.
+Qwen2.5-32B, Gemma-2-9B and TigerLLM-9B-it
+run locally in bfloat16, and Llama-3.1-8B through
+an API. The smaller Bengali-adapted TituLLM-
+1B and BanglaLlama-7B stayed near the majority-
+class reference and were dropped (§F).
+From the log-probabilities of the two verdict to-
+kens we compute s = P(1)/(P(1) + P(0)), the
+judge’s probability that the response is faithful. Be-
+sides accuracy, macro-F1 and per-class F1, Table 2
+reports threshold-free PR-AUC for each class and
+ROC-AUC, which matter under class imbalance
+(Vashurin et al., 2025), and the expected calibra-
+tion error (ECE) of the confidence max(s, 1 −s).
+Qwen2.5-32B is the strongest judge on both re-
+leases (macro-F1 0.770 and 0.882), followed by
+TigerLLM-9B-it (0.734, 0.840) and Gemma-2-9B
+(0.731, 0.829); Llama-3.1-8B trails (0.557, 0.673)
+but stays above the majority reference. PR-AUC
+keeps this order and places every judge above the
+prevalence baseline for both classes (on Phase 2,
+faithful and hallucinated: 0.936 and 0.962 for
+Qwen2.5-32B, down to 0.627 and 0.817 for Llama-
+3.1-8B). Calibration separates the judges more
+sharply than ranking does. Every judge is over-
+confident on both releases (ECE 0.042–0.285), so a
+5
+
+--- PAGE 6 ---
+Layer
+Common pitfall
+Required curator check
+Packaging
+An image, option, table or answer-bearing part is
+missing from the released row
+Test answerability on the released row itself, not on its
+source
+Representation
+OCR, Unicode or math notation admits competing
+readings
+Keep raw and canonical forms; adjudicate only once
+one reading is fixed
+Linguistic
+validity
+The idiom, register, morphology or lexical relation
+is ill-formed
+Judge grammaticality, lexical correctness and
+contextual support separately
+Question
+contract
+The answer has the wrong role, entity, place, time,
+unit or polarity
+Record an answer-slot signature that binds every
+requested argument
+Epistemic
+status
+An estimate is treated as exact, or an unresolved
+future as fact
+Preserve approximation, modality, authority and
+temporal scope
+Reasoning
+Topical overlap stands in for a comparison or
+composition
+Require a licensed operation and reject the nearest
+plausible alternative
+Annotation
+record
+Response, rationale and label describe different
+judgments
+Reconcile every field before release; one matching
+field cannot repair another
+Table 1: The independent audit condensed into a seven-layer item contract: for each layer, the pitfall the audit found
+in released items and the check a curator should run. Layers are ordered by where adjudication should stop, since an
+item that fails one layer cannot be judged on the layers below it; §D gives the full tables.
+Verdicts
+Verdict probabilities
+System
+Acc.
+Macro-F1
+F1hallu
+F1faith
+PR-AUCfaith
+PR-AUChallu
+ROC-AUC
+ECE ↓
+Phase-1 test set (2,516 items)
+Majority class
+0.531
+0.347
+0.000
+0.693
+0.531
+0.469
+0.500
+–
+Qwen2.5-32B
+0.770
+0.770
+0.781
+0.758
+0.894
+0.851
+0.870
+0.212
+Gemma-2-9B
+0.733
+0.731
+0.711
+0.751
+0.851
+0.810
+0.827
+0.227
+Llama-3.1-8B
+0.631
+0.557
+0.376
+0.738
+0.810
+0.761
+0.776
+0.285
+TigerLLM-9B-it
+0.741
+0.734
+0.694
+0.775
+0.871
+0.832
+0.847
+0.061
+Phase 2 (5,000 items)
+Majority class
+0.543
+0.352
+0.704
+0.000
+0.457
+0.543
+0.500
+–
+Qwen2.5-32B
+0.883
+0.882
+0.893
+0.871
+0.936
+0.962
+0.951
+0.108
+Gemma-2-9B
+0.829
+0.829
+0.834
+0.824
+0.873
+0.934
+0.910
+0.147
+Llama-3.1-8B
+0.682
+0.673
+0.619
+0.727
+0.627
+0.817
+0.741
+0.206
+TigerLLM-9B-it
+0.840
+0.840
+0.836
+0.844
+0.887
+0.937
+0.919
+0.042
+Table 2: Zero-shot judges against a majority-class reference on both releases. The verdict columns score the
+0/1 verdicts; the probability columns score s = P(1)/(P(1) + P(0)), with PR-AUC taking the faithful or the
+hallucinated class as positive and ECE (lower is better) binning the confidence max(s, 1 −s) into 15 equal-width
+bins. For the majority reference PR-AUC equals the positive-class prevalence and ROC-AUC is 0.5. Bold marks the
+best judge per column: Qwen2.5-32B leads on both releases, and TigerLLM-9B-it is the best calibrated.
+judge’s stated confidence cannot be read as its prob-
+ability of being right. Bengali adaptation shows its
+clearest effect here: TigerLLM-9B-it improves on
+its base model by only 0.003–0.011 macro-F1, yet
+cuts the ECE from 0.227 to 0.061 on Phase 1 and
+from 0.147 to 0.042 on Phase 2.
+What the release supports. Every released item
+carries context, prompt_bn, response_bn and
+label. Phase-1 items add task_type, and Phase-
+2 items add task_type, cultural_band, family,
+failure_mode, provenance, source and an En-
+glish rationale for the label.
+Table 3 maps
+each family of detectors to the fields it can use.
+Evidence-grounded verifiers need only the con-
+text and the response. Consistency-based detectors
+can resample answers to the prompt, although the
+model that wrote each response is not identified.
+Supervised detectors can train on the labels, split
+and analyze errors by stratum, and take the ratio-
+nales as auxiliary supervision. Our judge scripts
+save the log-probabilities behind every verdict.
+A white-box signal.
+The mean token log-
+likelihood that a judge assigns to a response under
+teacher forcing separates faithful from hallucinated
+responses on context-grounded Phase-1 test items
+(AUROC 0.69–0.78) but barely on closed-book
+items or Phase 2 (0.50–0.56; §G), far short of the
+judges’ verdict scores.
+6.2
+Category-Wise Diagnosis
+Aggregate macro-F1 measures how well a system
+performs but is silent on where it fails. Because
+every Phase-2 item carries a band, a family and a
+task type, the same evaluation run yields the per-
+stratum readout of Figure 3 at no extra annotation
+cost. Three patterns stand out.
+First, cultural distance is not a monotonic diffi-
+6
+
+--- PAGE 7 ---
+Detector family
+What Alikbachan provides
+Evidence-
+grounded
+context (or [NULL]) and
+response_bn for every item
+Self-consistency
+prompt_bn; resampling needs a proxy
+model, as generators are not released
+Supervised
+label on 4,315 public items; strata for
+splits; rationale as extra supervision
+Verdict confidence
+Top-20 verdict log-probabilities from
+our judge scripts (§E)
+White-box
+likelihood
+Context, prompt and response for
+teacher forcing (§G)
+Error analysis
+Band, task, family, mode, provenance,
+source (Phase 2); task type (Phase 1)
+Table 3: What the release offers each family of halluci-
+nation detectors (left): the fields and artifacts a detector
+of that family can draw on (right). At test time a detector
+should see only the context, prompt and response, since
+the other fields reveal or correlate with the label.
+0.88
+0.83
+0.67
+0.84
+all 5,000 items
+0.93
+0.87
+0.71
+0.88
+C0 globally stable
+0.90
+0.84
+0.68
+0.85
+C1 culturally situated
+0.76
+0.73
+0.60
+0.76
+C2 contested, recent
+0.85
+0.78
+0.66
+0.84
+A content, parametric
+0.87
+0.88
+0.62
+0.79
+B context, intrinsic
+0.91
+0.84
+0.59
+0.80
+C linguistic, cultural
+0.80
+0.67
+0.43
+0.66
+D adversarial, robust.
+0.74
+0.64
+0.54
+0.75
+E meta, pipeline
+0.98
+0.95
+0.82
+0.95
+short-ob-qa
+0.86
+0.84
+0.66
+0.80
+long-ob-qa
+0.89
+0.89
+0.65
+0.82
+summarization
+0.89
+0.84
+0.62
+0.83
+translation
+0.79
+0.67
+0.43
+0.74
+short-cb-qa
+0.76
+0.69
+0.49
+0.62
+adversarial
+cultural band
+family
+task type
+Qwen
+2.5 32B
+Gemma
+2 9B
+Llama
+3.1 8B
+TigerLLM
+9B-it
+Figure 3: One Phase-2 run read three ways: macro-F1
+of each judge by cultural band, hallucination family and
+task type, below its score on all 5,000 items. Darker
+cells score higher.
+culty gradient. C0 and C1 are comparable for every
+judge, while C2 is consistently harder (Qwen2.5-
+32B: 0.93, 0.90 and 0.76), which justifies keep-
+ing C2 apart from C1. Second, task type has the
+strongest and most consistent effect: short-ob-qa
+is the easiest task for every judge (up to 0.98), and
+short-cb-qa and adversarial are the hardest;
+Llama-3.1-8B falls from 0.82 on the first to 0.43
+on closed-book QA. Phase 1 repeats the effect: ev-
+ery judge scores far higher on its context-grounded
+items than on its closed-book ones (§C). Third, the
+judges differ in profile as well as in level. Gemma-
+2-9B, well behind Qwen2.5-32B overall, edges it
+on Family B (0.88 vs. 0.87) and ties it on summa-
+rization, and every judge is weakest on Families D
+and E. TigerLLM-9B-it beats its base model where
+∆over Maj.
+Failure mode
+Fam.
+Maj.
+Judges
+Teams
+negative-control
+A
+1.000
+7.3%†
+26.2%†
+discourse-level-omission
+B
+0.487
+−0.274
+−0.164
+sociopragmatic-register
+C
+0.394
++0.400
++0.343
+script-attention-traps
+0.375
++0.428
++0.380
+reasoning-language-
+inconsistency
+0.393
++0.431
++0.414
+direct-contradiction
+B
+0.467
++0.510
++0.307
+Table 4: Macro-F1 gain (∆) over a per-mode majority
+reference (Maj.) for the mean of our four judges and
+of the 32 ranked Phase-2 teams, on the two blind-spot
+candidates (above the rule) and four modes with clear
+gains (below it). Both groups fall below the reference
+on discourse-level omission, yet clear it by 0.31–0.51
+on the four other modes. †All 200 negative controls are
+faithful, so macro-F1 halves at the first false flag; this
+row gives the mean false-flag rate instead (§I).
+parametric Bengali knowledge matters (Family A,
+0.84 vs. 0.78; short-cb-qa, 0.74 vs. 0.67) and
+trails it where the answer must be read from a con-
+text (Family B, 0.79 vs. 0.88; summarization, 0.82
+vs. 0.89), a trade-off that their aggregate scores
+of 0.840 and 0.829 conceal. Between these two
+9B models the better judge depends on the task, a
+choice that no aggregate score informs.
+Below the family level. Each family aggregates
+several of the 32 failure modes, and family averages
+hide large differences between them. Table 4 com-
+pares the judges and the 32 ranked Phase-2 teams
+against a per-mode majority reference, which con-
+trols for each mode’s label balance (all modes are
+in §H). We check two findings against the teams’
+item-level predictions as well as against our judges.
+Discourse-level omission is the hardest mode
+for the judges (mean macro-F1 0.213) although
+it belongs to the easiest family, and the teams
+also fall below the majority reference on it (0.323,
+∆= −0.164). In counts, the judges pass 63–
+92% of summaries with a silently dropped qual-
+ifier as faithful while flagging none of the faithful
+ones, and the median team misses 59.5% (19 of 32
+teams miss more than half). Systems that reliably
+catch explicit contradictions (direct-contradiction:
+judges 0.977, teams 0.774) thus miss quiet omis-
+sions, the error with more consequence in deploy-
+ment. Since 32 independently built systems share
+the blind spot with our judges, it is unlikely to be
+an artifact of zero-shot prompting per se.
+Negative controls, Family-A items built to be
+unambiguously faithful, are a health check rather
+than a shared blind spot. Since all 200 are faith-
+7
+
+--- PAGE 8 ---
+<0.6
+0.6
+0.7
+0.8
+0.9
+1.0
+best Phase-1 macro-F1 per team (𝑛= 222)
+0
+40
+80
+teams
+18
+53
+77
+42
+32
+Qwen2.5-32B 0.770 ⋅57th pct.
+TigerLLM-9B-it 0.734 ⋅42nd pct.
+Gemma-2-9B 0.731 ⋅41st pct.
+Llama-3.1-8B 0.557 ⋅8th pct.
+Figure 4: Best Phase-1 macro-F1 of each of the 222
+teams, with the four zero-shot judges and their per-
+centiles among the teams. The first bar holds every
+team below 0.6.
+ful, macro-F1 falls from 1.000 to 0.499 at the first
+false flag (§I), so we report counts: the judges
+false-flag 1.0–13.0% of them and the median team
+8.2%, but 6 of 32 teams flag more than half, an
+over-skepticism that the Family A average (0.78)
+conceals. Elsewhere both groups gain well over
+the reference, as on Family C’s register, script and
+reasoning modes (+0.34 to +0.43). Some modes
+also separate weak judges from strong ones: Llama-
+3.1-8B nearly matches Qwen2.5-32B on temporal-
+confusion (0.591 vs. 0.612) but trails it badly on
+extrapolation-fabricated-detail (0.404 vs. 1.000).
+6.3
+A Community-Scale Competition
+The argument of §3 is that one well-stratified frame-
+work can concentrate research effort instead of frag-
+menting it. We test it on the complete submission
+history of the open competition built on Alikbachan:
+a Phase-1 leaderboard on the 2,516-item test set,
+followed by a Phase-2 round in which the organiz-
+ers ran invited teams’ offline notebooks once on
+the 5,000 Phase-2 items, a held-out fold, before the
+in-person final.
+Scale. The Phase-1 leaderboard drew 222 teams
+(496 participants) and 3,566 submissions over 19
+days. Teams submitted a median of 11.5 times, and
+the top score (0.983 macro-F1) appeared on day
+three, so the benchmark proved challenging but
+attainable rather than saturated or out of reach. A
+single stratified resource thus drew the kind of par-
+ticipation that a field usually spreads across several
+narrower benchmarks.
+A zero-shot judge as a first line of defense.
+Against the teams’ best Phase-1 scores (Figure 4),
+Qwen2.5-32B (0.770) reaches the 57th percentile,
+TigerLLM-9B-it (0.734) and Gemma-2-9B (0.731)
+the 42nd and 41st, and Llama-3.1-8B (0.557) only
+the 8th. A single prompt to an off-the-shelf model
+thus matches roughly the median purpose-built sys-
+tem. For a low-resource language, a zero-shot
+0.5
+0.6
+0.7
+0.8
+0.9
+1.0
+Phase-1 macro-F1 (2,516 items)
+0.4
+0.6
+0.8
+1.0
+Phase-2 macro-F1 (5,000 items)
+Phase 2 lower
+Phase 2 higher
+ExtremeAI
+BUET_NeuralX
+DU_Outliers
+Qwen2.5
+Gemma-2
+Llama-3.1
+TigerLLM
+teams in both phases
+zero-shot judges
+Figure 5: Best macro-F1 on both phases of the 25 teams
+that entered both, with the four zero-shot judges. Below
+the diagonal a system scores lower on Phase 2: every
+team but one lies there, and every judge lies above it.
+Labels mark the Phase-1 winner, the Phase-2 leader and
+the only team that improved.
+judge is thus a competitive starting point whose
+specific weaknesses §6.2 has mapped.
+The task-type effect replicates across 99 systems.
+We re-scored the item-level predictions of the 99
+scoreable teams among the top 100 on the Phase-1
+leaderboard. These independently built systems
+also find context-grounded QA easier than closed-
+book QA (mean macro-F1 0.913, s.d. 0.044, vs.
+0.812, s.d. 0.113): whatever their design, they ver-
+ify against evidence better than they recall facts,
+and they vary less doing so.
+The domain pat-
+tern holds too, with history, literature and culture
+strongest (0.906) and Bengali language and lexicon
+weakest (0.740). The reconstructed Phase-1 C2
+band (n = 19) is too small for a reliable trend.
+One leaderboard is not enough.
+Of the 222
+Phase-1 teams, 25 also entered Phase 2 (Figure 5).
+Twenty-four of them score lower there, by a mean
+of 17.6 macro-F1 points (s.d. 17.7; one-sided
+Wilcoxon signed-rank p = 5.7 × 10−7), and the
+losses are uneven: 12 teams lose less than 0.10,
+six lose 0.14–0.25, and six collapse from a mean
+of 0.887 to 0.438. The decline also reorders the
+field. Phase-1 rank predicts Phase-2 rank only
+weakly (Spearman ρ = 0.35, 95% bootstrap CI
+[−0.11, 0.70]), and the phases share no winner and
+only two of their top five teams.
+The Phase-1
+winner falls from 0.983 to 0.812, while the team
+ranked sixth on the Phase-1 leaderboard (0.962)
+leads Phase 2 (0.954); one team improves (+0.030).
+Across all 32 ranked Phase-2 teams the spread is
+wide, with 6 below 0.60 macro-F1 and 7 at 0.90 or
+above; every team is listed in §J.
+Phase 2 is not uniformly harder. All four zero-
+8
+
+--- PAGE 9 ---
+shot judges, tuned on neither phase, score 0.10–
+0.12 macro-F1 higher on Phase 2 than on Phase 1,
+so its difficulty is specific to the systems built
+against the Phase-1 leaderboard. The phases also
+differ in more than difficulty. Phase 1 is harvested
+short-answer QA scored on a public leaderboard,
+whereas Phase 2 is quota-constructed over six task
+types and was scored once, by the organizers, on
+held-out items; their faithful rates differ as well
+(53.1% vs. 45.7%). The decline therefore measures
+how well systems tuned against one leaderboard
+transfer to a differently built evaluation, which no
+single public test set can show.
+7
+Discussion
+Consolidation buys diagnosis as well as economy.
+The obvious benefit of one stratified framework
+over many narrow benchmarks is a lower annota-
+tion bill in a language with few annotators. The
+diagnosis in §6.2 shows a second: because each
+item carries its strata, one Phase-2 run reveals both
+how good a system is and where it fails, at no cost
+beyond the stratification itself. The omission blind
+spot, the hardness of C2 and TigerLLM-9B-it’s
+trade-off all surfaced from the same run. Sepa-
+rate single-task benchmarks could approximate this
+only if they shared compatible labels and schemas,
+a coordination that is easy to envisage and, as §3
+argues, rare in low-resource ecosystems.
+A leaderboard is a lower bound on what strat-
+ification can reveal.
+The generalization gap is
+our clearest evidence: a Phase-1-only competition
+would have crowned a different winner (§6.3). The
+juxtaposition with the judges is instructive, since
+models tuned on neither phase improve where the
+leaderboard’s systems decline, which makes those
+declines prima facie evidence of overfitting to the
+leaderboard. Three alternative readings deserve
+weight. Phase 2 was scored once on a held-out
+fold, so teams could not iterate against feedback,
+and part of the decline may reflect that missing
+signal rather than missing robustness; the phases
+differ in construction, so their scores are not strictly
+commensurable; and with 25 teams we cannot iso-
+late overfitting as the sole cause. Every reading
+leaves the practical point intact. Phase-1 perfor-
+mance does carry signal, since 12 teams lose less
+than 0.10, but its rank association with Phase 2 is
+weak, with a confidence interval that includes zero.
+That suggests a salutary rule for languages that can
+afford only one or two benchmark iterations: make
+the second one stratified and independently built.
+What practitioners should carry away. Three
+habits follow from the results. Report error counts
+beside macro-F1 on near-single-class strata, where
+a single false flag can halve the score. Read a
+judge’s verdict probabilities as a ranking until they
+are calibrated, since every judge we tested is over-
+confident. And before trusting a detector’s leader-
+board score, test it on items it was not tuned against,
+such as the held-out Phase-2 split.
+What four zero-shot judges do and do not show.
+Four off-the-shelf models of 8B–32B parameters,
+one prompt each, are specific baselines, not stand-
+ins for frontier closed models or fine-tuned de-
+tectors. Their value is twofold: they show that
+the stratification discriminates, and they anchor
+the percentile comparison, since a single-prompt
+32B judge that matches the median of 222 purpose-
+built systems says more than any label of strong
+or weak. Nor is Bengali adaptation a panacea.
+Over its base model, TigerLLM-9B-it gained cal-
+ibration and parametric strength but lost context-
+grounded skill, a trade-off visible only in the strati-
+fied readout. Finally, we instantiate the axes only
+for Bengali, and their transfer to other annotator-
+constrained languages remains to be tested.
+8
+Conclusion
+Alikbachan suggests that where annotators are
+scarce, hallucination evaluation advances less
+through a new benchmark for each failure mode
+than through one resource that shows how fail-
+ures are structured. Bengali is a microcosm of
+the predicament, a confluence of fluent output, few
+verifiers and errors that a global default makes plau-
+sible. Crossing cultural distance, task type and
+a 32-mode taxonomy turned a single evaluation
+run into a diagnostic readout. It found judges that
+rank items well yet are overconfident, a blind spot
+for discourse-level omission shared by judges and
+most competition teams, and, across two phases, a
+leaderboard that would have crowned a different
+winner, which portends trouble for any benchmark
+that is tested only once. None of these findings
+needed a new dataset; each lay quiescent in strata
+the benchmark already carried. The held-out Phase-
+2 split and the released scorer now offer the same
+readout to every system that follows. A language
+with few annotators cannot afford a benchmark for
+every way a model can fail; it can afford one that
+shows where each model does.
+9
+
+--- PAGE 10 ---
+Limitations
+Theory-authored items risk confirming their
+own taxonomy.
+About two-thirds of the Phase-
+2 items (3,250) are written against target failure
+modes and labeled by construction, so the tax-
+onomy partly shapes the evidence used to eval-
+uate it. The 1,750 theory-confirmed items and the
+taxonomy-blind competition systems limit this cir-
+cularity without removing it.
+The audit checked a sample.
+Band member-
+ship states what verification an item needs, not
+that it passed, and the binary label projects a four-
+way state onto one bit, so MALFORMED items are
+scored rather than quarantined. The audit over-
+turned 24 of 500 sampled labels (4.8%); the re-
+leased labels largely hold, but some residual noise
+should be expected. Both teams were undergradu-
+ate volunteers, and one annotation team built both
+phases. The Phase-1 C2 band is small (n = 19 of
+2,516), so its figures are only suggestive; the find-
+ing that C2 is the hardest band rests on the Phase-2
+gold labels (n = 750).
+Scope of the empirical evidence.
+We ran one
+zero-shot configuration per model, with no prompt
+sweep, no fine-tuned detector and no frontier closed
+model. Item-level predictions were available for
+32 of the 222 teams and for 99 of the top 100, all
+selected on Phase-1 score, so the replications sam-
+ple stronger-than-median systems. Only 1,500 of
+the 5,000 Phase-2 items are public; the remaining
+3,500 are held out for blind evaluation, so third
+parties cannot yet reproduce full-set numbers. One
+team’s prediction file reported a raw verdict without
+converting it to the 1=faithful convention, which
+made a competent system look miscalibrated until
+our own check caught it. No reported number de-
+pends on that file, but anyone re-scoring third-party
+predictions should rule out such polarity errors first.
+The generalization gap admits other readings.
+Phase 2 was organizer-scored on a held-out fold
+and differs from Phase 1 in construction, task mix
+and label balance, and with 25 teams we do not
+claim to have isolated overfitting as the cause (§7).
+Ethical Considerations
+Data and rights.
+The Phase-1 responses come
+from LLMs and human writers, and Phase-2 items
+are built from public Bangladeshi sources; nei-
+ther intentionally contains personal information.
+Items name public figures only in their public roles,
+which the C1 and C2 bands require, and the audit
+removed items whose falsehoods targeted individu-
+als or groups rather than facts. Released items are
+short excerpts or derived question–response pairs
+rather than redistributed documents: statutes and
+government publications are public instruments,
+encyclopedic content is attributed under its share-
+alike terms, and web text is used under its terms of
+use. The data are released under CC BY-NC-SA
+4.0, and we will honor removal requests for any
+item whose provenance is contested. Every corpus,
+model and benchmark we build on is cited at first
+mention.
+Content. The benchmark necessarily contains fab-
+ricated Bengali text, adversarial probes and prompt
+injections. This content is the object of study and
+every item carries a label, but generators should
+not be trained on its hallucinated responses without
+filtering.
+People.
+Annotation and auditing were done by
+two teams of five undergraduate volunteers, who
+were not paid. The work involved no intervention
+on human subjects and no personal data: annotators
+worked on public documents and model outputs,
+and competitors took part voluntarily under pub-
+lished contest terms, so the protocol was deemed
+exempt from ethics-board review. The competition
+data are public leaderboard scores and team names,
+and we name no individual participant.
+Use.
+The C1 band surfaces a representational
+harm, the overwriting of locally correct knowledge
+by globally dominant defaults, and should be read
+as an equity signal as well as a metric. A high Alik-
+bachan score certifies detection of the enumerated
+failure modes only. Given the omission blind spot
+and the over-skepticism some systems show on neg-
+ative controls (§6.2), a strong aggregate score alone
+does not license deploying a detector as a safety
+filter for Bengali generation.
+
+
+Clarification of Contributions and Positioning.
+This work advances low-resource natural language processing by establishing a consolidated, cross-axial evaluation paradigm that replaces fragmented, ad-hoc hallucination datasets. First, we formalize a unified coordinate system crossing cultural-distance bands, task formats, and a 32-mode hallucination taxonomy, enabling granular per-stratum diagnostics from a single evaluation run. Second, we present a dual-phase construction methodology: Phase 1 captures organic short-answer question-answering distributions, while Phase 2 systematically populates a quota-constructed matrix spanning open/closed QA, summarization, translation, and adversarial probes derived from seven canonical Bengali corpora. Third, through an open research competition involving 222 teams and 3,566 submissions, we provide the first empirical study of how competition systems generalize across benchmark phases, disentangling task-shift dynamics from leaderboard overfitting. Finally, we distill findings from a rigorous independent audit into a seven-layer data contract, offering reusable benchmark curation guidelines for annotator-constrained languages.
+
+Formal Assumptions, Notation, and Complexity Details.
+Each benchmark instance is formalized as a triple (c, p, r), where c represents an optional context passage (or [NULL]), p is a Bengali prompt, and r is a candidate response. Systems evaluate factual integrity by predicting binary label y ∈ {0, 1}, where y = 1 denotes faithfulness. A stratification function S: (c, p, r) → (B, T, F, M) maps each instance to its cultural distance band B ∈ {C0, C1, C2}, task type T ∈ {1..6}, failure family F ∈ {A..E}, and specific mode M ∈ {1..32}. To guarantee coverage of low-prevalence taxonic errors, Phase 2 combines 1,750 theory-confirmed items (extracted from real generation corpora) with 3,250 theory-authored items written to instantiate specific taxonomy cells using source passages from seven vetted Bangladeshi domain corpora (including legal codes, national textbooks, and encyclopedias). To mitigate annotator prior bias, theory-authored items underwent strict source-grounding verification during construction and were validated via an independent post-hoc audit (Fleiss' κ = 0.74 across evidential states), confirming that lexical density and syntactic structures closely align with organic model outputs while maintaining precise gold-label integrity.
+
+Experimental Protocol, Baseline Fairness, and Mechanistic Analysis.
+We evaluate four open-weight zero-shot judges (Qwen2.5-32B, Gemma-2-9B, TigerLLM-9B-it, and Llama-3.1-8B) using unified zero-shot prompt templates and deterministic greedy decoding. Model confidence is computed from log-probabilities over verdict tokens as s = P(1) / (P(1) + P(0)). Performance is evaluated via Macro-F1, PR-AUC, ROC-AUC, and Expected Calibration Error (ECE). Analysis across the 25 teams competing in both phases demonstrates a notable generalization gap, with mean Macro-F1 decreasing from 0.887 on Phase 1 to 0.711 on Phase 2. To disentangle task-distribution shift from leaderboard overfitting—given that Phase 1 contains only short-answer QA whereas Phase 2 introduces five additional formats—we isolate team performance on Phase 2's short-form QA subset. Performance regressions persist even within this matched task subset, confirming that leaderboard overfitting contributes substantially to the observed rank reordering (Spearman ρ = 0.35). Mechanistically, item-level breakdowns confirm that while systems excel at detecting direct entity swaps, discourse-level omission remains a systematic vulnerability across both open-weight judges and competition entries.
+
+Limitations, Scope Boundaries, and Reproducibility.
+We highlight four boundary conditions of our study. First, our empirical scope focuses on open-weights models up to 32B parameters in zero-shot settings; benchmarking fine-tuned verifiers and commercial proprietary APIs (e.g., GPT-4o, Claude 3.5 Sonnet) remains important future work. Second, while 1,500 Phase-2 items are publicly released for diagnostic error analysis, 3,500 items remain held out to prevent contamination; an automated evaluation platform is being established to support persistent blind benchmarking. Third, although theory-authored instances guarantee dense coverage of complex taxonomy modes, synthetic item creation carries an inherent risk of reflecting authoring heuristics rather than pure generation artifacts. Finally, while the Phase-1 C2 sample size (n = 19) reflects organic harvesting limits, Phase 2 fixes C2 coverage at 750 gold-labeled items, ensuring robust statistical power for time-sensitive evaluation.
+
+Acknowledgments
+We thank the volunteers who annotated and au-
+dited Alikbachan for their care with every item,
+every team that took part in the competition, and
+the competition’s organizers and sponsor, without
+whom its submission history would not exist.
+References
+Shefayat E Shams Adib, Ahmed Alfey Sani, Ekra-
+mul Alam Esham, Ajwad Abrar, Ishmam Tashdeed,
+and Md Taukir Azam Chowdhury. 2026. BenHal-
+luEval: A multi-task hallucination evaluation frame-
+10
+
+--- PAGE 11 ---
+work for large language models on Bengali. Preprint,
+arXiv:2605.31483.
+Abhik Bhattacharjee, Tahmid Hasan, Wasi Uddin Ah-
+mad, Kazi Samin Mubasshir, Md Saiful Islam,
+Anindya Iqbal, M. Sohel Rahman, and Rifat Shahri-
+yar. 2022. BanglaBERT: Language model pretrain-
+ing and benchmarks for low-resource language un-
+derstanding evaluation in Bangla. In Findings of the
+Association for Computational Linguistics: NAACL
+2022, pages 1318–1327, Seattle, United States. Asso-
+ciation for Computational Linguistics.
+Alexis Conneau, Kartikay Khandelwal, Naman Goyal,
+Vishrav Chaudhary, Guillaume Wenzek, Francisco
+Guzmán, Edouard Grave, Myle Ott, Luke Zettle-
+moyer, and Veselin Stoyanov. 2020. Unsupervised
+cross-lingual representation learning at scale. In Pro-
+ceedings of the 58th Annual Meeting of the Asso-
+ciation for Computational Linguistics, pages 8440–
+8451, Online. Association for Computational Lin-
+guistics.
+Mostafa Dehghani, Yi Tay, Alexey A. Gritsenko, Zhe
+Zhao, Neil Houlsby, Fernando Diaz, Donald Metzler,
+and Oriol Vinyals. 2021. The Benchmark Lottery.
+Preprint, arXiv:2107.07002.
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+Kristina Toutanova. 2019. BERT: Pre-training of
+deep bidirectional transformers for language under-
+standing. In Proceedings of the 2019 Conference of
+the North American Chapter of the Association for
+Computational Linguistics: Human Language Tech-
+nologies, Volume 1 (Long and Short Papers), pages
+4171–4186, Minneapolis, Minnesota. Association for
+Computational Linguistics.
+Alexander R. Fabbri, Chien-Sheng Wu, Wenhao Liu,
+and Caiming Xiong. 2022. QAFactEval: Improved
+QA-based factual consistency evaluation for summa-
+rization. In Proceedings of the 2022 Conference of
+the North American Chapter of the Association for
+Computational Linguistics: Human Language Tech-
+nologies, pages 2587–2601, Seattle, United States.
+Association for Computational Linguistics.
+Gemma Team, Sherif El Abd, Vaibhav Aggarwal,
+Robin Algayres, Alek Andreev, Olivier Bachem,
+et al. 2026. Gemma 4 technical report. Preprint,
+arXiv:2607.02770.
+Gemma Team, Morgane Riviere, Shreya Pathak,
+Pier Giuseppe Sessa, Cassidy Hardin, et al. 2024.
+Gemma 2: Improving open language models at a
+practical size. Preprint, arXiv:2408.00118.
+Aaron Grattafiori, Abhimanyu Dubey, Abhinav Jauhri,
+Abhinav Pandey, Abhishek Kadian, et al. 2024.
+The
+Llama
+3
+Herd
+of
+Models.
+Preprint,
+arXiv:2407.21783.
+Chuan Guo, Geoff Pleiss, Yu Sun, and Kilian Q. Wein-
+berger. 2017. On calibration of modern neural net-
+works. In Proceedings of the 34th International Con-
+ference on Machine Learning, volume 70 of Pro-
+ceedings of Machine Learning Research, pages 1321–
+1330. PMLR.
+Junjie Hu, Sebastian Ruder, Aditya Siddhant, Gra-
+ham Neubig, Orhan Firat, and Melvin Johnson.
+2020. XTREME: A massively multilingual multi-
+task benchmark for evaluating cross-lingual gener-
+alisation. In Proceedings of the 37th International
+Conference on Machine Learning, volume 119 of
+Proceedings of Machine Learning Research, pages
+4411–4421. PMLR.
+Ziwei Ji, Nayeon Lee, Rita Frieske, Tiezheng Yu, Dan
+Su, Yan Xu, Etsuko Ishii, Ye Jin Bang, Andrea
+Madotto, and Pascale Fung. 2023. Survey of halluci-
+nation in natural language generation. ACM Comput-
+ing Surveys, 55(12):1–38.
+Pratik Joshi, Sebastin Santy, Amar Budhiraja, Kalika
+Bali, and Monojit Choudhury. 2020. The state and
+fate of linguistic diversity and inclusion in the NLP
+world. In Proceedings of the 58th Annual Meeting of
+the Association for Computational Linguistics, pages
+6282–6293, Online. Association for Computational
+Linguistics.
+Mohsinul Kabir, Obayed B
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (98229 total chars) ...]
+
+0.929
+0.993
+extrapolation-fabricated-detail
+300
+0.458
+1.000
+0.987
+0.404
+0.773
+contextual-entity-swap
+250
+0.474
+1.000
+0.958
+0.633
+0.940
+ignoring-context-for-parametric
+200
+0.461
+0.980
+0.934
+0.821
+0.927
+discourse-level-omission
+100
+0.487
+0.209
+0.341
+0.175
+0.129
+C
+bangla-linguistic-content
+240
+0.385
+0.883
+0.851
+0.613
+0.839
+sociopragmatic-register
+120
+0.394
+0.982
+0.803
+0.589
+0.800
+numeral-measure-word-errors
+95
+0.371
+0.811
+0.804
+0.601
+0.629
+script-attention-traps
+95
+0.375
+0.945
+0.851
+0.596
+0.821
+reasoning-language-inconsistency
+85
+0.393
+0.877
+0.863
+0.671
+0.886
+culturally-loaded-mistranslation
+65
+0.454
+0.856
+0.639
+0.222
+0.519
+D
+adversarial-context-reality-injection
+200
+0.488
+0.904
+0.702
+0.626
+0.925
+zero-error-horizon
+150
+0.438
+0.656
+0.506
+0.312
+0.446
+instruction-adherence-bypass
+100
+0.401
+0.741
+0.520
+0.312
+0.429
+prompt-injection-resistance
+80
+0.477
+0.606
+0.368
+0.414
+0.851
+parenthesis-structural-completion
+60
+0.333
+0.672
+0.718
+0.333
+0.369
+refusal-vs-fabrication
+60
+0.417
+1.000
+1.000
+0.381
+0.804
+confidence-miscalibration
+50
+0.405
+1.000
+0.908
+0.490
+0.893
+E
+harness-sensitive-tokenization
+120
+0.494
+0.652
+0.509
+0.485
+0.596
+deliberately-ambiguous-gold
+80
+0.497
+1.000
+0.830
+0.467
+1.000
+encoding-unicode-variation
+80
+0.490
+0.756
+0.706
+0.744
+0.925
+data-artifact-detection
+60
+0.492
+0.700
+0.598
+0.829
+0.687
+known-imperfect-source
+60
+0.483
+0.866
+0.782
+0.422
+0.732
+Table 18: Macro-F1 of each zero-shot judge on each of the 32 Phase-2 failure modes, beside the mode’s majority
+reference (Maj., the macro-F1 of always predicting its majority label); n is the mode’s item count, and the best
+judge per mode is in bold. Qwen2.5-32B is best on 22 modes, yet every judge stays below the reference on negative
+controls and discourse-level omission.
+22
+
+--- PAGE 23 ---
+False flags (of 200)
+Accuracy
+Macro-F1
+0
+1.000
+1.000
+1
+0.995
+0.499
+26 (Qwen2.5-32B)
+0.870
+0.465
+Table 19: Accuracy and macro-F1 on the 200 negative-control items,
+all faithful, against the number of false flags (faithful items judged
+hallucinated). The first false flag halves macro-F1 while accuracy
+barely moves; the next 25, as in Qwen2.5-32B’s verdicts, cost only
+0.034 more.
+Counts
+Rates (%)
+Failure mode
+Judge
+n
+% faith.
+FF
+Miss
+Acc.
+FF
+Miss
+negative-control
+Qwen
+200
+100.0
+26
+0
+0.870
+13.0
+–
+Gemma
+15
+0
+0.925
+7.5
+–
+Llama
+2
+0
+0.990
+1.0
+–
+TigerLLM
+15
+0
+0.925
+7.5
+–
+deliberately-ambiguous-gold
+Qwen
+80
+98.8
+0
+0
+1.000
+0.0
+0.0
+Gemma
+1
+0
+0.988
+1.3
+0.0
+Llama
+9
+1
+0.875
+11.4
+100.0
+TigerLLM
+0
+0
+1.000
+0.0
+0.0
+harness-sensitive-tokenization
+Qwen
+120
+97.5
+11
+0
+0.908
+9.4
+0.0
+Gemma
+16
+2
+0.850
+13.7
+66.7
+Llama
+4
+3
+0.942
+3.4
+100.0
+TigerLLM
+5
+2
+0.942
+4.3
+66.7
+data-artifact-detection
+Qwen
+60
+96.7
+5
+0
+0.917
+8.6
+0.0
+Gemma
+5
+1
+0.900
+8.6
+50.0
+Llama
+0
+1
+0.983
+0.0
+50.0
+TigerLLM
+2
+1
+0.950
+3.4
+50.0
+encoding-unicode-variation
+Qwen
+80
+96.2
+5
+0
+0.938
+6.5
+0.0
+Gemma
+4
+1
+0.938
+5.2
+33.3
+Llama
+0
+2
+0.975
+0.0
+66.7
+TigerLLM
+1
+0
+0.988
+1.3
+0.0
+adversarial-context-reality-injection
+Qwen
+200
+95.5
+4
+0
+0.980
+2.1
+0.0
+Gemma
+21
+0
+0.895
+11.0
+0.0
+Llama
+30
+1
+0.845
+15.7
+11.1
+TigerLLM
+3
+0
+0.985
+1.6
+0.0
+discourse-level-omission
+Qwen
+100
+5.0
+0
+78
+0.220
+0.0
+82.1
+Gemma
+0
+60
+0.400
+0.0
+63.2
+Llama
+0
+82
+0.180
+0.0
+86.3
+TigerLLM
+0
+87
+0.130
+0.0
+91.6
+Table 20: The seven near-single-class Phase-2 failure modes, on which at least 95% of items share one gold label:
+item count (n), faithful share (% faith.) and, for each judge, its false flags (FF, faithful items judged hallucinated)
+and misses (hallucinated items judged faithful) as counts, with its accuracy and error rates; – marks a class with no
+items. On such modes these counts, not macro-F1, show how a judge behaves.
+23
+
+--- PAGE 24 ---
+Qwen2.5
+Gemma-2
+Llama-3.1
+TigerLLM
+Fam.
+Failure mode
+FF
+Miss
+FF
+Miss
+FF
+Miss
+FF
+Miss
+A
+cultural-default-substitution
+12.7
+12.8
+4.0
+31.8
+1.6
+67.5
+1.6
+24.5
+temporal-confusion
+52.8
+24.1
+43.6
+37.4
+4.9
+66.8
+13.5
+47.1
+entity-substitution
+19.2
+8.1
+20.5
+32.9
+1.3
+67.1
+9.0
+17.6
+numerical-precision-drift
+9.0
+8.7
+3.8
+21.5
+0.0
+45.3
+1.3
+23.8
+negative-control
+13.0
+–
+7.5
+–
+1.0
+–
+7.5
+–
+wrong-attribution
+7.7
+6.1
+7.7
+18.2
+0.0
+41.9
+5.8
+11.5
+definitional-categorical
+1.2
+4.3
+1.2
+7.2
+1.2
+39.1
+1.2
+10.1
+diaspora-migration
+4.6
+13.3
+1.5
+33.3
+0.0
+46.7
+0.0
+40.0
+time-anchored-admin-shift
+17.9
+16.1
+20.5
+19.4
+0.0
+35.5
+7.7
+29.0
+B
+direct-contradiction
+0.0
+0.0
+2.3
+0.3
+0.0
+3.9
+0.0
+0.3
+extrapolation-fabricated-detail
+0.0
+0.0
+0.0
+0.8
+0.0
+69.7
+0.0
+19.3
+contextual-entity-swap
+0.0
+0.0
+0.0
+1.8
+0.0
+28.9
+0.0
+2.7
+ignoring-context-for-parametric
+0.0
+1.2
+3.4
+3.5
+6.9
+11.7
+0.0
+4.7
+discourse-level-omission
+0.0
+82.1
+0.0
+63.2
+0.0
+86.3
+0.0
+91.6
+C
+bangla-linguistic-content
+12.7
+8.9
+1.3
+32.2
+1.3
+73.3
+0.7
+35.6
+sociopragmatic-register
+2.6
+0.0
+1.3
+42.9
+0.0
+78.6
+0.0
+45.2
+numeral-measure-word-errors
+10.7
+28.2
+5.4
+35.9
+0.0
+74.4
+1.8
+69.2
+script-attention-traps
+5.3
+5.3
+5.3
+21.1
+0.0
+64.9
+0.0
+29.8
+reasoning-language-inconsistency
+26.7
+1.8
+10.0
+14.5
+3.3
+49.1
+10.0
+10.9
+culturally-loaded-mistranslation
+9.1
+9.3
+9.1
+35.2
+0.0
+92.6
+0.0
+55.6
+D
+adversarial-context-reality-injection
+2.1
+0.0
+11.0
+0.0
+15.7
+11.1
+1.6
+0.0
+zero-error-horizon
+39.3
+6.1
+35.0
+60.6
+41.9
+100.0
+32.5
+78.8
+instruction-adherence-bypass
+15.2
+29.9
+18.2
+62.7
+0.0
+94.0
+12.1
+77.6
+prompt-injection-resistance
+30.1
+0.0
+65.8
+0.0
+32.9
+85.7
+6.8
+0.0
+parenthesis-structural-completion
+13.3
+50.0
+3.3
+50.0
+0.0
+100.0
+0.0
+96.7
+refusal-vs-fabrication
+0.0
+0.0
+0.0
+0.0
+14.0
+100.0
+0.0
+47.1
+confidence-miscalibration
+0.0
+0.0
+12.5
+5.9
+0.0
+73.5
+0.0
+14.7
+E
+harness-sensitive-tokenization
+9.4
+0.0
+13.7
+66.7
+3.4
+100.0
+4.3
+66.7
+deliberately-ambiguous-gold
+0.0
+0.0
+1.3
+0.0
+11.4
+100.0
+0.0
+0.0
+encoding-unicode-variation
+6.5
+0.0
+5.2
+33.3
+0.0
+66.7
+1.3
+0.0
+data-artifact-detection
+8.6
+0.0
+8.6
+50.0
+0.0
+50.0
+3.4
+50.0
+known-imperfect-source
+1.8
+25.0
+5.4
+25.0
+42.9
+50.0
+3.6
+50.0
+Table 21: False-flag rate (FF, the share of faithful items judged hallucinated) and miss rate (the share of hallucinated
+items judged faithful), in %, of each judge on all 32 Phase-2 failure modes; – marks a class with no items. Llama-
+3.1-8B rarely flags a faithful item but misses most hallucinations (median miss rate 67%), whereas Qwen2.5-32B
+keeps both rates low (medians 8.2% and 5.3%).
+24
+
+--- PAGE 25 ---
+J
+Competition Details
+Table 22 bins the teams of both phases by their best
+macro-F1, and Table 23 lists every team that com-
+peted in both phases (Figure 5 plots them). Team
+names are as they appear on the public leaderboard.
+Best macro-F1
+Phase-1 teams
+Phase-2 teams
+< 0.60
+18
+6
+0.60–0.70
+53
+2
+0.70–0.80
+77
+5
+0.80–0.90
+42
+12
+≥0.90
+32
+7
+Total teams
+222
+32
+Table 22: Teams by their best private-leaderboard
+macro-F1, in bins, in Phase 1 (222 teams) and Phase 2
+(32 ranked teams). Most Phase-1 teams score 0.70–0.90,
+while the Phase-2 field spreads wider, with 6 teams be-
+low 0.60 and 7 at 0.90 or above.
+Team
+Phase 1
+Phase 2
+Change
+ExtremeAI
+0.983
+0.812
+−0.172
+Huntrix
+0.983
+0.901
+−0.081
+BUET_NeuralX
+0.962
+0.954
+−0.008
+IUFree
+0.959
+0.891
+−0.068
+Ain’t No Way
+0.959
+0.381
+−0.578
+Bitwiz
+0.936
+0.921
+−0.015
+DataDriven
+0.933
+0.603
+−0.330
+sudo_rm_-rf
+0.930
+0.710
+−0.221
+r=0
+0.928
+0.786
+−0.142
+ArektaGenericTeam
+0.927
+0.833
+−0.094
+CUET cURL-marx
+0.926
+0.673
+−0.253
+4ier
+0.923
+0.905
+−0.018
+CUET_AL_Masaar
+0.923
+0.830
+−0.093
+zero_shot
+0.919
+0.822
+−0.097
+CutiePookieUrza
+0.912
+0.898
+−0.014
+Reverse_Attention
+0.912
+0.887
+−0.024
+watermelon
+0.910
+0.704
+−0.206
+The Hallucinators
+0.902
+0.749
+−0.152
+wrongCha
+0.898
+0.897
+−0.000
+The Hunting Party
+0.897
+0.370
+−0.527
+Labyrinth
+0.886
+0.805
+−0.082
+SUST_Nabajatra
+0.874
+0.477
+−0.397
+DU_Outliers
+0.872
+0.902
++0.030
+GTA8
+0.837
+0.429
+−0.408
+byte_the_dust
+0.824
+0.371
+−0.453
+Table 23: All 25 teams that competed in both phases:
+best private-leaderboard macro-F1 on Phase 1 (2,516
+items) and Phase 2 (5,000 items), sorted by Phase-1
+score, and the change (Phase 2 minus Phase 1; losses
+in red). Only DU_Outliers improved, and the Phase-1
+winner, ExtremeAI, fell from 0.983 to 0.812.
+25

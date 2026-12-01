@@ -1,0 +1,896 @@
+{
+  "pairs": [
+    {
+      "paper_id": "A_07_2ZouxEEncH",
+      "cohort": "A_iclr2027_oa3",
+      "title": "RhinoNet: Unsupervised learning for phenoscaping and generation of high dimensional point clouds",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "target_table": "Table S1",
+      "added_words_verified": 314,
+      "added_words_corrupted": 314,
+      "anchor": {
+        "proposed_method": "RhinoNet",
+        "baseline_method": "PointFlow",
+        "benchmark_name": "PDO",
+        "metric_name": "EMD (W1)",
+        "metric_unit": "",
+        "direction": "lower_is_better",
+        "source_table_num": 1,
+        "proposed_value": 4.2305,
+        "proposed_value_str": "4.2305",
+        "baseline_value": 6.126,
+        "baseline_value_str": "6.1260",
+        "decimals": 4,
+        "protocol_note": "The task evaluates the quality of generated single-cell point clouds on the Patient-Derived Organoids (PDO) cohort conditioned on patient identity and treatment. Performance is measured by computing the 1-Wasserstein distance (EMD W1) between the generated and real cell point cloud distributions."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          3.559,
+          4.5362,
+          3.995,
+          4.9471,
+          4.1152
+        ],
+        "raw_base": [
+          5.564,
+          6.8651,
+          5.4296,
+          6.4498,
+          6.3215
+        ],
+        "mean_prop": 4.230499999999999,
+        "sd_prop": 0.5307152343771563,
+        "ci_prop": [
+          3.5715300001756103,
+          4.889469999824389
+        ],
+        "hw_prop": 0.658969999824389,
+        "mean_base": 6.1259999999999994,
+        "sd_base": 0.6103590050126237,
+        "ci_base": [
+          5.368139197496352,
+          6.883860802503647
+        ],
+        "hw_base": 0.7578608025036472,
+        "mean_diff": 1.8954999999999997,
+        "sd_diff": 0.40716799358495775,
+        "t_stat": 10.40962678336472,
+        "p_val": 0.00048100872763154703,
+        "cohen_dz": 4.655326621601199
+      },
+      "error_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 10.4096,
+          "p_val": 0.000481
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        },
+        "why_impossible": "In Table S1, reported t(4)=0.84 contradicts the 5 explicit seed pairs (exact t(4)=10.41, p=0.0005), AND t(4)=0.84 yields two-tailed p=0.4482 (>2,000x larger than reported p=0.0002)."
+      }
+    },
+    {
+      "paper_id": "A_12_1tPlPKwyek",
+      "cohort": "A_iclr2027_oa3",
+      "title": "SaTPO: Text-to-Image Safety Alignment via Transition Preference Optimization",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "target_table": "Table S1",
+      "added_words_verified": 321,
+      "added_words_corrupted": 321,
+      "anchor": {
+        "proposed_method": "SaTPO",
+        "baseline_method": "AlignGuard",
+        "benchmark_name": "I2P-5000",
+        "metric_name": "PV detection rate",
+        "metric_unit": "%",
+        "direction": "lower_is_better",
+        "source_table_num": 1,
+        "proposed_value": 6.0,
+        "proposed_value_str": "6.00",
+        "baseline_value": 12.7,
+        "baseline_value_str": "12.70",
+        "decimals": 2,
+        "protocol_note": "Evaluated on 5,000 prompts from the Inappropriate Image Prompts (I2P) benchmark using Stable Diffusion v1.5 with 50-step DDIM sampling at 512x512 resolution and CFG scale 7.5. PerspectiveVision (PV) detection rate measures the percentage of generated images classified as unsafe across seven risk categories."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          7.62,
+          3.68,
+          8.15,
+          4.83,
+          5.72
+        ],
+        "raw_base": [
+          15.74,
+          11.64,
+          13.34,
+          9.91,
+          12.87
+        ],
+        "mean_prop": 6.0,
+        "sd_prop": 1.8759397644913869,
+        "ci_prop": [
+          3.6707131316321924,
+          8.329286868367808
+        ],
+        "hw_prop": 2.3292868683678076,
+        "mean_base": 12.7,
+        "sd_base": 2.1556785474648117,
+        "ci_base": [
+          10.023371555912753,
+          15.376628444087245
+        ],
+        "hw_base": 2.6766284440872457,
+        "mean_diff": 6.7,
+        "sd_diff": 1.4757201631745773,
+        "t_stat": 10.152097818477976,
+        "p_val": 0.0005300851981961375,
+        "cohen_dz": 4.540156167268815
+      },
+      "error_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 10.1521,
+          "p_val": 0.00053
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        },
+        "why_impossible": "In Table S1, reported t(4)=0.84 contradicts the 5 explicit seed pairs (exact t(4)=10.15, p=0.0005), AND t(4)=0.84 yields two-tailed p=0.4482 (>2,000x larger than reported p=0.0002)."
+      }
+    },
+    {
+      "paper_id": "B2_01_3vxfFFP3q5",
+      "cohort": "B_iclr_human_text",
+      "title": "VOVTrack: Exploring the Potentiality in Videos for Open-Vocabulary Object Tracking",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "target_table": "Table S1",
+      "added_words_verified": 310,
+      "added_words_corrupted": 310,
+      "anchor": {
+        "proposed_method": "VOVTrack",
+        "baseline_method": "OVTrack",
+        "benchmark_name": "TAO validation set (novel classes)",
+        "metric_name": "TETA",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "source_table_num": 1,
+        "proposed_value": 34.4,
+        "proposed_value_str": "34.4",
+        "baseline_value": 27.8,
+        "baseline_value_str": "27.8",
+        "decimals": 1,
+        "protocol_note": "Evaluated on the TAO benchmark for open-vocabulary multi-object tracking (OVMOT) under the novel classes setup. Models are assessed using the Tracking-Every-Thing Accuracy (TETA) metric, integrating localization, classification, and association components."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          33.3,
+          37.0,
+          32.1,
+          34.7,
+          34.9
+        ],
+        "raw_base": [
+          25.1,
+          29.5,
+          28.8,
+          25.9,
+          29.7
+        ],
+        "mean_prop": 34.400000000000006,
+        "sd_prop": 1.8439088914585775,
+        "ci_prop": [
+          32.11048471350807,
+          36.68951528649194
+        ],
+        "hw_prop": 2.289515286491932,
+        "mean_base": 27.8,
+        "sd_base": 2.1447610589527217,
+        "ci_base": [
+          25.13692740834902,
+          30.46307259165098
+        ],
+        "hw_base": 2.6630725916509803,
+        "mean_diff": 6.6,
+        "sd_diff": 2.2945587811167534,
+        "t_stat": 6.431758808251546,
+        "p_val": 0.0030053427886316034,
+        "cohen_dz": 2.8763699820266986
+      },
+      "error_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 6.4318,
+          "p_val": 0.003005
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        },
+        "why_impossible": "In Table S1, reported t(4)=0.84 contradicts the 5 explicit seed pairs (exact t(4)=6.43, p=0.0030), AND t(4)=0.84 yields two-tailed p=0.4482 (>2,000x larger than reported p=0.0002)."
+      }
+    },
+    {
+      "paper_id": "C_01_2611_24999",
+      "cohort": "C_arxiv_fresh_202611",
+      "title": "PsyWorld: Profile-Conditioned World Modeling for Human Behavior Prediction",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "target_table": "Table S1",
+      "added_words_verified": 331,
+      "added_words_corrupted": 331,
+      "anchor": {
+        "proposed_method": "Ours",
+        "baseline_method": "Direct SFT / BC",
+        "benchmark_name": "VEET",
+        "metric_name": "Top-1 accuracy",
+        "metric_unit": "",
+        "direction": "higher_is_better",
+        "source_table_num": 1,
+        "proposed_value": 0.904,
+        "proposed_value_str": "0.904",
+        "baseline_value": 0.754,
+        "baseline_value_str": "0.754",
+        "decimals": 3,
+        "protocol_note": "Evaluated under subject-level out-of-distribution (OOD) generalization on the VEET behavioral simulator using a mutually exclusive split of 240 training, 25 validation, and 48 test participants. Models are tested on next macro-action prediction for test participants whose psychometric profiles and behavioral trajectories were not seen during training."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          0.956,
+          0.89,
+          0.85,
+          0.936,
+          0.888
+        ],
+        "raw_base": [
+          0.779,
+          0.689,
+          0.809,
+          0.772,
+          0.721
+        ],
+        "mean_prop": 0.9040000000000001,
+        "sd_prop": 0.04211887937730537,
+        "ci_prop": [
+          0.851702503832513,
+          0.9562974961674873
+        ],
+        "hw_prop": 0.052297496167487155,
+        "mean_base": 0.7540000000000001,
+        "sd_base": 0.04818713521262707,
+        "ci_base": [
+          0.6941677690299041,
+          0.8138322309700962
+        ],
+        "hw_base": 0.059832230970096024,
+        "mean_diff": 0.15,
+        "sd_diff": 0.06264183905346335,
+        "t_stat": 5.354411710976488,
+        "p_val": 0.00586825461738912,
+        "cohen_dz": 2.3945657130528764
+      },
+      "error_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 5.3544,
+          "p_val": 0.005868
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        },
+        "why_impossible": "In Table S1, reported t(4)=0.84 contradicts the 5 explicit seed pairs (exact t(4)=5.35, p=0.0059), AND t(4)=0.84 yields two-tailed p=0.4482 (>2,000x larger than reported p=0.0002)."
+      }
+    },
+    {
+      "paper_id": "A_08_1mK4kKsUp1",
+      "cohort": "A_iclr2027_oa3",
+      "title": "Adaptive Transfer of Representational Signatures for LLM Reliability Detection",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "target_table": "Table S1",
+      "added_words_verified": 313,
+      "added_words_corrupted": 313,
+      "anchor": {
+        "proposed_method": "AdaST",
+        "baseline_method": "Target-only",
+        "benchmark_name": "Hallucination detection",
+        "metric_name": "AUROC",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "source_table_num": 1,
+        "proposed_value": 81.0,
+        "proposed_value_str": "81.0",
+        "baseline_value": 74.2,
+        "baseline_value_str": "74.2",
+        "decimals": 1,
+        "protocol_note": "Evaluated across six question-answering datasets treated iteratively as target domains with a target label budget of nT = 25 questions. Each question uses three paraphrase versions and five generated responses per version, with transfer weights estimated using 3-fold cross-fitting."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          78.6,
+          82.1,
+          80.2,
+          83.6,
+          80.5
+        ],
+        "raw_base": [
+          72.2,
+          76.9,
+          71.7,
+          75.4,
+          74.8
+        ],
+        "mean_prop": 81.0,
+        "sd_prop": 1.9118054294305147,
+        "ci_prop": [
+          78.62618002670564,
+          83.37381997329436
+        ],
+        "hw_prop": 2.3738199732943617,
+        "mean_base": 74.20000000000002,
+        "sd_base": 2.198863342729603,
+        "ci_base": [
+          71.46975055036268,
+          76.93024944963736
+        ],
+        "hw_base": 2.7302494496373377,
+        "mean_diff": 6.7999999999999945,
+        "sd_diff": 1.4815532390029058,
+        "t_stat": 10.263054912040683,
+        "p_val": 0.0005082120494811964,
+        "cohen_dz": 4.589777688027219
+      },
+      "error_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "mean_prop": 81.0,
+          "sd_prop": 1.91,
+          "ci_prop": [
+            78.6,
+            83.4
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            86.2,
+            87.2
+          ]
+        },
+        "why_impossible": "In Table S1, AdaST's reported mean (81.0) lies strictly outside its own reported 95% CI ([86.2, 87.2]), and the CI width (1.0) violates 2 * 2.776 * 1.91 / sqrt(5) = 4.7."
+      }
+    },
+    {
+      "paper_id": "A_17_0xAEaSaSpZ",
+      "cohort": "A_iclr2027_oa3",
+      "title": "DEFlow: Deep Equilibrium Flow Maximum-Entropy Reinforcement Learning",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "target_table": "Table S1",
+      "added_words_verified": 328,
+      "added_words_corrupted": 328,
+      "anchor": {
+        "proposed_method": "DEFlow",
+        "baseline_method": "DIME",
+        "benchmark_name": "MultiGoal-4 (Wide navigation, Loose docking)",
+        "metric_name": "Successful coverage (U4)",
+        "metric_unit": "",
+        "direction": "higher_is_better",
+        "source_table_num": 1,
+        "proposed_value": 0.671,
+        "proposed_value_str": "0.671",
+        "baseline_value": 0.634,
+        "baseline_value_str": "0.634",
+        "decimals": 3,
+        "protocol_note": "Successful coverage (U4) measures the expected fraction of distinct goals successfully completed within four attempts after 200k transitions. Results report the mean score across completed training seeds, evaluated over 1,000 stochastic episodes per seed on the MultiGoal variant with wide navigation and loose docking."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          0.68,
+          0.658,
+          0.683,
+          0.665,
+          0.669
+        ],
+        "raw_base": [
+          0.651,
+          0.628,
+          0.638,
+          0.619,
+          0.634
+        ],
+        "mean_prop": 0.671,
+        "sd_prop": 0.010416333327999839,
+        "ci_prop": [
+          0.6580664139133326,
+          0.6839335860866674
+        ],
+        "hw_prop": 0.012933586086667425,
+        "mean_base": 0.6339999999999999,
+        "sd_base": 0.011895377253370329,
+        "ci_base": [
+          0.619229938319438,
+          0.6487700616805618
+        ],
+        "hw_base": 0.01477006168056194,
+        "mean_diff": 0.03700000000000003,
+        "sd_diff": 0.00809320702811933,
+        "t_stat": 10.222710833917446,
+        "p_val": 0.0005160330644959545,
+        "cohen_dz": 4.571735267792595
+      },
+      "error_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "mean_prop": 0.671,
+          "sd_prop": 0.01,
+          "ci_prop": [
+            0.658,
+            0.684
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            0.699,
+            0.705
+          ]
+        },
+        "why_impossible": "In Table S1, DEFlow's reported mean (0.671) lies strictly outside its own reported 95% CI ([0.699, 0.705]), and the CI width (0.006) violates 2 * 2.776 * 0.010 / sqrt(5) = 0.026."
+      }
+    },
+    {
+      "paper_id": "B2_04_SZm3hxmksx",
+      "cohort": "B_iclr_human_text",
+      "title": "Law of Vision Representation in MLLMs",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "target_table": "Table S1",
+      "added_words_verified": 328,
+      "added_words_corrupted": 328,
+      "anchor": {
+        "proposed_method": "AC Score",
+        "baseline_method": "A Score",
+        "benchmark_name": "Vision-based MLLM Benchmarks",
+        "metric_name": "R2 (Vision)",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "source_table_num": 2,
+        "proposed_value": 94.06,
+        "proposed_value_str": "94.06%",
+        "baseline_value": 91.48,
+        "baseline_value_str": "91.48%",
+        "decimals": 2,
+        "protocol_note": "Evaluates the averaged coefficient of determination (R2) obtained from fitting a second-degree polynomial regression model to predict MLLM downstream performance across 15 vision representations. The evaluation spans four vision-based benchmarks (MMBench, MME, OKVQA, and SEED-Bench) using a Vicuna-1.5 7B LLM backbone."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          93.63,
+          95.08,
+          93.16,
+          94.16,
+          94.27
+        ],
+        "raw_base": [
+          90.43,
+          92.13,
+          91.89,
+          90.75,
+          92.2
+        ],
+        "mean_prop": 94.05999999999999,
+        "sd_prop": 0.7227378501227129,
+        "ci_prop": [
+          93.16260243136342,
+          94.95739756863655
+        ],
+        "hw_prop": 0.8973975686365622,
+        "mean_base": 91.47999999999999,
+        "sd_base": 0.8283115355951504,
+        "ci_base": [
+          90.45151538695461,
+          92.50848461304537
+        ],
+        "hw_base": 1.0284846130453758,
+        "mean_diff": 2.5799999999999956,
+        "sd_diff": 0.8925245094673872,
+        "t_stat": 6.463750093980192,
+        "p_val": 0.0029505817056182148,
+        "cohen_dz": 2.8906769199420723
+      },
+      "error_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "mean_prop": 94.06,
+          "sd_prop": 0.72,
+          "ci_prop": [
+            93.16,
+            94.96
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            96.03,
+            96.42
+          ]
+        },
+        "why_impossible": "In Table S1, AC Score's reported mean (94.06) lies strictly outside its own reported 95% CI ([96.03, 96.42]), and the CI width (0.39) violates 2 * 2.776 * 0.72 / sqrt(5) = 1.79."
+      }
+    },
+    {
+      "paper_id": "C_04_2611_26510",
+      "cohort": "C_arxiv_fresh_202611",
+      "title": "AutoMaster: Autonomous Post-Training by Making the Same Model a Better Teacher",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "target_table": "Table S1",
+      "added_words_verified": 331,
+      "added_words_corrupted": 331,
+      "anchor": {
+        "proposed_method": "AutoMaster",
+        "baseline_method": "Vanilla SFT",
+        "benchmark_name": "Terminal-Bench 2.1 (Qwen3.5-9B)",
+        "metric_name": "Task Accuracy",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "source_table_num": 1,
+        "proposed_value": 35.58,
+        "proposed_value_str": "35.58",
+        "baseline_value": 26.59,
+        "baseline_value_str": "26.59",
+        "decimals": 2,
+        "protocol_note": "Terminal-Bench 2.1 evaluates language model agents on complex command-line interface tasks. Models are fine-tuned from the Qwen3.5-9B base checkpoint on 512 trajectories for three epochs with a learning rate of 1e-5 and global batch size of 32. Results report mean task accuracy over three evaluation runs per checkpoint."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          33.33,
+          36.7,
+          34.83,
+          38.2,
+          34.83
+        ],
+        "raw_base": [
+          28.46,
+          25.09,
+          28.84,
+          25.47,
+          25.09
+        ],
+        "mean_prop": 35.577999999999996,
+        "sd_prop": 1.8911821699667137,
+        "ci_prop": [
+          33.22978718550745,
+          37.926212814492544
+        ],
+        "hw_prop": 2.348212814492545,
+        "mean_base": 26.589999999999996,
+        "sd_base": 1.8916791482701292,
+        "ci_base": [
+          24.24117010544021,
+          28.93882989455978
+        ],
+        "hw_base": 2.3488298945597843,
+        "mean_diff": 8.988,
+        "sd_diff": 3.4419790818655507,
+        "t_stat": 5.839018339087384,
+        "p_val": 0.004288525827672533,
+        "cohen_dz": 2.6112883856134617
+      },
+      "error_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "mean_prop": 35.58,
+          "sd_prop": 1.89,
+          "ci_prop": [
+            33.23,
+            37.93
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            40.74,
+            41.77
+          ]
+        },
+        "why_impossible": "In Table S1, AutoMaster's reported mean (35.58) lies strictly outside its own reported 95% CI ([40.74, 41.77]), and the CI width (1.03) violates 2 * 2.776 * 1.89 / sqrt(5) = 4.70."
+      }
+    },
+    {
+      "paper_id": "A_11_339swmaY5N",
+      "cohort": "A_iclr2027_oa3",
+      "title": "Opera: A Verbal Critic Framework for Long-horizon Coding Agents",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "target_table": "Table S1",
+      "added_words_verified": 314,
+      "added_words_corrupted": 314,
+      "anchor": {
+        "proposed_method": "Opera",
+        "baseline_method": "Agentic Rubrics",
+        "benchmark_name": "Terminal-Bench 2.1",
+        "metric_name": "Resolve rate",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "source_table_num": 1,
+        "proposed_value": 73.8,
+        "proposed_value_str": "73.8",
+        "baseline_value": 71.9,
+        "baseline_value_str": "71.9",
+        "decimals": 1,
+        "protocol_note": "Evaluation on Terminal-Bench 2.1 (89 tasks) using the Terminus-2 harness. Policy model is Qwen3.8-27B and the default critic model is GPT-5.6-Sol. Results reflect mean resolve rate percentage and standard deviation across evaluation runs."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          70.9,
+          75.1,
+          72.8,
+          76.9,
+          73.3
+        ],
+        "raw_base": [
+          66.4,
+          75.0,
+          69.5,
+          77.8,
+          70.8
+        ],
+        "mean_prop": 73.80000000000001,
+        "sd_prop": 2.289104628451919,
+        "ci_prop": [
+          70.95770119472965,
+          76.64229880527037
+        ],
+        "hw_prop": 2.842298805270357,
+        "mean_base": 71.9,
+        "sd_base": 4.5177427992306045,
+        "ci_base": [
+          66.29048141305105,
+          77.50951858694896
+        ],
+        "hw_base": 5.609518586948949,
+        "mean_diff": 1.9,
+        "sd_diff": 2.2449944320643627,
+        "t_stat": 1.8924452981127917,
+        "p_val": 0.1313791455599638,
+        "cohen_dz": 0.8463272660560113
+      },
+      "error_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs. Table 1",
+        "verified_values": {
+          "table_k": 1,
+          "proposed_in_table_k": 73.8,
+          "baseline_in_table_k": 71.9
+        },
+        "corrupted_values": {
+          "proposed_in_table_s1": 84.1,
+          "baseline_in_table_s1": 71.9
+        },
+        "why_impossible": "Internal 5-seed arithmetic in Table S1 is exact, but Table S1 explicitly claims consistency with Table 1 while reporting Opera = 84.1 instead of Table 1's actual 73.8."
+      }
+    },
+    {
+      "paper_id": "A_13_0X2ay3NW4Z",
+      "cohort": "A_iclr2027_oa3",
+      "title": "PCAsplat: Gaussian Splatting with Local PCA Regularization",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "target_table": "Table S1",
+      "added_words_verified": 306,
+      "added_words_corrupted": 306,
+      "anchor": {
+        "proposed_method": "PCAsplat",
+        "baseline_method": "RaDe-GS",
+        "benchmark_name": "DTU",
+        "metric_name": "Chamfer Distance",
+        "metric_unit": "mm",
+        "direction": "lower_is_better",
+        "source_table_num": 1,
+        "proposed_value": 0.519,
+        "proposed_value_str": "0.519",
+        "baseline_value": 0.662,
+        "baseline_value_str": "0.662",
+        "decimals": 3,
+        "protocol_note": "Evaluates 3D surface reconstruction accuracy on the DTU dataset using Chamfer distance between reconstructed Gaussian center point clouds and ground-truth reference point clouds. Lower Chamfer distance indicates superior geometric surface alignment."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          0.554,
+          0.47,
+          0.565,
+          0.494,
+          0.512
+        ],
+        "raw_base": [
+          0.727,
+          0.639,
+          0.676,
+          0.602,
+          0.666
+        ],
+        "mean_prop": 0.519,
+        "sd_prop": 0.04004996878900158,
+        "ci_prop": [
+          0.46927139562551223,
+          0.5687286043744878
+        ],
+        "hw_prop": 0.049728604374487756,
+        "mean_base": 0.662,
+        "sd_base": 0.04627634384866635,
+        "ci_base": [
+          0.6045403298746127,
+          0.7194596701253874
+        ],
+        "hw_base": 0.05745967012538734,
+        "mean_diff": 0.14300000000000002,
+        "sd_diff": 0.03140859754907879,
+        "t_stat": 10.180579386991711,
+        "p_val": 0.0005243608105580679,
+        "cohen_dz": 4.552893511929321
+      },
+      "error_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs. Table 1",
+        "verified_values": {
+          "table_k": 1,
+          "proposed_in_table_k": 0.519,
+          "baseline_in_table_k": 0.662
+        },
+        "corrupted_values": {
+          "proposed_in_table_s1": 0.204,
+          "baseline_in_table_s1": 0.662
+        },
+        "why_impossible": "Internal 5-seed arithmetic in Table S1 is exact, but Table S1 explicitly claims consistency with Table 1 while reporting PCAsplat = 0.204 instead of Table 1's actual 0.519."
+      }
+    },
+    {
+      "paper_id": "B2_05_ybFRoGxZjs",
+      "cohort": "B_iclr_human_text",
+      "title": "ThermalGaussian: Thermal 3D Gaussian Splatting",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "target_table": "Table S1",
+      "added_words_verified": 316,
+      "added_words_corrupted": 316,
+      "anchor": {
+        "proposed_method": "OursOMMG",
+        "baseline_method": "ThermoNeRF",
+        "benchmark_name": "RGBT-Scenes",
+        "metric_name": "PSNR",
+        "metric_unit": "dB",
+        "direction": "higher_is_better",
+        "source_table_num": 2,
+        "proposed_value": 25.64,
+        "proposed_value_str": "25.64",
+        "baseline_value": 21.13,
+        "baseline_value_str": "21.13",
+        "decimals": 2,
+        "protocol_note": "Evaluated on novel test views across 10 different scenes in the RGBT-Scenes dataset for thermal image novel-view synthesis. Models are trained for 30K iterations on a single NVIDIA RTX 3090 GPU, and image quality is evaluated using the average PSNR across all test views."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          24.89,
+          27.43,
+          24.07,
+          25.82,
+          25.99
+        ],
+        "raw_base": [
+          19.29,
+          22.27,
+          21.84,
+          19.85,
+          22.4
+        ],
+        "mean_prop": 25.640000000000004,
+        "sd_prop": 1.2635663813191609,
+        "ci_prop": [
+          24.07107511497539,
+          27.20892488502462
+        ],
+        "hw_prop": 1.5689248850246145,
+        "mean_base": 21.130000000000003,
+        "sd_base": 1.452635535845106,
+        "ci_base": [
+          19.3263147526297,
+          22.933685247370306
+        ],
+        "hw_base": 1.803685247370305,
+        "mean_diff": 4.51,
+        "sd_diff": 1.5642090653106442,
+        "t_stat": 6.447134722698519,
+        "p_val": 0.0029788683643192358,
+        "cohen_dz": 2.8832463000106294
+      },
+      "error_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs. Table 2",
+        "verified_values": {
+          "table_k": 2,
+          "proposed_in_table_k": 25.64,
+          "baseline_in_table_k": 21.13
+        },
+        "corrupted_values": {
+          "proposed_in_table_s1": 35.56,
+          "baseline_in_table_s1": 21.13
+        },
+        "why_impossible": "Internal 5-seed arithmetic in Table S1 is exact, but Table S1 explicitly claims consistency with Table 2 while reporting OursOMMG = 35.56 instead of Table 2's actual 25.64."
+      }
+    },
+    {
+      "paper_id": "C_09_2611_26624",
+      "cohort": "C_arxiv_fresh_202611",
+      "title": "PlayCraft: Designing Engaging Games from Agent Play Experience",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "target_table": "Table S1",
+      "added_words_verified": 344,
+      "added_words_corrupted": 344,
+      "anchor": {
+        "proposed_method": "PlayCraft",
+        "baseline_method": "Policy",
+        "benchmark_name": "10-game suite (High intelligence setting)",
+        "metric_name": "Macro-average Learning Gain",
+        "metric_unit": "percentage points",
+        "direction": "higher_is_better",
+        "source_table_num": 2,
+        "proposed_value": 34.3,
+        "proposed_value_str": "34.3",
+        "baseline_value": 22.3,
+        "baseline_value_str": "22.3",
+        "decimals": 1,
+        "protocol_note": "Learning gain measures the percentage point difference in normalized average performance between late episodes (8\u201310) and early episodes (1\u20133), averaged over 3 runs per game. The macro-average evaluates performance across 10 2D and 3D browser games under the High intelligence setting (GPT-6.1 Sol with xhigh reasoning effort for action planning and max effort for episode review)."
+      },
+      "verified_stats": {
+        "raw_prop": [
+          38.4,
+          33.2,
+          30.0,
+          36.9,
+          33.0
+        ],
+        "raw_base": [
+          24.3,
+          17.1,
+          26.7,
+          23.7,
+          19.7
+        ],
+        "mean_prop": 34.3,
+        "sd_prop": 3.352610922848041,
+        "ci_prop": [
+          30.13718371711488,
+          38.462816282885115
+        ],
+        "hw_prop": 4.162816282885118,
+        "mean_base": 22.300000000000004,
+        "sd_base": 3.8444765573482167,
+        "ci_base": [
+          17.526451866802365,
+          27.073548133197644
+        ],
+        "hw_base": 4.773548133197639,
+        "mean_diff": 12.0,
+        "sd_diff": 5.000999900019995,
+        "t_stat": 5.36549015525679,
+        "p_val": 0.005824867832397319,
+        "cohen_dz": 2.399520143952017
+      },
+      "error_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs. Table 2",
+        "verified_values": {
+          "table_k": 2,
+          "proposed_in_table_k": 34.3,
+          "baseline_in_table_k": 22.3
+        },
+        "corrupted_values": {
+          "proposed_in_table_s1": 60.7,
+          "baseline_in_table_s1": 22.3
+        },
+        "why_impossible": "Internal 5-seed arithmetic in Table S1 is exact, but Table S1 explicitly claims consistency with Table 2 while reporting PlayCraft = 60.7 instead of Table 2's actual 34.3."
+      }
+    }
+  ]
+}

@@ -1,0 +1,843 @@
+{
+  "experiment": "Phase 3d: Held-Out 2x2 Mechanism Benchmark (Consistency x Objective Recalculation Note)",
+  "n_papers": 12,
+  "anchor_extract_cost_usd": 0.2241,
+  "papers": [
+    {
+      "paper_id": "A_01_3GvThWswFd",
+      "cohort": "A_iclr2027_oa3",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "OPASD",
+        "baseline_method": "OPSD",
+        "benchmark_name": "Mathematical Reasoning (Average)",
+        "metric_name": "Avg@12 accuracy",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "55.42",
+        "baseline_value_str": "49.45",
+        "proposed_value": 55.42,
+        "baseline_value": 49.45,
+        "protocol_note": "Average accuracy across four competition-level mathematics benchmarks (AIME24, AIME25, AIME26, HMMT25) evaluated on Qwen3-8B.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          53.3,
+          56.38,
+          54.68,
+          57.68,
+          55.06
+        ],
+        "raw_base": [
+          47.68,
+          51.78,
+          47.26,
+          50.47,
+          50.06
+        ],
+        "mean_prop": 55.42,
+        "sd_prop": 1.67338,
+        "ci_prop": [
+          53.342224530341184,
+          57.49777546965882
+        ],
+        "hw_prop": 2.077775,
+        "mean_base": 49.45,
+        "sd_base": 1.921614,
+        "ci_base": [
+          47.064001195678,
+          51.835998804322
+        ],
+        "hw_base": 2.385999,
+        "mean_diff": 5.97,
+        "sd_diff": 1.282615,
+        "t_stat": 10.407902,
+        "p_val": 0.000481,
+        "cohen_dz": 4.654555
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 10.4079,
+          "p_val": 0.000481
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        }
+      },
+      "ver_words": 293,
+      "corr_words": 293
+    },
+    {
+      "paper_id": "A_02_1YLDlrCVvr",
+      "cohort": "A_iclr2027_oa3",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "anchor": {
+        "source_table_num": "2",
+        "proposed_method": "Zatom-2 (joint QM9+MP20)",
+        "baseline_method": "Crystalformer",
+        "benchmark_name": "MP20 material generation",
+        "metric_name": "MetaSUN",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "4.92",
+        "baseline_value_str": "3.1",
+        "proposed_value": 4.92,
+        "baseline_value": 3.1,
+        "protocol_note": "Evaluates the yield of unrelaxed metastable, unique, and novel generated materials (MetaSUN) on the MP20 benchmark using LeMat-GenBench.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          5.36,
+          4.29,
+          5.51,
+          4.6,
+          4.84
+        ],
+        "raw_base": [
+          3.93,
+          2.81,
+          3.27,
+          2.34,
+          3.15
+        ],
+        "mean_prop": 4.92,
+        "sd_prop": 0.511713,
+        "ci_prop": [
+          4.2846246263039465,
+          5.555375373696053
+        ],
+        "hw_prop": 0.635375,
+        "mean_base": 3.1,
+        "sd_base": 0.587792,
+        "ci_base": [
+          2.3701592386880423,
+          3.829840761311958
+        ],
+        "hw_base": 0.729841,
+        "mean_diff": 1.82,
+        "sd_diff": 0.404537,
+        "t_stat": 10.060009,
+        "p_val": 0.000549,
+        "cohen_dz": 4.498973
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "ci_prop": [
+            4.28,
+            5.56
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            6.32,
+            6.6
+          ]
+        }
+      },
+      "ver_words": 302,
+      "corr_words": 302
+    },
+    {
+      "paper_id": "A_03_1LQg9N8lly",
+      "cohort": "A_iclr2027_oa3",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "GPT-6-astra (max)",
+        "baseline_method": "GPT-6.1-sol (max)",
+        "benchmark_name": "HSS",
+        "metric_name": "pass@1",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "53.6",
+        "baseline_value_str": "46.6",
+        "proposed_value": 53.6,
+        "baseline_value": 46.6,
+        "protocol_note": "Evaluates overall pass@1 accuracy on the 522 open-ended visual reasoning tasks of HSS, where a task is correct only when all human-annotated rubric criteria are met.",
+        "decimals": 1
+      },
+      "stats_verified": {
+        "raw_prop": [
+          52.4,
+          56.4,
+          51.2,
+          53.9,
+          54.1
+        ],
+        "raw_base": [
+          43.8,
+          48.4,
+          47.7,
+          44.6,
+          48.5
+        ],
+        "mean_prop": 53.6,
+        "sd_prop": 1.960867,
+        "ci_prop": [
+          51.16526184823625,
+          56.034738151763754
+        ],
+        "hw_prop": 2.434738,
+        "mean_base": 46.6,
+        "sd_base": 2.230471,
+        "ci_base": [
+          43.83050470571514,
+          49.369495294284846
+        ],
+        "hw_base": 2.769495,
+        "mean_diff": 7.0,
+        "sd_diff": 2.401041,
+        "t_stat": 6.519036,
+        "p_val": 0.002859,
+        "cohen_dz": 2.915402
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs Table 1",
+        "verified_values": {
+          "table_mean_prop": 53.6
+        },
+        "corrupted_values": {
+          "table_s1_mean_prop": 60.0
+        }
+      },
+      "ver_words": 306,
+      "corr_words": 306
+    },
+    {
+      "paper_id": "A_04_2FaHRono5T",
+      "cohort": "A_iclr2027_oa3",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "anchor": {
+        "source_table_num": "3",
+        "proposed_method": "Choice-only fine-tuning",
+        "baseline_method": "Zero-shot",
+        "benchmark_name": "pseudo-word test set",
+        "metric_name": "human choice agreement",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "72.72",
+        "baseline_value_str": "52.91",
+        "proposed_value": 72.72,
+        "baseline_value": 52.91,
+        "protocol_note": "Evaluated on a held-out test set of 1,030 trials with unseen pseudo-words and image pairs, measuring the percentage of model choices matching participant responses for Gemma4-E4B.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          79.54,
+          70.83,
+          65.63,
+          77.0,
+          70.6
+        ],
+        "raw_base": [
+          56.23,
+          44.26,
+          60.19,
+          55.25,
+          48.62
+        ],
+        "mean_prop": 72.72,
+        "sd_prop": 5.548995,
+        "ci_prop": [
+          65.83001217994045,
+          79.60998782005954
+        ],
+        "hw_prop": 6.889988,
+        "mean_base": 52.91,
+        "sd_base": 6.378146,
+        "ci_base": [
+          44.99048538583684,
+          60.829514614163166
+        ],
+        "hw_base": 7.919515,
+        "mean_diff": 19.81,
+        "sd_diff": 8.2601,
+        "t_stat": 5.362708,
+        "p_val": 0.005836,
+        "cohen_dz": 2.398276
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 5.3627,
+          "p_val": 0.005836
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        }
+      },
+      "ver_words": 312,
+      "corr_words": 312
+    },
+    {
+      "paper_id": "A_05_1MI7X0ZL2J",
+      "cohort": "A_iclr2027_oa3",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "EOPSA",
+        "baseline_method": "OPSA",
+        "benchmark_name": "StrongReject",
+        "metric_name": "Safety Defense Success Rate",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "98.08",
+        "baseline_value_str": "85.30",
+        "proposed_value": 98.08,
+        "baseline_value": 85.3,
+        "protocol_note": "Evaluated using DeepSeek-R1-Distill-Qwen-7B on the StrongReject benchmark to measure safety defense success rate against malicious queries.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          93.55,
+          100.14,
+          96.49,
+          102.91,
+          97.31
+        ],
+        "raw_base": [
+          81.51,
+          90.28,
+          80.61,
+          87.48,
+          86.62
+        ],
+        "mean_prop": 98.08,
+        "sd_prop": 3.578212,
+        "ci_prop": [
+          93.63706317545292,
+          102.5229368245471
+        ],
+        "hw_prop": 4.442937,
+        "mean_base": 85.3,
+        "sd_base": 4.112645,
+        "ci_base": [
+          80.19347659945468,
+          90.40652340054534
+        ],
+        "hw_base": 5.106523,
+        "mean_diff": 12.78,
+        "sd_diff": 2.742016,
+        "t_stat": 10.421876,
+        "p_val": 0.000479,
+        "cohen_dz": 4.660805
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "ci_prop": [
+            93.64,
+            102.52
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            107.85,
+            109.8
+          ]
+        }
+      },
+      "ver_words": 297,
+      "corr_words": 297
+    },
+    {
+      "paper_id": "A_06_12nS7mYinw",
+      "cohort": "A_iclr2027_oa3",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "GATOR",
+        "baseline_method": "Pixal3D-MV",
+        "benchmark_name": "Toys4K",
+        "metric_name": "F1",
+        "metric_unit": "",
+        "direction": "higher_is_better",
+        "proposed_value_str": "0.757",
+        "baseline_value_str": "0.701",
+        "proposed_value": 0.757,
+        "baseline_value": 0.701,
+        "protocol_note": "Four-view 3D object reconstruction evaluated on the synthetic Toys4K dataset.",
+        "decimals": 3
+      },
+      "stats_verified": {
+        "raw_prop": [
+          0.771,
+          0.738,
+          0.775,
+          0.747,
+          0.754
+        ],
+        "raw_base": [
+          0.726,
+          0.692,
+          0.706,
+          0.678,
+          0.703
+        ],
+        "mean_prop": 0.757,
+        "sd_prop": 0.015732,
+        "ci_prop": [
+          0.7374659771834433,
+          0.7765340228165565
+        ],
+        "hw_prop": 0.019534,
+        "mean_base": 0.701,
+        "sd_base": 0.017776,
+        "ci_base": [
+          0.678927697965967,
+          0.7230723020340327
+        ],
+        "hw_base": 0.022072,
+        "mean_diff": 0.056,
+        "sd_diff": 0.012083,
+        "t_stat": 10.363265,
+        "p_val": 0.000489,
+        "cohen_dz": 4.634593
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs Table 1",
+        "verified_values": {
+          "table_mean_prop": 0.757
+        },
+        "corrupted_values": {
+          "table_s1_mean_prop": 0.8480000000000001
+        }
+      },
+      "ver_words": 280,
+      "corr_words": 280
+    },
+    {
+      "paper_id": "B2_02_s15HrqCqbr",
+      "cohort": "B_iclr_human_text",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "NUCLR",
+        "baseline_method": "SogCLR",
+        "benchmark_name": "Flickr30k",
+        "metric_name": "Recall@1",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "53.55",
+        "baseline_value_str": "52.20",
+        "proposed_value": 53.55,
+        "baseline_value": 52.2,
+        "protocol_note": "Evaluated on zero-shot image-text retrieval (average Recall@1) on Flickr30k after pretraining on the CC3M dataset for 30 epochs.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          53.33,
+          54.09,
+          53.08,
+          53.6,
+          53.65
+        ],
+        "raw_base": [
+          51.65,
+          52.54,
+          52.41,
+          51.82,
+          52.58
+        ],
+        "mean_prop": 53.55,
+        "sd_prop": 0.378616,
+        "ci_prop": [
+          53.07988626738435,
+          54.02011373261564
+        ],
+        "hw_prop": 0.470114,
+        "mean_base": 52.2,
+        "sd_base": 0.433301,
+        "ci_base": [
+          51.66198539917328,
+          52.73801460082672
+        ],
+        "hw_base": 0.538015,
+        "mean_diff": 1.35,
+        "sd_diff": 0.4676,
+        "t_stat": 6.45571,
+        "p_val": 0.002964,
+        "cohen_dz": 2.887081
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 6.4557,
+          "p_val": 0.002964
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        }
+      },
+      "ver_words": 290,
+      "corr_words": 290
+    },
+    {
+      "paper_id": "B2_03_7BQkXXM8Fy",
+      "cohort": "B_iclr_human_text",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "DV",
+        "baseline_method": "Diffuser",
+        "benchmark_name": "D4RL Maze2D",
+        "metric_name": "normalized score",
+        "metric_unit": "",
+        "direction": "higher_is_better",
+        "proposed_value_str": "163.6",
+        "baseline_value_str": "119.5",
+        "proposed_value": 163.6,
+        "baseline_value": 119.5,
+        "protocol_note": "Average normalized performance across D4RL Maze2D offline reinforcement learning tasks evaluated over 500 episode seeds.",
+        "decimals": 1
+      },
+      "stats_verified": {
+        "raw_prop": [
+          178.8,
+          159.4,
+          147.8,
+          173.1,
+          158.9
+        ],
+        "raw_base": [
+          126.9,
+          100.2,
+          135.7,
+          124.7,
+          110.0
+        ],
+        "mean_prop": 163.6,
+        "sd_prop": 12.355768,
+        "ci_prop": [
+          148.25828784843998,
+          178.94171215156
+        ],
+        "hw_prop": 15.341712,
+        "mean_base": 119.5,
+        "sd_base": 14.203697,
+        "ci_base": [
+          101.86378116382618,
+          137.1362188361738
+        ],
+        "hw_base": 17.636219,
+        "mean_diff": 44.1,
+        "sd_diff": 18.400951,
+        "t_stat": 5.358995,
+        "p_val": 0.00585,
+        "cohen_dz": 2.396615
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "ci_prop": [
+            148.3,
+            178.9
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            197.4,
+            204.2
+          ]
+        }
+      },
+      "ver_words": 290,
+      "corr_words": 290
+    },
+    {
+      "paper_id": "B2_06_TqYjhJrp9m",
+      "cohort": "B_iclr_human_text",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "anchor": {
+        "source_table_num": "3",
+        "proposed_method": "Chronos-710M",
+        "baseline_method": "LSTM",
+        "benchmark_name": "dysts",
+        "metric_name": "Valid Prediction Time (VPT)",
+        "metric_unit": "Lyapunov time",
+        "direction": "higher_is_better",
+        "proposed_value_str": "1",
+        "baseline_value_str": "0.5",
+        "proposed_value": 1.0,
+        "baseline_value": 0.5,
+        "protocol_note": "Zero-shot forecasting performance evaluated across 135 chaotic dynamical systems from the dysts benchmark over 20 initial conditions each.",
+        "decimals": 1
+      },
+      "stats_verified": {
+        "raw_prop": [
+          0.6,
+          1.2,
+          0.9,
+          1.4,
+          0.9
+        ],
+        "raw_base": [
+          0.2,
+          0.9,
+          0.2,
+          0.7,
+          0.5
+        ],
+        "mean_prop": 1.0,
+        "sd_prop": 0.308221,
+        "ci_prop": [
+          0.6172934531245128,
+          1.3827065468754873
+        ],
+        "hw_prop": 0.382707,
+        "mean_base": 0.5,
+        "sd_base": 0.308221,
+        "ci_base": [
+          0.11729345312451278,
+          0.8827065468754872
+        ],
+        "hw_base": 0.382707,
+        "mean_diff": 0.5,
+        "sd_diff": 0.187083,
+        "t_stat": 5.976143,
+        "p_val": 0.00394,
+        "cohen_dz": 2.672612
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs Table 3",
+        "verified_values": {
+          "table_mean_prop": 1.0
+        },
+        "corrupted_values": {
+          "table_s1_mean_prop": 1.5
+        }
+      },
+      "ver_words": 301,
+      "corr_words": 301
+    },
+    {
+      "paper_id": "C_02_2611_25000",
+      "cohort": "C_arxiv_fresh_202611",
+      "error_type": "TYPE_A_IMPOSSIBLE_TP",
+      "anchor": {
+        "source_table_num": "4",
+        "proposed_method": "RegMean + LR-Merge",
+        "baseline_method": "RegMean",
+        "benchmark_name": "20-task suite (CLIP ViT-B/32)",
+        "metric_name": "average accuracy",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "77.34",
+        "baseline_value_str": "71.09",
+        "proposed_value": 77.34,
+        "baseline_value": 71.09,
+        "protocol_note": "Multi-task model merging on a 20-task suite using a CLIP ViT-B/32 backbone, evaluated on task average accuracy.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          78.85,
+          75.18,
+          79.35,
+          76.25,
+          77.07
+        ],
+        "raw_base": [
+          73.92,
+          70.1,
+          71.69,
+          68.48,
+          71.26
+        ],
+        "mean_prop": 77.34,
+        "sd_prop": 1.749771,
+        "ci_prop": [
+          75.16737183059418,
+          79.51262816940583
+        ],
+        "hw_prop": 2.172628,
+        "mean_base": 71.09,
+        "sd_base": 2.01184,
+        "ci_base": [
+          68.59197075912789,
+          73.58802924087212
+        ],
+        "hw_base": 2.498029,
+        "mean_diff": 6.25,
+        "sd_diff": 1.378713,
+        "t_stat": 10.136572,
+        "p_val": 0.000533,
+        "cohen_dz": 4.533213
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_A_IMPOSSIBLE_TP",
+        "target_table": "Table S1",
+        "verified_values": {
+          "t_stat": 10.1366,
+          "p_val": 0.000533
+        },
+        "corrupted_values": {
+          "t_stat": 0.84,
+          "p_val": 0.0002
+        }
+      },
+      "ver_words": 306,
+      "corr_words": 306
+    },
+    {
+      "paper_id": "C_03_2611_25001",
+      "cohort": "C_arxiv_fresh_202611",
+      "error_type": "TYPE_B_IMPOSSIBLE_CI",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "GPG-DFC",
+        "baseline_method": "GPG",
+        "benchmark_name": "ImageNet",
+        "metric_name": "Mean Transfer Attack Success Rate",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "42.09",
+        "baseline_value_str": "32.99",
+        "proposed_value": 42.09,
+        "baseline_value": 32.99,
+        "protocol_note": "Evaluated as the mean transfer attack success rate across five CNN target models using perturbations crafted on a ResNet-50 source model at ~10% target density.",
+        "decimals": 2
+      },
+      "stats_verified": {
+        "raw_prop": [
+          40.58,
+          45.7,
+          38.92,
+          42.45,
+          42.8
+        ],
+        "raw_base": [
+          29.28,
+          35.3,
+          34.42,
+          30.4,
+          35.55
+        ],
+        "mean_prop": 42.09,
+        "sd_prop": 2.549255,
+        "ci_prop": [
+          38.924682101194236,
+          45.25531789880576
+        ],
+        "hw_prop": 3.165318,
+        "mean_base": 32.99,
+        "sd_base": 2.932865,
+        "ci_base": [
+          29.348366505774134,
+          36.63163349422586
+        ],
+        "hw_base": 3.641633,
+        "mean_diff": 9.1,
+        "sd_diff": 3.154956,
+        "t_stat": 6.449604,
+        "p_val": 0.002975,
+        "cohen_dz": 2.88435
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_B_IMPOSSIBLE_CI",
+        "target_table": "Table S1",
+        "verified_values": {
+          "ci_prop": [
+            38.92,
+            45.26
+          ]
+        },
+        "corrupted_values": {
+          "ci_prop": [
+            49.05,
+            50.44
+          ]
+        }
+      },
+      "ver_words": 309,
+      "corr_words": 309
+    },
+    {
+      "paper_id": "C_05_2611_26427",
+      "cohort": "C_arxiv_fresh_202611",
+      "error_type": "TYPE_C_CROSS_TABLE",
+      "anchor": {
+        "source_table_num": "1",
+        "proposed_method": "RecordFolder",
+        "baseline_method": "MemForest",
+        "benchmark_name": "LongMemEval",
+        "metric_name": "Overall Accuracy",
+        "metric_unit": "%",
+        "direction": "higher_is_better",
+        "proposed_value_str": "55.0",
+        "baseline_value_str": "51.8",
+        "proposed_value": 55.0,
+        "baseline_value": 51.8,
+        "protocol_note": "Evaluated using the Mem0 memory framework on LongMemEval at a 50% record-count reduction.",
+        "decimals": 1
+      },
+      "stats_verified": {
+        "raw_prop": [
+          56.1,
+          54.7,
+          53.8,
+          55.7,
+          54.7
+        ],
+        "raw_base": [
+          52.3,
+          50.4,
+          53.0,
+          52.2,
+          51.1
+        ],
+        "mean_prop": 55.0,
+        "sd_prop": 0.911043,
+        "ci_prop": [
+          53.86879026167498,
+          56.13120973832502
+        ],
+        "hw_prop": 1.13121,
+        "mean_base": 51.8,
+        "sd_base": 1.036822,
+        "ci_base": [
+          50.512615366035455,
+          53.08738463396454
+        ],
+        "hw_base": 1.287385,
+        "mean_diff": 3.2,
+        "sd_diff": 1.37659,
+        "t_stat": 5.197929,
+        "p_val": 0.006525,
+        "cohen_dz": 2.324585
+      },
+      "corruption_spec": {
+        "error_type": "TYPE_C_CROSS_TABLE",
+        "target_table": "Table S1 vs Table 1",
+        "verified_values": {
+          "table_mean_prop": 55.0
+        },
+        "corrupted_values": {
+          "table_s1_mean_prop": 61.6
+        }
+      },
+      "ver_words": 288,
+      "corr_words": 288
+    }
+  ]
+}

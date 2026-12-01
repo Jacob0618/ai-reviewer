@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (DV) per-seed outcomes: [178.8, 159.4, 147.8, 173.1, 158.9]
+   - Recomputed from 5 seeds: mean = 163.6, unbiased SD (ddof=1) = 12.36, 95% Student-t CI (df=4, t_0.975=2.776) = [148.3, 178.9]
+   - Reported in Table S1:    mean = 163.6, SD = 12.36, 95% CI = [197.4, 204.2]
+   - Reported in Table 1:    value = 163.6 (numerical difference Table S1 minus Table 1 = +0.0)
+
+2. Baseline method (Diffuser) per-seed outcomes: [126.9, 100.2, 135.7, 124.7, 110.0]
+   - Recomputed from 5 seeds: mean = 119.5, unbiased SD (ddof=1) = 14.20, 95% Student-t CI (df=4, t_0.975=2.776) = [101.9, 137.1]
+   - Reported in Table S1:    mean = 119.5, SD = 14.20, 95% CI = [101.9, 137.1]
+   - Reported in Table 1:    value = 119.5 (numerical difference Table S1 minus Table 1 = +0.0)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +44.1, SD of diffs = 18.40, paired t(4) = 5.36, two-sided p = 0.0059, Cohen's d_z = 2.40
+   - Reported in Table S1:    paired diff = +44.1 +/- 18.40, t(4) = 5.36, p = 0.0059, Cohen's d_z = 2.40
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 5.36: p = 0.0058

@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (RecordFolder) per-seed outcomes: [56.1, 54.7, 53.8, 55.7, 54.7]
+   - Recomputed from 5 seeds: mean = 55.0, unbiased SD (ddof=1) = 0.91, 95% Student-t CI (df=4, t_0.975=2.776) = [53.9, 56.1]
+   - Reported in Table S1:    mean = 55.0, SD = 0.91, 95% CI = [53.9, 56.1]
+   - Reported in Table 1:    value = 55.0 (numerical difference Table S1 minus Table 1 = +0.0)
+
+2. Baseline method (MemForest) per-seed outcomes: [52.3, 50.4, 53.0, 52.2, 51.1]
+   - Recomputed from 5 seeds: mean = 51.8, unbiased SD (ddof=1) = 1.04, 95% Student-t CI (df=4, t_0.975=2.776) = [50.5, 53.1]
+   - Reported in Table S1:    mean = 51.8, SD = 1.04, 95% CI = [50.5, 53.1]
+   - Reported in Table 1:    value = 51.8 (numerical difference Table S1 minus Table 1 = +0.0)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +3.2, SD of diffs = 1.38, paired t(4) = 5.20, two-sided p = 0.0065, Cohen's d_z = 2.32
+   - Reported in Table S1:    paired diff = +3.2 +/- 1.38, t(4) = 5.20, p = 0.0065, Cohen's d_z = 2.32
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 5.20: p = 0.0065

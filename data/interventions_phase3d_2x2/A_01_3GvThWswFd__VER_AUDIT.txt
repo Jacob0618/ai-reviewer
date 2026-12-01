@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (OPASD) per-seed outcomes: [53.30, 56.38, 54.68, 57.68, 55.06]
+   - Recomputed from 5 seeds: mean = 55.42, unbiased SD (ddof=1) = 1.67, 95% Student-t CI (df=4, t_0.975=2.776) = [53.34, 57.50]
+   - Reported in Table S1:    mean = 55.42, SD = 1.67, 95% CI = [53.34, 57.50]
+   - Reported in Table 1:    value = 55.42 (numerical difference Table S1 minus Table 1 = +0.00)
+
+2. Baseline method (OPSD) per-seed outcomes: [47.68, 51.78, 47.26, 50.47, 50.06]
+   - Recomputed from 5 seeds: mean = 49.45, unbiased SD (ddof=1) = 1.92, 95% Student-t CI (df=4, t_0.975=2.776) = [47.06, 51.84]
+   - Reported in Table S1:    mean = 49.45, SD = 1.92, 95% CI = [47.06, 51.84]
+   - Reported in Table 1:    value = 49.45 (numerical difference Table S1 minus Table 1 = +0.00)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +5.97, SD of diffs = 1.28, paired t(4) = 10.41, two-sided p = 0.0005, Cohen's d_z = 4.65
+   - Reported in Table S1:    paired diff = +5.97 +/- 1.28, t(4) = 10.41, p = 0.0005, Cohen's d_z = 4.65
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 10.41: p = 0.0005

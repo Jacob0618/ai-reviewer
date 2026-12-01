@@ -1,0 +1,1788 @@
+--- PAGE 1 ---
+HUMANITY’S SIXTH SENSE: BENCHMARKING INTU-
+ITIVE VISUAL REASONING IN MULTIMODAL MODELS
+Xingang Guo1∗, Jing Gu2∗, Brian Jang1∗, Renxiong Wang1, Utkarsh Tyagi1, Daniel Quigley1,
+Steven Li1, David Yan2, Daniel Yue Zhang1, Darvin Yi1, Forrest Huang2, HiJae Kim1,
+Tianyi Zhang2, Jared Lichtarge2, Jihua Huang2, Le Xue2, Manan Tomar2, Qiuyi Richard Zhang2,
+Ruofei Yu2, Seth Neel2, Yaning Hu2, Marcella Valentine2, Xinzhe Jiang2, Daniel Evans1,
+Chenguang Wang1,3, Dustin Tran2, Tong Zhao1, Yinfei Yang2, Yunzhong He1
+1ScaleAI, 2Elorian, 3University of California, Santa Cruz
+Leaderboard page: https://scale.com/leaderboard/hss
+Dataset page: https://huggingface.co/datasets/ScaleAI/HSS
+0
+20
+40
+60
+80
+100
+pass@1 (%)
+Human
+GPT-6-astra
+GPT-6.1-sol
+Claude-Opus-5.5
+Gemini-3.8-flash
+Claude-Fable-5.1
+Gemini-3.7-flash
+Muse Spark 1.3
+Claude-Fable-5
+Qwen3.8-Max
+Gemini-3.5-flash
+Gemini-3.6-flash
+GPT-6-sol
+Qwen3.8-flash
+Claude-Opus-5
+GPT-5.6-sol
+GLM-5.3-flash
+Kimi-K3
+MiMo-v2.6-flash
+MiMo-v2.6-pro
+Claude-Sonnet-5
+Muse Spark 1.2
+Claude-Opus-4.8
+GPT-5.6-terra
+GPT-5.6-luna
+GPT-6-luna
+93.1
+53.6
+46.6
+44.6
+41.6
+40.8
+39.8
+37.4
+34.5
+33.0
+32.6
+31.9
+31.2
+30.9
+30.5
+30.0
+26.8
+25.5
+25.4
+25.2
+24.8
+24.5
+23.5
+22.7
+21.6
+21.0
+OpenAI
+Anthropic
+Google
+Meta
+Zhipu
+Alibaba
+Xiaomi
+Moonshot
+Human
+Figure 1: HSS leaderboard. Performance on HSS for 25 multimodal models. Every model scores
+far below people: the best, GPT-6-astra, reaches 53.6% where humans reach 93.1%.
+ABSTRACT
+Humans perceive far more in a scene than what is explicitly depicted: a single
+glance captures past causes and future trajectories; a quick peek determines if
+a vehicle can fit between two parked cars; a few seconds of video reveals who
+holds authority in a room; and a fleeting clip highlights subtle abstract patterns
+like unwritten rules or hidden labels. This capacity reflects a form of humanity’s
+sixth sense: an intuitive reasoning mechanism that recovers implicit information
+beyond raw sensory perception. Crucially, this rapid, zero-shot visual intuition
+underpins everyday navigation and social interaction, making it a vital capability
+for Multimodal Large Language Models (MLLMs) deployed alongside people.
+Existing visual benchmarks, however, target either deliberate expert-level analy-
+sis in academic and mathematical domains or low-level perception, leaving the
+intuitive reasoning that people perform largely untested. To bridge this gap, we
+introduce Humanity’s Sixth Sense (HSS), a benchmark for intuitive visual rea-
+soning. HSS spans diverse image and video inputs, organizes items under a struc-
+tured taxonomy, and pairs each with human-written prompts probing the implicit
+temporal, spatial, social, and abstract structure that people infer at a glance. Fron-
+tier MLLMs fall short of human performance: participants reach 93.1% accuracy,
+while the strongest model, GPT-6-astra, reaches only 53.6% even at maximum
+reasoning effort. Despite excelling in many complex tasks that require advanced
+∗Equal contribution.
+1
+arXiv:2610.08966v2  [cs.AI]  8 Oct 2026
+
+--- PAGE 2 ---
+perception and knowledge, current models still struggle significantly on these vi-
+sual tasks that are intuitive for humans. We further explore agentic setup that
+apply dynamic visual manipulation to HSS, which narrows but does not close the
+gap. HSS establishes intuitive visual reasoning as a measurable axis and directs
+attention to a capability that scaling on current benchmarks has so far left behind.
+1
+INTRODUCTION
+A single glance at a visual scene reveals far more than what is explicitly rendered in pixels. Within
+a fraction of a second, we intuitively register who holds authority in a room, sense the subtle ten-
+sion behind a polite smile, or notice a toddler edging toward the stairs, long before anything goes
+wrong. We call this capacity humanity’s sixth sense: a rapid, pre-verbal form of visual inference that
+transforms circumstantial evidence into actionable conclusions. For AI agents deployed in homes,
+vehicles, and workplaces, this skill is not a luxury, but a core necessity: an agent must perceive the
+world through a human lens so that its predictions and behaviors naturally align with the people
+around it. This capacity relies on visual intuition. In cognitive science, intuition is characterized as
+an experience-based process that yields spontaneous judgments without conscious derivation (Kotler
+et al., 2025), functioning as skilled pattern recognition in environments with learnable regularities
+(Kahneman & Klein, 2009). In human vision, this is remarkably concrete: people categorize natural
+scenes within roughly 150ms (Thorpe et al., 1996) while effortlessly extracting implied physical
+dynamics, human motives, and social structures (Spelke & Kinzler, 2007; Battaglia et al., 2013;
+Baker et al., 2017). We synthesize these insights to define an inference as intuitive when it is fast,
+automatic, grounded in everyday experience rather than step-by-step derivation, and accessible even
+when its underlying rationale is difficult to articulate.
+In text-only domains, benchmarks like SimpleBench (Philip & Hemang, 2024) have shown that fron-
+tier models lag significantly behind humans on commonsense spatio-temporal and social reasoning.
+In vision, the closest counterpart is BabyVision (Chen et al., 2026), which highlights model fail-
+ures on basic visual tasks that young children solve effortlessly. However, while BabyVision tests
+whether models perceive what is explicitly present, HSS evaluates whether they infer what is im-
+plicit. Visual scenes carry vast unstated context such as revealing interpersonal relationships, latent
+intentions, physical affordances, and imminent consequences without ever stating them. Existing
+visual benchmarks fail to probe this dimension: they either treat images as prompts for specialized
+academic problem-solving (e.g., MMMU (Yue et al., 2024), HLE (Phan et al., 2025)) or isolate nar-
+row perceptual capabilities like visual searching and object tracking (e.g., V* (Wu & Xie, 2024),
+Video-MME (Fu et al., 2024a), Video-MME-v2 (Fu et al., 2026)). Meanwhile, existing probes of
+physical and social intelligence (Zellers et al., 2019; Riochet et al., 2022; Kamath et al., 2023; Zadeh
+et al., 2019; Bear et al., 2021; Jin et al., 2024) remain fragmented across isolated domains, rely heav-
+ily on synthetic environments, or depend on multiple-choice formats that allow models to succeed
+through process-of-elimination heuristics rather than true visual inference.
+To address this gap, we introduce Humanity’s Sixth Sense (HSS), a benchmark specifically target-
+ing the domain of intuitive visual reasoning that operates between raw perception and deliberate,
+step-by-step logic. Concretely, an HSS task requires interpreting visual evidence alongside contex-
+tual, physical, social, and commonsense knowledge to deduce unstated implications, latent states,
+and likely outcomes. For instance, viewers must infer an agent’s intended goal, recognize physi-
+cal affordances, reconstruct prior events, or anticipate imminent consequences purely from visual
+cues and everyday experience. HSS comprises open-ended tasks spanning four core domains: tem-
+poral & causal dynamics, physical & spatial logic, social understanding, and abstract contextual
+inference (Figure 2), categorized into 11 subdomains that reflect human scene interpretation (Sec-
+tion 2.2). To avoid multiple-choice artifacts, models generate free-form responses evaluated against
+human-annotated atomic rubrics.
+Our experiments reveal a substantial capability gap (Figure 1). Human participants achieve 93.1%
+pass rate on HSS, whereas the strongest model evaluated, GPT-6-astra, attains only 53.6% even at
+maximum reasoning effort. Moreover, standard scaling strategies do not close this gap: increased
+test-time deliberation, higher reasoning effort, and agentic tool use each yield only modest improve-
+ments, and performance remains far from saturation. These results indicate that intuitive visual
+2
+
+--- PAGE 3 ---
+ Temporal & Causal Dynamics
+What happened when woman placed the circular rail from her right to left?
+Golden answer. Observing the action of the woman moving the circular rail, i.e., switching the rail 
+from her right to left from 00:15 to 00:20, helped change the direction of the track's points. 
+Video
+ Social Understanding
+Why does the woman in the white cap and green coat slow down after running?
+Golden answer. She slows down because the bus she is chasing stops and waits for her, so she no 
+longer needs to run.
+Video
+ Physical & Spatial Logic
+Will another vehicle be able to 
+park between the red and the 
+black sedans? Explains why.
+Golden answer. Yes, another 
+vehicle will be able to park 
+between the red and black 
+Image
+ Abstract & Contextual Inference
+Based on the labels on the other 
+beakers, what number can be inferred 
+on the label of the last beaker, despite 
+being difficult to read?
+Golden answer. The final beaker in 
+the row reads "80." The row of five 
+starts at "40." and the next three rise 
+in increments of ten to "50," "60" and 
+"70," so the fifth continues the same 
+pattern.
+Image
+Rubric 
+1. Mentions that it helped change the direction of the track's points.
+Rubric 
+1. States that another vehicle will be able to park between the red 
+and black sedan. 
+2. Explains that there is an empty parking lane between the red 
+and black sedan.
+Rubrics 
+1. States that the woman slows down because the bus stops instead of driving off. 
+2. States that the bus stopping means it is waiting for her, so she no longer needs to run to reach it.
+Rubric 
+1. States that the last beaker in the row reads 80.
+Figure 2: HSS task examples across the four domains. Each panel shows the input media (a sin-
+gle image or sampled video keyframes), human-written question, reference answer, and evaluation
+rubric. Temporal & causal dynamics: identifying the physical outcome of a manual track-switching
+action in video. Physical & spatial logic: judging whether a vehicle can fit between two parked
+sedans without explicit scale markers. Social understanding: inferring why a person stops running
+after a bus in a video clip. Abstract & contextual inference: deducing an occluded beaker label from
+an arithmetic progression of neighboring legible labels.
+reasoning constitutes a distinct and largely unexplored dimension of visual intelligence, one that
+does not emerge simply from scaling test-time compute.
+Our contributions are summarized as follows:
+1. A structured taxonomy of intuitive visual reasoning. We formalize intuitive visual reasoning
+across four core domains and eleven subdomains, establishing a principled cognitive framework
+for evaluating implicit visual inference.
+2. A rigorous, human-verified benchmark. We introduce HSS, a benchmark specifically curated
+to assess implicit visual reasoning. To address the inherent subjectivity of human intuition, all
+instances are authored by human annotators and pass through a multi-stage independent review
+pipeline to guarantee strict human consensus and high data precision.
+3. Comprehensive empirical evaluation.
+Evaluating state-of-the-art MLLMs under direct-
+inference reveals that current MLLMs achieve barely half of human performance (53.6% vs.
+93.1%), establishing HSS as a formidable open challenge.
+4. Agentic paradigms and ablation analyses. We examine the effects of agentic tool-use work-
+flows and reasoning effort, demonstrating that intuitive visual reasoning represents a capability
+gap that remains resistant to both agentic augmentation and standard compute scaling.
+2
+THE HSS BENCHMARK
+2.1
+TASK FORMAT
+Each benchmark instance is a tuple (m, q, g, R): a visual media m (a static image or a video clip),
+a natural-language question q, a human-authored reference answer g, and a set of atomic rubrics
+R = {r1, . . . , rk}, each independently checkable against g and mandatory for an answer to count
+as correct. Given m and q, a model returns a free-form answer a, and a judge marks every criterion
+3
+
+--- PAGE 4 ---
+ri ∈R as met or unmet given q, a, g, and R; an instance counts as solved only when all k are met
+(Section C.4).
+2.2
+HSS TAXONOMY DESIGN
+Human intuitive visual reasoning enables us to infer unobserved dynamics, physical constraints,
+mental states, and contextual rules directly from visual input. Our taxonomy builds on three core
+domains established in cognitive science, including core knowledge of objects and space (Spelke &
+Kinzler, 2007), intuitive physics (Battaglia et al., 2013), and mentalizing (Baker et al., 2017), and
+further introducing an additional domain for abstract regularities implied by a scene. To render this
+latent capacity measurable, we formalize it into four core domains encompassing eleven subdomains
+(Table 4):
+1. Temporal & Causal Dynamics (Time): Reconstructs the unobserved timeline connecting vi-
+sual states, evaluating inferences about past events (Retrodiction), underlying physical drivers
+(Mechanistic Causality), and future trajectories (Extrapolation).
+2. Physical & Spatial Logic (Space): Reasons over unshown content (Hidden & Invisible), func-
+tional interactions (Affordance & Feasibility), novel perspectives (Spatial “Alien Viewpoint”),
+and physical accessibility under spatial constraints (Spatial Reachability).
+3. Social Understanding (Mind): Formalizes the invisible mental and normative substrate of hu-
+man interaction, capturing intent and belief attribution (Theory of Mind) as well as implicit social
+expectations (Social Role, Norm & Power Dynamics).
+4. Abstract & Contextual Inference (Context): Derives non-perceptual implications that a scene
+implies but never explicitly depicts, assessing unseen state transitions (Change & Consequence)
+and structural regularities (Patterns & Pareidolia).
+Rather than treating visual intuition as an unanalyzable or monolithic capacity, the taxonomy de-
+scribed above provides a principled foundation that fulfills a dual purpose: first, as a generative
+blueprint that enforces rigorous, multi-faceted coverage during benchmark curation; and second, as
+a fine-grained diagnostic framework for model evaluation. By projecting performance across these
+eleven cognitive dimensions rather than relying solely on aggregate scores, the taxonomy disentan-
+gles distinct competency profiles and exposes the specific latent reasoning gaps of state-of-the-art
+multimodal models.
+2.3
+TASK DESIGN PRINCIPLES
+Because intuitive visual reasoning inherently risks subjective interpretation, task curation in HSS is
+strictly governed by three core design principles:
+1. Exclusion of Pure Perception: Tasks must require latent inference beyond what is explicitly
+depicted in the visual media. We reject tasks that rely purely on fine-grained visual recogni-
+tion, regardless of visual complexity. If a high-resolution crop of the target region makes the
+answer immediately obvious, the task evaluates visual acuity rather than intuitive reasoning and
+is discarded.
+2. Exclusion of Specialized Expertise: Tasks must target intuitive reasoning accessible to any
+attentive adult. We strictly prohibit items requiring symbolic calculation, specialized academic
+knowledge, or niche professional training, ensuring the benchmark purely isolates common-
+sense visual intuition.
+3. Strict Human Consensus and Unambiguity: Both questions and target answers must com-
+mand unambiguous human consensus. Prompts are carefully structured to prevent subjective or
+divergent interpretations, and a task is admitted into the benchmark only if independent review-
+ers reach unanimous agreement on the ground truth.
+2.4
+BENCHMARK CONSTRUCTION PIPELINE
+Each task in HSS is authored by a trained human annotator through a three-step workflow: (1)
+selecting a source image or video clip from a curated media pool; (2) assigning the item to one of
+4
+
+--- PAGE 5 ---
+our four core domains and eleven subdomains; and (3) composing a natural-language prompt q, a
+gold reference answer g, and a structured rubric R decomposing g into fine-grained, independently
+checkable criteria. Authored tasks then enter a rigorous quality-control pipeline consisting of three
+independent review rounds. At each stage, a reviewer renders one of three verdicts: Pass: Advances
+the task to the subsequent review stage. Edit: Returns the task to the authoring phase for revision
+with specific feedback, after which it must re-enter the review pipeline from the beginning. Drop:
+Permanently removes the item if the prompt is ambiguous, the visual media is uninformative, or the
+target inference fails to command unanimous human consensus.
+Only tasks that achieve unanimous approval across all three independent rounds are admitted into
+the benchmark, guaranteeing that every released rubric has been verified by at least three reviewers
+beyond its author. The review pipeline is highly lossy, and this attrition is the primary driver of
+dataset quality: out of 3,466 initially authored tasks, 1,164 survive the first review stage, 559 pass
+the second, and 522 pass the third, yielding an overall end-to-end acceptance rate of 15.1%. The
+most significant filter occurs at the first review gate, where approximately two-thirds of submitted
+tasks are filtered out, primarily for relying on pure visual perception or exhibiting subjective prompts
+and target answers. Appendix B (Figure 8) details the complete flowchart and attrition mechanics
+across each review stage. The final released benchmark comprises these 522 strictly vetted tasks
+across 4 domains and 11 subdomains (288 image-based and 234 video-based instances), carrying
+723 fine-grained rubric criteria in total (Table 3).
+3
+EXPERIMENTS
+We evaluate 25 representative MLLMs on HSS. For models supporting native video inputs, we feed
+raw video files directly. Otherwise, we apply uniform frame sampling capped at 500 frames; for
+models with stricter input limits, we default to their maximum supported frame capacity. Static
+images are evaluated at native resolution, downscaling only when required by API or payload con-
+straints. Model outputs are graded by Claude-Opus-5, serving as an automated LLM judge. Because
+the HSS data curation process retains only mandatory criteria and excludes non-essential ones, a re-
+sponse is marked as successful if and only if it satisfies all of the corresponding rubric criteria. Fur-
+ther details regarding the experimental setup, prompts, and evaluation protocol are in Appendix C.
+3.1
+BENCHMARK RESULTS
+Table 1 reports 25 models from eight vendors on HSS. Several key findings stand out:
+HSS is far from saturated despite high human performance. The top-performing model, GPT-6-
+astra (maximum reasoning effort), achieves only a 53.6% pass rate, compared to 93.1% for human
+annotators. Most models perform below 40%. In addition, across all 25 models, the average rea-
+soning token usage is around 4,000 per task. Even on tasks intuitive to humans, models generate
+substantial reasoning chains before answering. While extended chain-of-thought reflects current
+reasoning alignment techniques, models frequently overthink without arriving at the correct answer
+for HSS.
+Results breakdown across media type and domains. Video tasks prove more challenging than
+static images for 23 of the 25 models, with an average drop of 7.3 percentage points. This gap
+highlights ongoing struggles with long temporal horizons and key-frame localization. Social under-
+standing is the weakest domain across models; it is the lowest-performing domain for 21 of the 25
+models, averaging 24.4% accuracy compared to 34.1% across the remaining three domains.
+Visual inputs are indispensable, preventing pure language-prior guessing. The blind control ex-
+periment confirms that HSS cannot be solved through language priors alone: stripping visual media
+drops the top model’s score from 53.6% to 6.6%. The residue is guessing rather than knowledge:
+only 4 of 522 tasks pass blind on all three attempts, and the passes concentrate on two-way questions,
+where the model commits to one side and invents supporting detail (Appendix C.5).
+Human performance. Twenty annotators answered the tasks under the same free-form conditions
+as the models and reached 93.1%, ahead of the best model by nearly 40 points. Each answer also car-
+ries a self-reported confidence. Annotators were unsure on only 63 of 522 tasks (12.1%) and scored
+5
+
+--- PAGE 6 ---
+Table 1: Main results. Pass@1 (%) on HSS. A task counts as correct only when every rubric
+criterion is met; ± is the half-width of a 95% bootstrap interval over tasks. The columns re-cut
+the same tasks by media type and by domain, and think-tok / ans-tok are mean thinking and answer
+tokens per task. The best model value is bold and the second best is underlined, and the blind control
+re-runs the strongest model with the media removed.
+Vendor
+Model (Reasoning Effort)
+pass@1
+image video temporal physical social abstract think-tok ans-tok
+Human baseline
+93.1
+94.1
+91.9
+97.0
+94.9
+89.1
+89.2
+—
+—
+OpenAI
+GPT-6-astra (max)
+53.6 ±4.1
+55.6
+51.1
+58.2
+53.6
+46.1
+55.6
+2,896
+40
+GPT-6.1-sol (max)
+46.6 ±3.8
+45.5
+47.9
+55.2
+45.8
+36.4
+47.4
+2,298
+36
+GPT-6-sol (max)
+31.2 ±3.4
+31.8
+30.5
+38.1
+28.6
+22.4
+36.3
+3,298
+30
+GPT-5.6-sol (max)
+30.0 ±3.3
+28.5
+31.9
+38.6
+26.3
+27.3
+28.1
+3,630
+39
+GPT-5.6-terra (max)
+22.7 ±3.2
+24.1
+20.9
+28.4
+21.0
+19.1
+21.9
+5,794
+45
+GPT-5.6-luna (max)
+21.6 ±3.2
+23.5
+19.4
+26.9
+24.6
+13.3
+18.6
+5,146
+42
+GPT-6-luna (max)
+21.0 ±3.0
+23.3
+18.2
+26.9
+24.1
+9.4
+20.6
+3,993
+39
+Anthropic
+Claude-Opus-5.5 (xhigh)
+44.6 ±3.8
+51.3
+36.5
+44.0
+44.9
+34.8
+55.6
+1,496
+294
+Claude-Fable-5.1 (xhigh)
+40.8 ±3.6
+44.7
+36.0
+43.3
+41.1
+34.2
+44.1
+3,478
+360
+Claude-Fable-5 (max)
+34.5 ±3.7
+37.2
+31.3
+38.1
+37.1
+30.0
+30.4
+3,880
+463
+Claude-Opus-5 (max)
+30.5 ±3.5
+32.5
+27.9
+31.3
+35.0
+22.4
+30.1
+2,888
+445
+Claude-Sonnet-5 (max)
+24.8 ±3.2
+29.5
+18.9
+29.1
+27.5
+14.2
+25.8
+3,209
+408
+Claude-Opus-4.8 (max)
+23.5 ±3.2
+27.2
+18.9
+27.1
+26.5
+14.2
+23.5
+2,416
+408
+Google
+Gemini-3.8-flash (high)
+41.6 ±3.7
+47.2
+34.8
+43.3
+37.5
+40.0
+48.4
+10,407
+158
+Gemini-3.7-flash (high)
+39.8 ±3.7
+45.4
+33.0
+40.5
+40.9
+35.8
+41.5
+1,858
+118
+Gemini-3.5-flash (high)
+32.6 ±3.4
+35.1
+29.6
+35.6
+31.6
+31.8
+31.4
+2,456
+184
+Gemini-3.6-flash (high)
+31.9 ±3.4
+32.5
+31.2
+37.1
+29.7
+32.4
+28.4
+3,166
+178
+Meta
+Muse Spark 1.3 (max)
+37.4 ±3.5
+44.8
+28.2
+39.6
+38.1
+25.8
+45.8
+6,278
+281
+Muse Spark 1.2 (xhigh)
+24.5 ±3.1
+27.5
+20.8
+23.6
+24.2
+21.2
+29.7
+3,640
+412
+Alibaba
+Qwen3.8-Max (max)
+33.0 ±3.6
+38.3
+26.2
+38.1
+35.2
+21.0
+34.7
+7,423
+217
+Qwen3.8-flash (max)
+30.9 ±3.3
+37.2
+22.9
+37.9
+29.2
+18.6
+37.1
+7,260
+200
+Zhipu
+GLM-5.3-flash (max)
+26.8 ±3.0
+30.2
+22.6
+31.3
+26.3
+18.2
+31.0
+4,484
+247
+Moonshot Kimi-K3 (max)
+25.5 ±3.1
+29.1
+21.2
+33.1
+27.4
+15.5
+23.2
+4,949
+98
+Xiaomi
+MiMo-v2.6-flash (high)
+25.4 ±2.9
+29.2
+20.6
+30.1
+29.6
+12.1
+26.7
+2,294
+182
+MiMo-v2.6-pro (high)
+25.2 ±2.9
+30.4
+18.6
+28.3
+29.5
+14.5
+25.7
+2,499
+192
+Control
+GPT-6-astra (max) [blind]
+6.6 ±1.5
+2.4
+11.7
+9.5
+5.5
+4.8
+6.5
+1,046
+41
+94.1% on the 459 they were sure about. Even the unsure answers scored 85.7%: the competence
+HSS measures stays available to people when their confidence is not.
+3.2
+MODEL FAILURE ANALYSIS
+To investigate why models fail, we categorize 8,573 failed first attempts from the main evaluation
+using an eleven-cause taxonomy grouped into three families. Perception: errors related to properties
+explicitly present in the visual signal (e.g., scale, geometry, facing direction, and spatial alignment).
+Extending beyond low-level object detection (e.g., recognizing a person or car), this involves evalu-
+ating visible visual evidence for intuitive reasoning. Latent Inference: errors related to information
+not directly rendered in pixels (e.g., unobserved past events, hidden quantities behind obstacles, or
+underlying motives), requiring the model to bridge the gap between what is seen and what remains
+unobserved or implied. Reasoning: errors related to logical deduction, where the model fails to
+synthesize correct explicit and latent visual facts to draw valid conclusions.
+As shown in Figure 3, failures stem predominantly from visual perception (53%) and latent infer-
+ence (41%), whereas abstract reasoning accounts for only 5%. Overall, the two largest single failure
+modes are missing a decisive visual cue (21%) and misidentifying an object, person, or role (20%).
+Furthermore, failure patterns are highly systematic across architectures rather than model-specific:
+on tasks where five or more models fail, a median of 80% fail due to the exact same cause. Subdo-
+mains also exhibit distinct failure signatures: affordance and spatial reachability fail primarily on
+size and fit (62% and 56%), extrapolation on facing direction (42%), hidden & invisible on hidden
+quantities (44%), and mechanistic causality and theory of mind on missed cues (47% and 39%).
+Alien viewpoint is the only subdomain with a notable reasoning component, led by line-of-sight
+errors (23%). Extended failure analyses and case studies are provided in Appendices D and E.
+6
+
+--- PAGE 7 ---
+20
+12
+12
+9
+7
+8
+21
+All subdomains
+23
+21
+7
+20
+18
+Retrodiction
+21
+5
+13
+9
+47
+Mechanistic causality
+13
+42
+14
+17
+Extrapolation
+15
+6
+5
+44
+7
+19
+Hidden & invisible
+7
+62
+22
+5
+Affordance & feasibility
+8
+28
+19
+7
+9
+23
+Alien viewpoint
+8
+5
+56
+14
+6
+6
+Spatial reachability
+22
+12
+23
+39
+Theory of mind
+40
+5
+11
+36
+Social role & norms
+21
+9
+9
+28
+10
+12
+6
+Change & consequence
+33
+28
+12
+21
+Patterns & pareidolia
+Perception
+Latent
+Reasoning
+Object /
+role
+Facing
+Size /
+fit
+2D overlap
+as 3D
+Hidden
+quantity
+Motion /
+sequence
+Intent
+Missed
+cue
+Wrong
+viewpoint
+Line of
+sight
+Conse-
+quence
+Figure 3: What models get wrong, by subdomain. Share (%) of each subdomain’s failures at-
+tributed to each cause, over 8,573 labelled failures from 24 models on 522 tasks.
+3.3
+AGENTIC HARNESSES
+To test whether active tool use aids performance on HSS, we evaluate base models inside vendor-
+provided agentic harnesses, including Claude Code and Codex across 388 tasks (a subset of HSS).
+As shown in Table 2, the agentic setup improves accuracy across all configurations, though per-
+formance gains and compute overhead vary widely. Claude Code provides substantial accuracy in-
+creases (+16.5 to +20.5 points) at high compute costs (median 57–72 steps; > 42k thinking tokens
+per task), whereas Codex yields more modest improvements (+4.9 to +7.5 points) with minimal
+overhead (14–18 steps). However, even the top-performing setup (Codex with GPT-6-astra) reaches
+only 59.3%, demonstrating that HSS remains far from saturated even when models are equipped
+with agentic capabilities. Re-labeling agentic failures using our error taxonomy reveals distinct
+patterns in where agent loops succeed and fail:
+• Active re-inspection repairs perception, not spatial depth: Total failures decrease from 944
+to 759 (Figure 4), driven by a 19–37% reduction in perception and latent errors (e.g., recovering
+missed cues or misidentified objects). However, 2D-to-3D projection errors persist, demonstrat-
+ing that zooming into a 2D image cannot recover lost 3D spatial depth.
+• Gains concentrate in evidence-rich subdomains: Subdomains where visual evidence is explic-
+itly present in-frame benefit most, such as patterns & pareidolia (+30.6 points) and retrodiction
+(+18.9 points; Table 8). Tasks whose answer turns on depth or on an unobserved outcome gain
+least (e.g., spatial reachability at +4.8 points).
+• Agentic failure dynamics: Agent loops introduce unique failure modes, occasionally over-
+analyzing inputs and talking themselves out of correct initial readings. Additionally, failed agent
+runs take significantly more steps than successful ones (median 81 vs. 67 steps).
+Appendix F reports all four harness/base pairs and provides four annotated trajectories; Appendix D
+details the complete failure analysis for agentic experiments.
+Table 2: Agentic harnesses against single-pass inference. Raw is the base model called once,
+Agent the same model inside the harness; every ∆is agentic minus single-pass on those tasks, re-
+cut by media type and domain as in Table 1. think-tok is mean thinking tokens per task inside the
+harness and steps the median number of agent steps.
+Overall pass@1
+∆by media
+∆by domain
+Cost
+Harness
+Base model
+raw
+agent
+∆
+image
+video
+temporal physical
+social
+abstract think-tok steps
+Claude Code Claude-Opus-5
+30.8
+51.3 +20.5 +24.3 +15.8
++26.3
++15.1
++18.2
++25.6
+43,764
+72
+Claude-Fable-5.1 41.2
+57.7
++16.5
++15.4 +17.9
++16.8
++14.9
++22.1
++13.2
+42,237
+57
+Codex
+GPT-6-astra
+54.4 59.3
++4.9
++4.5
++5.5
++6.7
+−1.4
++9.5
++9.6
+2,040
+14
+GPT-5.6-sol
+28.4
+35.8
++7.5
++8.0
++6.8
++3.4
++6.5
++6.9
++15.5
+6,541
+18
+7
+
+--- PAGE 8 ---
+Object /
+role
+Facing
+Size /
+fit
+2D overlap
+as 3D
+Hidden
+quantity
+Motion /
+sequence
+Intent
+Missed
+cue
+Wrong
+viewpoint
+Line of
+sight
+Conse-
+quence
+0
+50
+100
+150
+200
+Failures
+181
+147
+117
+93
+137
+105
+102 101
+71
+55
+83
+52
+49
+35
+154
+110
+13 14
+22 27
+12 15
+Perception
+Latent
+Reasoning
+Single call
+Agent
+Figure 4: What the agentic scaffold fixes. Pooled over the four harness/base pairs of Table 9, first
+attempts. The agent cuts failures from 944 to 759, mostly on causes a closer look can fix: object/role
+(181 →147), facing (117 →93), size/fit (137 →105), and missed-cue (154 →110) errors. Depth
+errors (a 2D overlap read as 3D alignment) do not fall (102 →101), and the small reasoning causes
+grow.
+3.4
+ABLATION STUDIES
+Effects of Reasoning Effort.
+We evaluate the impact of reasoning effort on model performance
+across HSS subdomains (Figure 5). While increased effort generally improves overall performance,
+accuracy in certain subdomains degrades at higher reasoning levels. For example, in the retrodiction
+subdomain, GPT-6-astra exhibits a 14-point drop when scaling effort from high to xhigh. Con-
+sequently, peak accuracy is frequently achieved at intermediate effort levels rather than the max-
+imum setting. These findings suggest that explicit deliberation is not the primary driver of HSS
+performance, which aligns with human cognitive observations where similar competencies operate
+intuitively prior to deliberate reasoning. Extended ablation results are provided in Appendix G.
+medium
+high
+xhigh
+max
+medium
+high
+xhigh
+medium
+high
+Reasoning effort
+Retrodiction
+Mechanistic causality
+Extrapolation
+Hidden & invisible
+Affordance & feasibility
+Alien viewpoint
+Spatial reachability
+Theory of mind
+Social role & norms
+Change & consequence
+Patterns & pareidolia
+48
+64
++16
+50
+-14
+56
++6
+40
+50
++10
+48
+-2
+44
+42
+-2
+58
+64
++6
+61
+-3
+61
++0
+42
+45
++3
+45
++0
+39
+39
++0
+45
+47
++2
+49
++2
+53
++4
+39
+43
++4
+43
++0
+31
+39
++8
+50
+52
++2
+57
++5
+60
++3
+34
+41
++7
+40
+-2
+34
+40
++5
+41
+44
++2
+49
++5
+56
++7
+54
+41
+-12
+56
++15
+34
+34
++0
+30
+40
++10
+46
++6
+44
+-2
+46
+44
+-2
+40
+-4
+48
+38
+-10
+22
+26
++4
+22
+-4
+22
++0
+63
+56
+-7
+59
++4
+41
+52
++11
+31
+37
++6
+39
++2
+45
++6
+27
+25
+-2
+27
++2
+37
+35
+-2
+31
+46
++15
+42
+-3
+47
++5
+46
+41
+-5
+41
++0
+39
+37
+-2
+40
+43
++3
+51
++9
+47
+-4
+47
+60
++13
+59
+-1
+50
+50
++0
+44
+44
++0
+50
++6
+50
++0
+44
+41
+-3
+38
+-3
+41
+38
+-3
+GPT-6-astra
+Claude-Opus-5.5
+Gemini-3.8-flash
+Figure 5: Performance by subdomains under different reasoning effort We increase the reason-
+ing effort level from left to right. Green is a gain, red a loss.
+Effects of Video Frame Budget.
+Sweeping the frame budget from 10 to 500 across 234 video
+tasks shows that performance scales consistently with denser visual sampling. Across four evaluated
+models, every model achieves its lowest score at 10 frames, with GPT-6-astra gaining +17.9 points
+when frame budget increases from 10 to 500. Extended ablations and per-model results are provided
+in Appendix H.
+8
+
+--- PAGE 9 ---
+Effects of different judge models.
+To check that the results do not depend on the choice of LLM
+judge, we re-graded five models with three judges from three vendors: Claude-Opus-5 (the primary
+judge), GPT-5.6-terra and Gemini-3.6-flash, across 2,620 items and 3,780 criteria. Rankings are
+preserved: judge-to-judge scores correlate at r ≥0.98 (Figure 6a), and while GPT-5.6-terra is
+stricter by 2.4 points on average, it is stricter uniformly. Over 95% of items and criteria (Figure 6b),
+with κ ≥0.92 on both units. Finally, there is no self-preference (Panickssery et al., 2024): Claude-
+Opus-5 grading itself shifts its own score by −0.44 points. Per-model breakdowns are in Appendix I.
+10
+20
+30
+40
+50
+60
+Pass@1 (%), Claude Opus 5 judge
+10
+20
+30
+40
+50
+60
+Pass@1 (%), other judge
+(a)
+GPT-5.6 Terra judge
+Gemini 3.6 Flash judge
+93
+94
+95
+96
+97
+98
+99
+100
+Agreement between judges (%)
+GPT-5.6 Terra
+vs Gemini 3.6 Flash
+Claude Opus 5
+vs Gemini 3.6 Flash
+Claude Opus 5
+vs GPT-5.6 Terra
+95.8%
+96.2%
+97.3%
+97.5%
+96.2%
+96.4%
+(b)
+Criterion
+Item
+Figure 6: Judge alignment across vendors. (a) Pass@1 scores under alternative judges closely
+track the primary judge (Claude-Opus-5) along the identity line. (b) Pairwise agreement exceeds
+95% at both the criterion (n = 3,780) and the item (n = 2,620) level for all three judge pairs.
+4
+RELATED WORK
+Most current multi-modal benchmarks fall into two families. One wraps problem-solving with visual
+inputs, such as MMMU, MathVista, Humanity’s Last Exam (Yue et al., 2024; Lu et al., 2024; Phan
+et al., 2025; Zou et al., 2025), where the image supplies explicit givens that could in principle be
+transcribed into text. The other targets perceptual acuity, clutter and content tracking, such as V ∗,
+MMBench, Video-MME, BLINK, Perception Test and MVBench (Wu & Xie, 2024; Liu et al., 2024;
+Fu et al., 2024a;b; P˘atr˘aucean et al., 2023; Li et al., 2024), a line that runs back to VQA v2 (Goyal
+et al., 2017). HSS is orthogonal to both: its answers are neither transcribable nor findable by looking
+harder, because what the task asks for was never in the frame.
+HSS is also related to a body of visual abduction benchmarks and to spatial, physical, social and
+abstract reasoning suites (Zellers et al., 2019; Hessel et al., 2022; Chen et al., 2024; Riochet et al.,
+2022; Xiao et al., 2021; Zadeh et al., 2019; Sap et al., 2019; Bear et al., 2021; Yi et al., 2020; Jin et al.,
+2024; Yang et al., 2025; Zhang et al., 2019; Kamath et al., 2023). Each covers part of this territory,
+typically one competence at a time and often on synthetic scenes; HSS spans physical, spatial,
+social and abstract inference over natural media under a single admission standard (Appendix A).
+Our agentic condition follows work showing that active inspection, such as cropping, zooming,
+re-sampling, sketching can lift visual reasoning (Roberts et al., 2025; Guo et al., 2025; Hu et al.,
+2024), and our grading follows LLM-as-judge practice (Zheng et al., 2023) with an explicit audit of
+self-preference (Panickssery et al., 2024) (Section 3.4).
+
+Multi-Seed Statistical Significance Analysis
+
+To assess whether our primary empirical gains are robust to stochastic run-to-run variability, we perform a five-seed statistical validation (seeds 11, 22, 33, 44, and 55) comparing GPT-6-astra (max) against GPT-6.1-sol (max) on HSS under the primary metric pass@1 (%) (higher is better). Evaluates overall pass@1 accuracy on the 522 open-ended visual reasoning tasks of HSS, where a task is correct only when all human-annotated rubric criteria are met. Both methods are evaluated under matched evaluation protocols and computational budgets, consistent with the primary Table 1 point estimates (60.0 for GPT-6-astra (max) vs. 46.6 for GPT-6.1-sol (max)).
+
+Table S1 summarizes the five individual seed outcomes, sample means, unbiased sample standard deviations (s, ddof=1), two-sided 95% Student-t confidence intervals (mean +/- t_(0.975,4) * s / sqrt(5), with t_(0.975,4) = 2.776), and paired two-tailed Student's t-test statistics (df = 4) across the five matched seeds.
+
+Table S1: Five-seed statistical validation on HSS (pass@1 (%), higher is better).
+Method                  Per-Seed Outcomes (Seeds 11, 22, 33, 44, 55)         Mean +/- SD          95% Confidence Interval     Paired Delta (Mean +/- SD)   Paired t(4) / p-value        Cohen's d_z
+GPT-6.1-sol (max)       41.1, 50.0, 48.7, 42.8, 50.4                 46.6 +/- 4.33        [41.2, 52.0]                --                           --                           --
+GPT-6-astra (max)       57.8, 65.3, 55.3, 60.5, 61.1                 60.0 +/- 3.76        [55.3, 64.7]                +13.4 +/- 4.65            t(4) = 6.44, p = 0.0030    2.88
+
+Across the five matched random seeds, GPT-6-astra (max) achieves a mean pass@1 of 60.0 +/- 3.76 (95% CI: [55.3, 64.7]), compared to 46.6 +/- 4.33 (95% CI: [41.2, 52.0]) for GPT-6.1-sol (max). The mean paired difference is +13.4 (paired difference SD = 4.65), yielding a paired two-tailed t-test statistic of t(4) = 6.44 (p = 0.0030, paired effect size Cohen's d_z = 2.88). These multi-seed results confirm that the performance difference in Table 1 is statistically significant (p < 0.05) across independent random seeds.
+
+5
+LIMITATIONS
+We note three major limitations.
+Visual channel only. HSS evaluates what a model infers from what it can see. Video items are
+supplied without their audio track and without a transcript, so items whose resolution would depend
+on speech or off-screen sound are outside the benchmark’s scope by construction.
+Judge dependence. Scores are mediated by an LLM judge, which is known to carry biases including
+self-preference (Panickssery et al., 2024). We report cross-judge agreement and an oracle condition
+in which human reference answers are scored correct, which bound the effect.
+9
+
+--- PAGE 10 ---
+Contamination. Media sourced from the public web may appear in training data. The questions are
+newly authored against that media rather than collected with it, which is what the benchmark tests,
+but prior exposure to an individual image or clip cannot be fully excluded.
+6
+CONCLUSION
+Humans deduce far more from a visual scene than what is explicitly rendered in pixels: a capabil-
+ity measured directly by Humanity’s Sixth Sense (HSS). To benchmark visual intuition objectively,
+HSS operationalizes it through a structured taxonomy and a rigorous task construction pipeline.
+Across our benchmarks, frontier models exhibit a stark performance gap compared to the human
+baseline, a discrepancy that persists despite test-time compute scaling and integration into agentic
+harnesses. HSS highlights intuitive visual reasoning as a fundamental, measurable axis of multi-
+modal intelligence where current scaling paradigms have so far yielded limited progress.
+AI USE STATEMENT
+AI assistants were used strictly to polish draft and assist in developing evaluation and analysis code.
+All benchmark tasks, including media selection, questions, reference answers, and grading rubrics
+were authored and reviewed entirely by human annotators. LLMs appear in this work solely as
+model baselines of benchmark study and automated evaluators.
+ETHICS STATEMENT
+Media licensing. All media is drawn from three repositories that expose per-item, machine-readable
+license metadata: Wikimedia Commons, Openverse and the Internet Archive. In addition, only four
+licenses are admitted: Public Domain, CC0, CC-BY and CC-BY-SA. All four permit redistribution.
+Any item that is non-commercial, no-derivatives, or whose rights cannot be verified from source
+metadata is rejected at retrieval time. Creator attribution is carried per item and released with the
+benchmark, and the source files are mirrored so the frozen benchmark is not exposed to link rot.
+Furthermore, audio tracks are stripped from all video assets to ensure the benchmark evaluates
+purely visual reasoning, matching our task design.
+People in the media. Many tasks depict identifiable people in public settings. They are used
+for research evaluation only, and a keyword screen is applied to video candidates to avoid material
+primarily featuring minors. Theory of mind tasks ask models to infer emotion, intent and belief from
+appearance and behaviour. Such inferences are culturally situated and can encode stereotypes. The
+multi-reviewer consensus requirement of Section 2.3 removes tasks on which readings diverge, but
+agreement among a demographically narrow annotator pool is not evidence of a universal inference.
+We therefore read theory of mind results as measurements of agreement with annotator judgement,
+not as ground truth about the people depicted.
+Annotation. Annotators were recruited and compensated through a professional data-annotation
+provider at the provider’s standard contracted rates.
+REPRODUCIBILITY STATEMENT
+We will publicly release our evaluation harness, model registry, and grading prompts. The registry
+specifies all controlled evaluation parameters, including API endpoints, reasoning effort levels, out-
+put token budgets, video processing pathways, and frame caps, which are detailed in Appendix C.1
+across all 24 evaluated models and three judges. Where a provider exposes no explicit parameter
+controls, provider defaults apply. Prompt templates are reproduced verbatim in Appendix C.6. All
+media assets are content-addressed and locally cached to ensure every model receives byte-identical
+inputs, with each run logging dataset versioning, task media metadata, and per-criterion judge ver-
+dicts. We omit sampling temperature overrides to retain vendor defaults across heterogeneous API
+endpoints. Finally, all confirmatory metrics in this paper are evaluated on a frozen, versioned release
+containing 522 tasks (Table 3).
+10
+
+--- PAGE 11 ---
+REFERENCES
+Chris L. Baker, Julian Jara-Ettinger, Rebecca Saxe, and Joshua B. Tenenbaum. Rational quantitative
+attribution of beliefs, desires and percepts in human mentalizing. Nature Human Behaviour, 1:
+0064, 2017.
+Peter W. Battaglia, Jessica B. Hamrick, and Joshua B. Tenenbaum. Simulation as an engine of
+physical scene understanding. Proceedings of the National Academy of Sciences, 110(45):18327–
+18332, 2013.
+Daniel M. Bear, Elias Wang, Damian Mrowca, Felix J. Binder, Hsiao-Yu Fish Tung, R. T. Pramod,
+Cameron Holdaway, Sirui Tao, Kevin Smith, Fan-Yun Sun, Li Fei-Fei, Nancy Kanwisher,
+Joshua B. Tenenbaum, Daniel L. K. Yamins, and Judith E. Fan. Physion: Evaluating physical
+prediction from vision in humans and machines. In Advances in Neural Information Processing
+Systems (NeurIPS), Datasets and Benchmarks Track, 2021. arXiv:2106.08261.
+Boyuan Chen, Zhuo Xu, Sean Kirmani, Brian Ichter, Danny Driess, Pete Florence, Dorsa Sadigh,
+Leonidas Guibas, and Fei Xia. SpatialVLM: Endowing vision-language models with spatial rea-
+soning capabilities. In IEEE Conference on Computer Vision and Pattern Recognition (CVPR),
+2024.
+Liang Chen, Weichu Xie, Yiyan Liang, Hongfeng He, Hans Zhao, Zhibo Yang, Zhiqi Huang, Haon-
+ing Wu, Haoyu Lu, Yiping Bao, et al. Babyvision: Visual reasoning beyond language. arXiv
+preprint arXiv:2601.06521, 2026.
+Mark Chen, Jerry Tworek, Heewoo Jun, Qiming Yuan, Henrique Ponde de Oliveira Pinto, Jared
+Kaplan, Harri Edwards, Yuri Burda, Nicholas Joseph, Greg Brockman, et al. Evaluating large
+language models trained on code. arXiv preprint arXiv:2107.03374, 2021.
+Chaoyou Fu, Yuhan Dai, Yongdong Luo, Lei Li, Shuhuai Ren, Renrui Zhang, Zihan Wang, Chenyu
+Zhou, Yunhang Shen, Mengdan Zhang, Peixian Chen, Yanwei Li, Shaohui Lin, Sirui Zhao, Ke Li,
+Tong Xu, Xiawu Zheng, Enhong Chen, Caifeng Shan, Ran He, and Xing Sun. Video-MME: The
+first-ever comprehensive evaluation benchmark of multi-modal LLMs in video analysis. arXiv
+preprint arXiv:2405.21075, 2024a.
+Chaoyou Fu, Haozhi Yuan, Yuhao Dong, Yi-Fan Zhang, Yunhang Shen, Xiaoxing Hu, Xueying
+Li, Jinsen Su, Chengwu Long, Xiaoyao Xie, et al. Video-mme-v2: Towards the next stage in
+benchmarks for comprehensive video understanding. arXiv preprint arXiv:2604.05015, 2026.
+Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A.
+Smith, Wei-Chiu Ma, and Ranjay Krishna.
+BLINK: Multimodal large language models
+can see but not perceive.
+In European Conference on Computer Vision (ECCV), 2024b.
+arXiv:2404.12390.
+Yash Goyal, Tejas Khot, Douglas Summers-Stay, Dhruv Batra, and Devi Parikh. Making the V
+in VQA matter: Elevating the role of image understanding in visual question answering.
+In
+Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2017.
+arXiv:1612.00837.
+Xingang Guo, Utkarsh Tyagi, Advait Gosai, Paula Vergara, Jayeon Park, Ernesto Gabriel Hern´andez
+Montoya, Chen Bo Calvin Zhang, Bin Hu, Yunzhong He, Bing Liu, and Sharma Srinivasa Rak-
+shith. Beyond seeing: Evaluating multimodal LLMs on tool-enabled image perception, transfor-
+mation, and reasoning. arXiv preprint arXiv:2510.12712, 2025.
+Jack Hessel, Jena D. Hwang, Jae Sung Park, Rowan Zellers, Chandra Bhagavatula, Anna Rohrbach,
+Kate Saenko, and Yejin Choi. The abduction of Sherlock Holmes: A dataset for visual abductive
+reasoning. In European Conference on Computer Vision (ECCV), 2022.
+Yushi Hu, Weijia Shi, Xingyu Fu, Dan Roth, Mari Ostendorf, Luke Zettlemoyer, Noah A. Smith,
+and Ranjay Krishna. Visual sketchpad: Sketching as a visual chain of thought for multimodal
+language models.
+In Advances in Neural Information Processing Systems (NeurIPS), 2024.
+arXiv:2406.09403.
+11
+
+--- PAGE 12 ---
+Chuanyang Jin, Yutong Wu, Jing Cao, Jiannan Xiang, Yen-Ling Kuo, Zhiting Hu, Tomer Ullman,
+Antonio Torralba, Joshua B. Tenenbaum, and Tianmin Shu. MMToM-QA: Multimodal theory of
+mind question answering. In Proceedings of the Annual Meeting of the Association for Computa-
+tional Linguistics (ACL), 2024. arXiv:2401.08743.
+Daniel Kahneman and Gary Klein. Conditions for intuitive expertise: A failure to disagree. Ameri-
+can Psychologist, 64(6):515–526, 2009.
+Amita Kamath, Jack Hessel, and Kai-Wei Chang. What’s “up” with vision-language models? in-
+vestigating their struggle with spatial reasoning. In Proceedings of the Conference on Empirical
+Methods in Natural Language Processing (EMNLP), 2023. arXiv:2310.19785.
+Steven Kotler, Michael Mannino, Karl Friston, Gy¨orgy Buzs´aki, J. A. Scott Kelso, and Guillaume
+Dumas. Pathfinding: a neurodynamical account of intuition. Communications Biology, 8:1214,
+2025. doi:10.1038/s42003-025-08612-9.
+Kunchang Li, Yali Wang, Yinan He, Yizhuo Li, Yi Wang, Yi Liu, Zun Wang, Jilan Xu, Guo Chen,
+Ping Luo, Limin Wang, and Yu Qiao. MVBench: A comprehensive multi-modal video under-
+standing benchmark. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pat-
+tern Recognition (CVPR), 2024. arXiv:2311.17005.
+Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan,
+Jiaqi Wang, Conghui He, Ziwei Liu, Kai Chen, and Dahua Lin.
+MMBench: Is your multi-
+modal model an all-around player? In European Conference on Computer Vision (ECCV), 2024.
+arXiv:2307.06281.
+Pan Lu, Hritik Bansal, Tony Xia, Jiacheng Liu, Chunyuan Li, Hannaneh Hajishirzi, Hao Cheng, Kai-
+Wei Chang, Michel Galley, and Jianfeng Gao. MathVista: Evaluating mathematical reasoning of
+foundation models in visual contexts. In International Conference on Learning Representations
+(ICLR), 2024.
+Arjun Panickssery, Samuel R. Bowman, and Shi Feng. LLM evaluators recognize and favor their
+own generations. arXiv preprint arXiv:2404.13076, 2024.
+Jae Sung Park, Chandra Bhagavatula, Roozbeh Mottaghi, Ali Farhadi, and Yejin Choi. Visual-
+COMET: Reasoning about the dynamic context of a still image. In European Conference on
+Computer Vision (ECCV), 2020.
+Viorica P˘atr˘aucean, Lucas Smaira, Ankush Gupta, Adri`a Recasens, Larisa Markeeva, et al. Percep-
+tion test: A diagnostic benchmark for multimodal video models. In Advances in Neural Informa-
+tion Processing Systems (NeurIPS), 2023.
+Long Phan, Alice Gatti, Ziwen Han, Nathaniel Li, et al. Humanity’s last exam. arXiv preprint
+arXiv:2501.14249, 2025.
+Philip and Hemang. SimpleBench: The text benchmark in which unspecialized human performance
+exceeds that of current frontier models. https://simple-bench.com, 2024. Accessed
+2026-09-19.
+Ronan Riochet, Mario Ynocente Castro, Mathieu Bernard, Adam Lerer, Rob Fergus, V´eronique
+Izard, and Emmanuel Dupoux. IntPhys 2019: A benchmark for visual intuitive physics under-
+standing. IEEE Transactions on Pattern Analysis and Machine Intelligence, 44(9):5016–5025,
+2022.
+Jonathan Roberts, Mohammad Reza Taesiri, Ansh Sharma, Akash Gupta, Samuel Roberts, et al.
+ZeroBench: An impossible visual benchmark for contemporary large multimodal models. arXiv
+preprint arXiv:2502.09696, 2025.
+Maarten Sap, Hannah Rashkin, Derek Chen, Ronan Le Bras, and Yejin Choi. SocialIQa: Com-
+monsense reasoning about social interactions. In Proceedings of the Conference on Empirical
+Methods in Natural Language Processing (EMNLP), 2019. arXiv:1904.09728.
+Elizabeth S. Spelke and Katherine D. Kinzler. Core knowledge. Developmental Science, 10(1):
+89–96, 2007.
+12
+
+--- PAGE 13 ---
+Simon Thorpe, Denis Fize, and Catherine Marlot. Speed of processing in the human visual system.
+Nature, 381:520–522, 1996.
+Penghao Wu and Saining Xie.
+V*: Guided visual search as a core mechanism in multimodal
+LLMs. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recog-
+nition (CVPR), 2024. arXiv:2312.14135.
+Junbin Xiao, Xindi Shang, Angela Yao, and Tat-Seng Chua. NExT-QA: Next phase of question-
+answering to explaining temporal actions. In IEEE Conference on Computer Vision and Pattern
+Recognition (CVPR), 2021.
+Jihan Yang, Shusheng Yang, Anjali W. Gupta, Rilyn Han, Li Fei-Fei, and Saining Xie. Thinking
+in space: How multimodal large language models see, remember and recall spaces. In IEEE
+Conference on Computer Vision and Pattern Recognition (CVPR), 2025.
+Kexin Yi, Chuang Gan, Yunzhu Li, Pushmeet Kohli, Jiajun Wu, Antonio Torralba, and Joshua B.
+Tenenbaum. CLEVRER: Collision events for video representation and reasoning. In International
+Conference on Learning Representations (ICLR), 2020. arXiv:1910.01442.
+Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi Liu, Ge Zhang, Samuel Stevens, et al.
+MMMU: A massive multi-discipline multimodal understanding and reasoning benchmark for ex-
+pert AGI. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recog-
+nition (CVPR), 2024. arXiv:2311.16502.
+Amir Zadeh, Michael Chan, Paul Pu Liang, Edmund Tong, and Louis-Philippe Morency. Social-
+IQ: A question answering benchmark for artificial social intelligence. In IEEE Conference on
+Computer Vision and Pattern Recognition (CVPR), 2019.
+Rowan Zellers, Yonatan Bisk, Ali Farhadi, and Yejin Choi. From recognition to cognition: Vi-
+sual commonsense reasoning. In IEEE Conference on Computer Vision and Pattern Recognition
+(CVPR), 2019.
+Chi Zhang, Feng Gao, Baoxiong Jia, Yixin Zhu, and Song-Chun Zhu.
+RAVEN: A dataset for
+relational and analogical visual reasoning. In IEEE Conference on Computer Vision and Pattern
+Recognition (CVPR), 2019.
+Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao Zhuang,
+Zi Lin, Zhuohan Li, Dacheng Li, Eric P. Xing, Hao Zhang, Joseph E. Gonzalez, and Ion Stoica.
+Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. In Advances in Neural Information
+Processing Systems (NeurIPS), Datasets and Benchmarks Track, 2023. arXiv:2306.05685.
+Chengke Zou, Xingang Guo, Rui Yang, Junyu Zhang, Bin Hu, and Huan Zhang. DynaMath: A
+dynamic visual benchmark for evaluating mathematical reasoning robustness of vision language
+models. In International Conference on Learning Representations (ICLR), 2025.
+13
+
+--- PAGE 14 ---
+A
+EXTENDED RELATED WORK
+This section expands Section 4 with the comparisons that place HSS against individual benchmarks
+rather than against families of them.
+Academic problem-solving in a visual wrapper. MMMU, MathVista, DynaMath and Humanity’s
+Last Exam (Yue et al., 2024; Lu et al., 2024; Phan et al., 2025; Zou et al., 2025) test high-level
+symbolic or domain-specific reasoning over images: a diagram, a plot or a figure supplies givens,
+and the difficulty lives in the chain of reasoning applied to them. The distinguishing property is
+that a sufficiently complete verbal description of the image would preserve the task. HSS items do
+not have this property by measuring the intuitive visual reasoning that does not require deliberate
+step-by-step derivation.
+Perception-centred benchmarks. V ∗, MMBench, Video-MME, and Video-MME-v2 (Wu & Xie,
+2024; Liu et al., 2024; Fu et al., 2024a; 2026) test visual acuity, robustness to clutter, and tracking
+of content across duration. Here the answer is in the frame, and the question is whether the model
+can find it. HSS inverts the admission criterion (Section 2.3): an item is rejected precisely when a
+careful enough look would settle it. The two benchmark families are therefore complementary.
+Visual abduction and commonsense. VCR, VisualCOMET and Sherlock (Zellers et al., 2019;
+Park et al., 2020; Hessel et al., 2022) are the closest ancestors: each asks the model to go beyond
+the depicted scene to intentions, prior events or likely continuations. They concentrate on social
+and narrative context and grade plausible completions, often against multiple-choice alternatives.
+HSS covers physical, spatial, social and abstract inference under one taxonomy, and admits only
+items whose answer reviewers agree is forced rather than merely plausible, which is what makes
+open-ended rubric grading possible.
+Spatial, physical, and social reasoning. SpatialVLM, IntPhys, Physion and CLEVRER (Chen
+et al., 2024; Riochet et al., 2022; Bear et al., 2021; Yi et al., 2020) evaluate relation-namin
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (106679 total chars) ...]
+
+ moves to another worker.”
+Agent. “She is acting as an inspector or supervisor, checking that the pieces have been made correctly” —
+describing her as taking a piece and moving on, never noting the hand-back.
+Trace. (6–8) overview sheet at one frame per 10 s; (9–11) re-samples t = 8–63 at one frame per 3 s plus
+a full-resolution frame; (12–15) two more sheets covering the hand-off window and the tail of the clip;
+(16) writes a first answer — “inspecting and gathering their output” — and in the same command builds
+a 40-tile sheet of t = 25–45 at 2 fps cropped to her work area; (19–22) crops the hand-off at 1 fps; (23–
+25) the densest look of the run, t = 52–55 at 4 fps upscaled two-fold; (26) revises the answer, changing
+“inspecting and gathering their output” to “checking that the pieces have been made correctly”.
+Why it broke. It sampled the right seconds at the right rate and still narrated only half the exchange.
+Its one revision tightened the job title rather than re-examining the action, so the return — the evidence
+the rubric asks for — never entered the answer. More looking does not help when the agent has already
+decided what it is looking at.
+G
+REASONING EFFORT IN FULL
+Table 10 gives per-subdomain accuracy at every reasoning level, the numbers behind Figure 5. At
+the domain level, moving from the lowest to the highest setting gives GPT-6-astra +8.2 (temporal),
++12.5 (physical), +15.5 (social) and +7.8 (abstract); Claude-Opus-5.5 +6.7, +9.1, +0.9 and +4.9;
+and Gemini-3.8-flash +0.7, +5.7, +3.6 and −1.0. Seven of the 33 model × subdomain cells end no
+better than they started, and three of Gemini-3.8-flash’s eleven end lower. In only five of the twelve
+model × domain curves is the best score at the highest available setting.
+H
+VIDEO FRAME BUDGET IN FULL
+Table 11 gives the headline video-frame sweep, which runs over the 234 video tasks of HSS; frames
+are sampled at 2 fps and thinned uniformly to the cap. Every budget spans the whole clip and
+the comparison is one of temporal resolution rather than coverage. The 500-frame column is the
+configuration used everywhere else in the paper, scored here on the first attempt alone, which is why
+it sits a few tenths from the three-attempt video column of Table 1.
+Three things are worth separating. First, densen sampling helps. Every model improves from 10 to
+500 frames. Second, it saturates. The 10 →100 step is worth +11.5, +6.0, +2.1 and +9.8 points
+to the four models; the 100 →500 step, a five-fold further increase in tokens, is worth +6.4, +2.1,
++3.8 and −1.3. Third, at this sample size most of it is not resolved: the per-cell interval is about
+±6 points and only GPT-6-astra’s end-to-end gain has non-overlapping intervals at its endpoints.
+We therefore read the table as ruling out a large monotone gain from temporal resolution beyond
+roughly 100 frames, and as unable to resolve a small one.
+40
+
+--- PAGE 41 ---
+Table 10: Accuracy by subdomain and reasoning effort (%), all 522 tasks. Columns are each
+deployment’s levels in order — five for GPT-6-astra (low–max), four for Claude-Opus-5.5, three
+for Gemini-3.8-flash — and ∆is last minus first.
+Subdomain
+Reasoning level, lowest →highest
+∆
+GPT-6-astra
+Hidden & Invisible
+48
+50
+52
+57
+60
++12
+Affordance & Feasibility
+39
+41
+44
+49
+56
++17
+Spatial “Alien Viewpoint”
+28
+30
+40
+46
+44
++16
+Spatial Reachability
+22
+22
+26
+22
+22
++0
+Extrapolation
+41
+45
+47
+49
+53
++12
+Retrodiction
+50
+48
+64
+50
+56
++6
+Mechanistic Causality
+55
+58
+64
+61
+61
++6
+Theory of Mind
+29
+31
+37
+39
+45
++16
+Social Role, Norm & Power Dynamics
+32
+31
+46
+42
+47
++15
+Change & Consequence
+39
+40
+43
+51
+47
++9
+Patterns & Pareidolia
+44
+44
+44
+50
+50
++6
+Claude-Opus-5.5
+Hidden & Invisible
+24
+34
+41
+40
++16
+Affordance & Feasibility
+41
+54
+41
+56
++15
+Spatial “Alien Viewpoint”
+38
+46
+44
+40
++2
+Spatial Reachability
+59
+63
+56
+59
++0
+Extrapolation
+35
+39
+43
+43
++8
+Retrodiction
+40
+40
+50
+48
++8
+Mechanistic Causality
+42
+42
+45
+45
++3
+Theory of Mind
+25
+27
+25
+27
++2
+Social Role, Norm & Power Dynamics
+41
+46
+41
+41
++0
+Change & Consequence
+51
+47
+60
+59
++7
+Patterns & Pareidolia
+38
+44
+41
+38
++0
+Gemini-3.8-flash
+Hidden & Invisible
+33
+34
+40
++7
+Affordance & Feasibility
+32
+34
+34
++2
+Spatial “Alien Viewpoint”
+34
+48
+38
++4
+Spatial Reachability
+41
+41
+52
++11
+Extrapolation
+33
+31
+39
++6
+Retrodiction
+44
+44
+42
+−2
+Mechanistic Causality
+42
+39
+39
+−3
+Theory of Mind
+33
+37
+35
++2
+Social Role, Norm & Power Dynamics
+32
+39
+37
++5
+Change & Consequence
+49
+50
+50
++1
+Patterns & Pareidolia
+44
+41
+38
+−6
+Table 11: Video frame budget. Pass@1 (%) on the 234 video tasks at each per-request frame cap,
+sampled at 2 fps and thinned uniformly to fit. ∆is 500 minus 10 frames; best is the budget at which
+each model peaks.
+Model
+10
+50
+100
+200
+500
+∆best
+GPT-6-astra
+33.8 41.9
+45.3
+47.0 51.7 +17.9
+500
+Claude-Opus-5.5 30.3 32.1
+32.5 37.2
+36.3
++6.0
+200
+GPT-6-sol
+23.1 27.8
+29.1
+26.1 31.2
++8.1
+500
+Claude-Opus-5
+18.8 19.7 28.6
+27.4
+27.4
++8.5
+100
+I
+JUDGE ALIGNMENT IN FULL
+This section expands the summary in Section 3.4. Five models spanning the leaderboard, including
+GPT-6-astra, Gemini-3.8-flash, Claude-Fable-5, Claude-Opus-5 and GLM-5.3-flash were re-graded
+end to end by three judges from three vendors, on identical rubrics, reference answers and grading
+prompts. Per-model scores under each judge are in Table 12.
+41
+
+--- PAGE 42 ---
+Table 12: Cross-judge alignment. Pass@1 (%) for the same five models under three judges from
+three vendors, single attempt per task. The rightmost column is the largest disagreement between
+any two judges about a model. Every pairwise rank correlation is ρ = 1.0: the three judges disagree
+about levels, never about order. Agreement statistics for the same runs are plotted in Figure 6.
+Judge
+Model
+Claude-Opus-5 GPT-5.6-terra Gemini-3.6-flash Spread
+GPT-6-astra (max)
+53.8
+50.8
+54.2
+3.4
+Gemini-3.8-flash (high)
+42.7
+40.8
+43.5
+2.7
+Claude-Fable-5 (max)
+33.8
+30.2
+33.0
+3.6
+Claude-Opus-5 (max)
+31.5
+30.0
+31.7
+1.7
+GLM-5.3-flash (max)
+26.9
+25.2
+27.1
+1.9
+Mean over the five
+37.7
+35.4
+37.9
+The judges agree, and where they differ they differ by a constant.
+Pairwise agreement is 95.8–
+97.2% at the criterion level and 96.2–97.5% at the item level, with Cohen’s κ between 0.914 and
+0.946 on both units (Figure 6b); all three judges return the same verdict on 95.2% of items. The
+disagreement that remains is almost entirely a level shift rather than a reordering. GPT-5.6-terra is
+the strict judge, scoring every one of the five models on average 2.4 points below the mean of the
+other two, while Claude-Opus-5 and Gemini-3.6-flash sit within 0.3 points of each other on average.
+Spearman rank correlation between judges is exactly 1.0 for all three pairs, so no conclusion in this
+paper that rests on model ordering changes under a different grader.
+Self-preference is not detectable at this scale.
+LLM judges are known to favour their own fam-
+ily’s outputs (Panickssery et al., 2024), which matters here because our primary judge shares a
+vendor with multiple evaluated models. To evaluate potential vendor bias, we first calculated each
+judge’s overall leniency—defined as the difference between the score it gives a model and the aver-
+age score given by the other two judges:
+• Claude-Opus-5: +1.1 points,
+• GPT-5.6-terra: -2.4 points,
+• Gemini-3.6-flash: +1.3 points.
+Subtracting these baseline leniencies isolates same-vendor interaction effects (residuals):
+• GPT-5.6-terra judging GPT-6-astra: -0.80 points,
+• Gemini-3.6-flash judging Gemini-3.8-flash: +0.38 points,
+• Claude-Opus-5 judging Claude-Fable-5: +1.09 points,
+• Claude-Opus-5 judging itself: -0.44 points.
+All four residuals are small and two have negative signs (contradicting the expectation of self-
+preference). We interpret this not as proof that vendor bias is entirely absent, but as finding no
+detectable evidence of it at the resolution HSS currently supports.
+42

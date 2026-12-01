@@ -1,0 +1,1472 @@
+Abstract
+Reinforcement learning (RL) post-training substantially improves visual quality, text rendering (OCR), and compositional accuracy in diffusion transformers. Because rendering specified text or arranging objects is inherently prompt-dependent, standard intuition suggests these improvements require learning complex, input-dependent parameter transformations. We probe this assumption by testing whether a prompt-independent activation shift can explain these gains. Specifically, we represent post-training updates using fixed steering vectors added to the block outputs of the frozen base generator. Indexed solely by guidance pass and broad sampling step bins (0.29M parameters on SD3.5-M, 65× fewer than a rank-32 LoRA), these vectors are fitted to match velocity predictions of RL-tuned checkpoints without using reward signals during fitting. Across six policy-gradient RL image models and two RL video models, these pass- and step-conditioned vectors recover 90.0–96.3% and 89.8–111.9% of total reward gains, respectively. Furthermore, training these vectors directly with online RL on a frozen generator matches or exceeds the reward gains of weight-based RL. Mechanistic analysis reveals that joint attention transforms this input-independent shift into prompt-specific activation changes via text-to-image reading routes, establishing that policy-gradient RL primarily steers pretrained diffusion models along existing computational capabilities.
+
+--- PAGE 1 ---
+RL Post-Training in Diffusion Transformers Is Activation
+Steering
+Tuna Han Salih Meral1, Kaan Oktay2, Alec Helbling3,4, Atakan Kara2, Duen Horng Chau3, Pinar Yanardag1
+1Virginia Tech, 2fal, 3Georgia Tech, 4IBM Research
+Reinforcement learning (RL) post-training substantially improves the visual quality, text rendering, and compositional
+accuracy of diffusion transformers. Because capabilities such as rendering requested text or composing multiple
+objects are inherently prompt-dependent, a natural hypothesis is that improving them requires learning complex,
+input-dependent transformations. To isolate how much of these gains an input-independent shift explains, we probe
+each RL-tuned model with a deliberately simple parameterization: a fixed set of steering vectors added to the block
+outputs of the frozen base model. On SD3.5-M, these vectors hold 65× fewer parameters than the RL-tuned LoRA
+(0.29M against 18.8M). We fit them to match the velocity predictions of public RL-tuned checkpoints, with no
+reward in the objective. Although the vectors are identical for every prompt, token, and sampling seed, they recover
+90.0–96.3% of the reward gains of six RL-tuned image models, and 89.8% and 111.9% on two RL-tuned video
+models. Initialized at zero and trained with online RL, the vectors alone exceed the reward gains of weight-based RL
+on text rendering (OCR) and human preference (PickScore) on SD3.5-M. A constant shift thus suffices for most of
+the gain of policy-gradient RL post-training: without new input-dependent transformations, it steers the pretrained
+generator toward what it can already compute.
+Project page: https://rl-is-steering.github.io
+Text rendering (OCR)
+Human preference (PickScore)
+Base + s
+Base + s
+Base
+RL-tuned
+Base
+RL-tuned
+Prompt: “An astronaut holding a sign that reads <All That RL for a Constant Shift?>”
+Prompt: “A sailing ship in a bottle.”
+Prompt: “A city street with a neon sign that says <Deep Learning>”
+Prompt: “A samurai cat.”
+s
+s
+OCR
+OCR
+s
+s
+PickScore
+PickScore
+Figure 1
+A constant shift of a frozen base model recovers 90.0% to 96.3% of the RL reward gain on six image models. Base +
+s adds the same steering vectors, sOCR or sPickScore, to the frozen Base SD3.5-M for every prompt, token and seed. Each set (0.29M
+parameters, against 18.8M in the rank-32 LoRA) is fitted to its RL-tuned model with no reward in the objective. Each triplet shares one
+prompt and starting noise.
+1. Introduction
+Reinforcement learning (RL) post-training [5, 14, 37, 71, 73]
+improves text rendering [37], compositional accuracy [19,
+23] and human preference scores [26, 41, 66, 69] in image
+and video diffusion transformers [6, 13, 63]. These im-
+provements are typically obtained by updating the model’s
+weights, either through parameter-efficient adapters such
+as LoRA [22] or through full fine-tuning [71]. Although
+the update ∆W is fixed after training, the updated weights
+1
+arXiv:2611.26627v1  [cs.CV]  19 Nov 2026
+
+--- PAGE 2 ---
+Base
+block ℓ
+W
+zi
+hi
+zj
+hj
+Base + s
+block ℓ
+W
+zi
+s
+hi
+zj
+s
+hj
+RL-tuned
+block ℓ
+W + ∆W
+zi
+∆Wzi
+hi
+zj
+∆Wzj
+hj
+Figure 2
+The steering vectors add the same vector to every token of every prompt. Block ℓon two text-rendering prompts, with a
+linear layer W, token inputs zi and zj, and block outputs hi and hj. Base + s adds the same s (black) to every token of both prompts; s
+changes only with the block, guidance pass, step bin and stream. In the RL-tuned model, the weight change gives each input its own shift,
+∆Wzi ̸= ∆Wzj (gray). In block ℓ, s is one vector and ∆W a matrix: on SD3.5-M, all 188 vectors together hold 0.29M parameters, 65×
+fewer than the RL-tuned LoRA’s 18.8M.
+W + ∆W act on each token’s input, so different prompts
+and tokens produce different activation changes. This flexi-
+bility seems natural for visual generation, where the words to
+render and the objects to compose change with every prompt.
+But is this input dependence actually necessary to obtain the
+gains of RL post-training?
+Surprisingly, we find that most of the reward improve-
+ment of a diverse collection of RL-tuned image and video
+generators can be reproduced by freezing every pretrained
+weight and adding a small set of fixed steering vectors to
+the model’s activations. We fit these vectors to match the
+velocity predictions of each RL-tuned model, with no reward
+in the objective; simply averaging the activation changes
+that RL induces recovers far less of the gain. For a given
+RL-tuned model, the same vectors are used for every prompt,
+every sampling seed, and every token (Fig. 2). In total, they
+have 1.5% of the parameters of a rank-32 LoRA on SD3.5-
+M, and they do not depend on the requested text, objects, or
+composition. Yet they can make the frozen generator render
+requested phrases, satisfy compositional constraints and im-
+prove preference scores much as its RL-tuned counterpart
+does (Figs. 1 and 5). On six RL-tuned image models span-
+ning SD3.5-M and FLUX.1-dev, multiple RL algorithms,
+LoRA and full fine-tuning, and rewards including PickScore,
+HPSv2.1, OCR, and GenEval, these fixed activation shifts
+recover 90.0–96.3% of the RL reward gain. The result ex-
+tends to video: on two RL-tuned video generators, the same
+intervention recovers 89.8% and 111.9% of the gain.
+We next ask whether RL can learn such constant shifts
+directly from the reward in diffusion transformers. We freeze
+the generator and run Flow-GRPO [37] with only the steering
+vectors trainable, starting from zero. The trained vectors
+reach 104.6% and 103.6% of the gains of the OCR-tuned
+and PickScore-tuned SD3.5-M models, so RL achieves both
+gains by learning only a small set of constant vectors, without
+updating any pretrained weight.
+How can one constant intervention produce different im-
+provements for different prompts? The steering vectors carry
+no prompt information, so the prompt-specific part of the
+change must come from the frozen generator. Inside the
+transformer, attention, normalization and MLP layers mix
+the constant vector with prompt-dependent representations,
+so its effect on the output can depend strongly on the prompt.
+On SD3.5-M, we trace how the shift reaches the image:
+through what image tokens read from text tokens in joint
+attention. When image tokens read the text keys and values
+of the unsteered base model instead, with everything else
+unchanged, most of the OCR and PickScore gains disap-
+pear. The same replacement removes most of the gains of
+the OCR-tuned and PickScore-tuned models, so the steering
+vectors and RL reach the image by the same route. The
+text stream, the conditional guidance pass and the early sam-
+pling steps carry most of the gain: vectors fitted to these
+parts alone, with 531× fewer parameters than the rank-32
+LoRA, recover 89.5% of the RL gain on OCR and 73.7% on
+PickScore (Sec. 5).
+These results suggest a different view of RL post-training
+in visual generators: a constant shift suffices to steer gener-
+ation toward most of the RL gain, and the frozen generator
+does the prompt-specific work. Although RL’s weight up-
+dates produce input-dependent activation changes, most of
+their reward gain is reproduced without new input-dependent
+transformations beyond those the base model already com-
+putes. Our main contributions are:
+• We show that fixed steering vectors, fitted with no reward
+in the objective, recover most of the gain of eight RL-tuned
+image and video models, including two full fine-tunes.
+• We find that matching the RL-tuned model’s velocity re-
+2
+
+--- PAGE 3 ---
+covers far more of the gain than adding its average activa-
+tion change.
+• We train only the steering vectors of a frozen SD3.5-M
+with Flow-GRPO and exceed the reward gains of the RL-
+tuned OCR and PickScore models, with images rated on
+par with theirs in a user study.
+• We trace how a constant shift yields prompt-specific gains:
+on SD3.5-M, it reaches the image through what image
+tokens read from text, as RL’s change does.
+2. Related work
+RL post-training of diffusion transformers. Reward fine-
+tuning raises a score of a diffusion model’s samples by
+backpropagating the score through the sampler [11, 51], by
+learning from preference pairs [62] or with policy gradi-
+ents [5, 14]. Policy gradients [64] need only one score per
+sample, and their group-relative form in Flow-GRPO [37]
+and DanceGRPO [71] now post-trains image and video
+diffusion transformers [6, 13, 63]. The rewards include
+OCR accuracy [37], GenEval [19] and T2I-CompBench [23]
+scores, and preference models trained on human judg-
+ments [10, 26, 41, 66, 69]. Other studies report side effects
+on color saturation [45] and output diversity [3]. We ask
+what RL changes inside the model to produce these gains.
+Where RL acts. Studies of RL in language models ask
+where its update sits. RL fine-tuning updates a small subnet-
+work [44], reaches most of its gain with few trained parame-
+ters [43] and keeps the model close to the base model [52].
+Alignment tuning mainly changes the stylistic or first tokens
+of each answer [34, 48], and RL raises the probability of an-
+swers that the base model already samples [72]. Venhoff et
+al. [61] close most of the gap to RL-trained reasoning mod-
+els with classifier-gated steering vectors: a classifier decides
+where to add each reasoning behavior. Sinii et al. [54, 55]
+train steering vectors with RL on a math reward and match
+or nearly match full RL fine-tuning, and Vakada et al. [60]
+do the same with label-free rewards. We fit ours to a given
+RL-tuned model to measure how much of its gain a constant
+recovers, and also train them with the reward (Sec. 4.6). We
+study diffusion transformers, in which a reward gain is a
+prompt-specific change of a whole image or video.
+Activation steering. Activation steering adds a fixed vec-
+tor to a model’s hidden states, taken from contrasting
+prompts [31, 49, 58, 74] or optimized [8, 56]. In image
+models, a fixed direction in deep features edits image con-
+tent [59], and similar, often gated, additions steer diffusion
+models [15, 29] and diffusion transformers [27]. Task arith-
+metic [25] adds the weight difference of a fine-tuned model,
+which is constant in weight space but changes the activations
+of each input differently. In concurrent work, First-Order
+Steering [28] turns such a weight update into steering vectors
+to first order. Adila et al. [1] find the block output, where
+our steering vectors sit, an expressive place for such shifts.
+We instead fit steering vectors to the velocity predictions of
+a given RL-tuned model.
+Constants in a network. Many adaptation methods change
+a frozen model through parameters that are the same for ev-
+ery input. At the input, prompt tuning [30] trains soft prompt
+tokens, textual inversion [16] fits a word for a new concept
+and ReNeg [32] learns a negative embedding on a reward.
+RaTE [9] fits one prompt token to a Flow-GRPO model by
+flow matching. Inside the network, prefix tuning [33] and
+P-Tuning v2 [39] prepend learned keys and values to atten-
+tion layers, and ReFT [67] learns interventions on hidden
+representations. BitFit [4] and (IA)3 [36] train biases and
+channel scales, DiffFit [68] tunes the biases and scales of a
+diffusion transformer and Calibri [57] tunes the block gates
+of diffusion transformers on a reward. BitFit and DiffFit
+train biases with the task loss to adapt a model to new data,
+whereas we fit steering vectors at the block outputs to an
+existing RL-tuned model to measure how much of its gain
+they reproduce.
+3. Method
+3.1. Preliminaries
+Diffusion transformers. The base model, the RL-tuned
+model and the steered base model are diffusion transform-
+ers [46] trained by flow matching [35, 40]. Each predicts
+a velocity v at the noisy latent xt = (1 −t)x0 + tϵ, with
+the clean latent x0, the noise level t ∈[0, 1] and Gaussian
+noise ϵ ∼N(0, I). Let vθ denote the base model, vθRL
+the RL-tuned model and vθ,s the steered base model. The
+sampler takes N sampling steps from t = 1 to 0, one per
+discrete noise level. We use N = 40 on SD3.5-M [13], as in
+Flow-GRPO [37].
+Guidance passes. Classifier-free guidance (CFG) [21] com-
+bines the conditional pass for the prompt y and the uncon-
+ditional pass for the empty prompt ∅as v∅+ w(vc −v∅),
+with CFG scale w. FLUX.1-dev [6] is guidance-distilled and
+runs a single pass per sampling step.
+Token streams. SD3.5-M processes image and text tokens
+in two streams. In joint attention [13], every token attends to
+both streams.
+3.2. Steering vectors
+A steering vector is a constant vector added to a model’s
+hidden states at inference, which changes the model’s output
+without changing its weights [49, 56, 58]. In a model of L
+blocks and width d, let hstr
+ℓ,i ∈Rd be token i of the output
+of block ℓ∈{0, . . . , L −1} in the image or text stream,
+str ∈{img, txt}. The steering vectors s = {sstr
+ℓ,p,k} add one
+vector in Rd to every token of each output (Fig. 3):
+˜hstr
+ℓ,i = hstr
+ℓ,i + α sstr
+ℓ,p,k(t)
+for every token i.
+(1)
+3
+
+--- PAGE 4 ---
+block
+ℓ
+block
+ℓ+1
+sℓ,p,k
+t ≥τ
+t < τ
+c
+∅
+c
+∅
+h
+h + s
+Figure 3
+One steering vector shifts every token of a block
+output. The drawing shows one stream. The guidance pass p and
+step bin k select the outlined vector, which is added to every token
+h.
+The guidance pass p ∈{c, ∅} and the step bin k(t) ∈
+{1, . . . , K} that contains t select the vector, and the steering
+strength α scales it. Fitting and all main results use α = 1.
+We use K = 2 contiguous step bins with a fixed boundary
+τ that splits the schedule’s N noise levels equally between
+early (t ≥τ) and late (t < τ) steps, with τ = 0.75 on
+SD3.5-M’s shifted schedule.
+Both p and k depend only on the sampler, so every prompt,
+sampling seed and token of a stream receives the same vec-
+tors. A full or LoRA [22] weight update ∆W of a linear
+layer instead gives (W + ∆W) zi = Wzi + ∆W zi, with
+zi the layer’s input at token i (Fig. 2). The added term dif-
+fers across tokens and prompts, unlike Eq. (1). A rank-1
+LoRA ∆W = ba⊤adds the fixed direction b weighted
+by a⊤zi, so it is a steering vector with an input-dependent
+weight. On SD3.5-M, the steering vectors have 288,768 pa-
+rameters (Tab. S3), 1.5% of those in the rank-32 LoRA that
+Flow-GRPO [37] trains for PickScore. Single-pass models
+(FLUX.1-dev and Wan2.2-5B) drop the pass index.
+Shared across tokens. The steering vectors do not depend
+on the token count, so vectors fitted at one resolution apply
+unchanged at another. They transfer from 512 to 768 and
+1024 px, and to other numbers of sampling steps and CFG
+scales (Fig. S1).
+Split by guidance pass. Guidance scales a change ∆vc
+in the conditional velocity by w and a change ∆v∅in the
+unconditional velocity by 1 −w. One vector shared by both
+passes cannot set the two changes independently, and the
+two factors have opposite signs whenever w > 1.
+Split by step bin. Early sampling steps set an image’s layout,
+and late steps refine its detail [2, 20]. The RL-tuned model’s
+average block-output change also varies over the steps: two
+step bins keep 83% to 94% of the energy that eight keep
+(Tab. S4), and one bin gives nearly the same reward gain as
+two (Tab. S11).
+3.3. Fitting by velocity matching
+Mean-difference baseline. The simplest input-independent
+change adds the mean-difference steering vectors smean, a
+training-free baseline in the layout of s. Each vector of smean
+is the RL-tuned model’s block output minus the base model’s,
+θRL
+x0
+ϵ
+t
+xt
+yp
+θRL
+θ
+s
+xt
+vθRL
+vθ,s
+L
+Figure 4
+Fitting matches the RL-tuned model’s velocity.
+The RL-tuned model’s final latent x0 is re-noised to xt, and the
+loss L trains only s (dashed arrow), with no reward.
+averaged over tokens, prompts and the noise levels in its step
+bin. Both models run on the same noisy states along the RL-
+tuned model’s sampling trajectory. We measure blocks ℓ=
+0, . . . , L −1 sequentially with earlier vectors already added
+to the base model, so no block’s change is counted twice.
+The vectors of smean are the two-model counterpart of the
+contrastive mean-difference vector of activation steering [49,
+58].
+Velocity matching. We instead fit the steering vectors to
+match the output velocity of the RL-tuned model, not its
+activation changes (Fig. 4), as RaTE [9] does for one prompt
+token. Fitting minimizes
+L(s) = E
+
+
+vθ,s(xt, t, yp) −vθRL(xt, t, yp)
+
+
+2,
+(2)
+where the expectation runs over prompts y, the RL-tuned
+model’s final samples x0 for y, and t, ϵ and p, with yc = y,
+y∅= ∅and t drawn from the sampler’s N noise levels
+(Sec. A). In vθ,s, Eq. (1) adds only the vectors of pass p
+and of the step bin that contains t, so Eq. (2) splits into
+one independent term per pass and step bin. Both models
+stay frozen, and minimizing Eq. (2) gives the fitted steering
+vectors sfit. Velocity matching is a regression on cached
+samples of the RL-tuned model for training prompts, so the
+training loop needs neither a reward model nor sampling.
+Building the cache, measuring smean and fitting take at most
+17 H100 GPU-hours per image model and 70 per video
+model (Tab. S1). At test time, the steering vectors cost one
+vector addition per block output.
+4. A constant shift suffices for most RL gain
+4.1. Setup
+Table 1 lists the eight RL-tuned models, all public check-
+points released by their authors.
+On SD3.5-M, Flow-
+GRPO [37] gives the OCR-tuned and GenEval-tuned mod-
+els and the PickScore-tuned model with and without the
+KL penalty.
+On FLUX.1-dev [6], Flow-GRPO tunes a
+LoRA for PickScore, and DanceGRPO [71] fine-tunes all
+weights for HPSv2.1 [66]. The Wan2.1 RL-tuned model
+is a GenRL [18] LoRA on Wan2.1-T2V-1.3B [63], trained
+with the LongCat-Video recipe [42] on HPSv3 [41] and
+VideoAlign [38] rewards. The VBVR-Pro RL-tuned model
+fine-tunes all weights of its base model VBVR-Pro [70],
+4
+
+--- PAGE 5 ---
+Table 1
+Steering vectors recover most of each RL-tuned model’s reward gain. Gains are raw reward points over the base model.
+Shares are of the RL-tuned model’s gain, with the 95% interval of the sfit share in brackets.
+Prompts
+Gain over base
+Share (%)
+Base
+RL method
+Fine-tuning Reward
+× seeds
+smean
+sfit RL-tuned smean
+sfit
+SD3.5-M
+Flow-GRPO
+LoRA
+PickScore
+2,048 × 1 +0.952 +1.416
++1.560
+61.0
+90.8 [89.8, 91.7]
+Flow-GRPO, no KL LoRA
+PickScore
+2,048 × 1 +1.198 +1.612
++1.693
+70.8
+95.2 [94.4, 96.1]
+Flow-GRPO
+LoRA
+OCR
+1,018 × 1 +0.074 +0.325
++0.344
+21.5
+94.4 [90.8, 97.9]
+Flow-GRPO
+LoRA
+GenEval
+553 × 4 +0.033 +0.260
++0.271
+12.2
+95.9 [92.0, 99.7]
+FLUX.1-dev
+Flow-GRPO
+LoRA
+PickScore
+2,048 × 1 +0.985 +1.370
++1.522
+64.7
+90.0 [88.9, 91.1]
+DanceGRPO
+Full
+HPSv2.1
+2,048 × 1 +0.042 +0.052
++0.054
+79.0
+96.3 [95.5, 97.2]
+Wan2.1-1.3B GenRL GRPO
+LoRA
+HPSv3
+256 × 2 +0.777 +1.465
++1.309
+59.3 111.9 [106.5, 118.0]
+Wan2.2-5B
+VBVR-Pro RLVR
+Full
+Rule score
+250 × 4 +0.049 +0.072
++0.080
+60.8
+89.8 [76.2, 105.6]
+a supervised fine-tune of Wan2.2-TI2V-5B, by RL with a
+verifiable rule-based reward (RLVR). Of the six public RL-
+tuned video models we evaluated, only these two gain on the
+evaluated reward with a 95% interval above zero (Tab. S13).
+We evaluate each SD3.5-M RL-tuned model on the test set
+of its reward, the two FLUX.1-dev RL-tuned models on
+the PickScore test prompts, the Wan2.1 RL-tuned model
+on VBench [24] test prompts and the VBVR-Pro RL-tuned
+model on in-domain test instances that the fit never uses,
+from its RL training tasks (Tab. 1). On FLUX.1-dev, the
+steering vectors are fitted on PickScore training prompts,
+so the PickScore test set holds out prompts from the same
+source. A gain is a model’s mean raw reward minus the base
+model’s, from the same prompts and starting noise, with a
+paired 95% bootstrap interval. We select each checkpoint
+on the reward’s validation set. The appendix gives the hy-
+perparameters (Tab. S1), full prompts and more samples
+(Sec. I).
+4.2. Velocity matching works on all eight RL-tuned
+models
+Steering vectors recover 90.0% to 96.3% of the reward gain
+of each of the six RL-tuned image models on the test sets
+(Tab. 1 and Fig. 5).
+The recovery also holds on prompts that the base model
+rarely solves. For each of the four sampling seeds, we take
+the GenEval test prompts that the base model fails at the
+other three (146 prompts). At the held-out seed, the base
+model succeeds on 14.9% of them, and the GenEval steering
+vectors recover 97.7% of the GenEval-tuned model’s +0.641
+gain. Likewise, of the test prompt-seed pairs that the base
+model fails and the RL-tuned model solves, the steering
+vectors solve 91.4% on GenEval and 75.3% on OCR, close
+to the 93.3% and 71.6% that the RL-tuned model itself solves
+at the next sampling seed (Tab. S14).
+Steering vectors also recover most of the reward gain of
+the two RL-tuned video models (Tab. 1 and Fig. 6). We fit
+the Wan2.1 steering vectors on 33-frame clips and evaluate
+them unchanged on 81-frame clips. On HPSv3, they exceed
+the RL-tuned model’s gain. The fit matches the RL-tuned
+model’s velocity, not its rewards, so the remaining differ-
+ence can raise a reward as well as lower it. The steering
+vectors also recover most of the gain on HPSv3 percentile
+and VideoAlign’s overall score (Tab. S9).
+4.3. Fitting finds the change that averaging misses
+Activation steering usually takes the average change as its
+constant [49, 58], and averaging needs no training. For an
+RL-tuned model, this average gives the mean-difference
+steering vectors smean (Sec. 3.3). On every model and test
+set, sfit recovers far more of the gain than smean (Tab. 1). On
+PickScore, smean has nearly the right direction but too small
+a norm: rescaled to the norms of sfit, it gains +1.231, where
+sfit gains +1.416. On OCR, the gain lies off the averaged
+direction: the component of sfit orthogonal to smean keeps
+96% (+0.312 of +0.325) of the gain of sfit.
+Where the constant enters also matters. A prompt token
+fitted to Flow-GRPO models of SD3.5-M recovers 7% to
+32% of their gains on the PickScore, OCR and GenEval test
+sets [9]. Fitted gate scales, a fitted conditioning offset, a
+fixed prompt suffix and a higher CFG scale gain less than
+30% of what the steering vectors gain (Tab. S6).
+4.4. Beyond the training reward
+Other scorers. The PickScore steering vectors gain about as
+much as the PickScore-tuned model on two scorers outside
+the RL objective, HPSv2.1 and ImageReward [69] (Tab. 2).
+Because the PickScore-tuned model also changes image col-
+ors strongly (Tab. 2), we test whether a global color change
+accounts for its PickScore gain. A global color and tone
+transform, fitted on separate prompts to map the base model’s
+images to that model’s colors, recovers only 8% of that gain
+on validation prompts.
+Diversity and side effects. The steered base model’s sam-
+ples are about as diverse as the RL-tuned model’s (Tab. 2).
+The steering vectors of both PickScore-tuned models also
+5
+
+--- PAGE 6 ---
+Base
+Base + sfit
+RL-tuned
+Base
+Base + sfit
+RL-tuned
+SD3.5-M
+OCR
+“A vibrant food truck … <Tacos Save Lives> …”
+SD3.5-M
+GenEval
+“a photo of a toothbrush and a snowboard”
+SD3.5-M
+PickScore
+“enigmatic black square building on top of a purple hill …”
+SD3.5-M
+PickScore, no KL
+“A photo of an astronaut riding a horse in the forest …”
+FLUX.1-dev
+PickScore
+“A sofa in the shape of an avocado, professional photography”
+FLUX.1-dev
+HPSv2.1
+“Petite woman with Short brown hair … doing yoga”
+Figure 5
+Steering vectors recover most of the gain of each RL-tuned image model. Each prompt’s images share one starting noise.
+Table 2
+The steering vectors reproduce effects beyond the
+training reward. The SD3.5-M PickScore-tuned model with KL
+on the PickScore test set. Color energy (the summed chroma
+variance [45]) and DINOv3 [53] diversity are ratios to the base
+model.
+Measure
+RL-tuned
+Base + sfit
+HPSv2.1 gain
++0.0407
++0.0393
+ImageReward gain
++0.388
++0.400
+Color energy
+0.550
+0.542
+Empty-prompt diversity
+0.850
+0.847
+Within-prompt diversity
+0.517
+0.522
+reproduce their drop in color energy, and those of the
+PickScore-tuned model with KL reproduce its narrower
+range of images for an empty prompt (Tab. 2 and Sec. C).
+4.5. Steering vectors vs. a same-size LoRA
+A same-size input-dependent fit shows no detected ad-
+vantage. We compare the steering vectors with a same-size
+LoRA, an input-dependent parameterization with as many
+parameters as s, fitted by Eq. (2) on the same cached samples
+for the same number of updates (Fig. 7a). On the SD3.5-M,
+VBVR-Pro and FLUX.1-dev models, the paired 95% inter-
+val of the difference between the LoRA and the steering
+vectors includes zero (Tab. S5). On Wan2.1, the same-size
+LoRA recovers 69.7% of the RL gain, against 111.9% for
+the steering vectors.
+Supervised fine-tuning. In contrast with RL, steering vec-
+tors fall short when supervised fine-tuning teaches the base
+Table 3
+RL on the steering vectors alone exceeds the gain
+of both RL-tuned models. Flow-GRPO trains only the steering
+vectors sRL of the frozen SD3.5-M, from zero. Shares are of the
+RL-tuned model’s test-set gain, with 95% intervals, and the sfit
+rows repeat Tab. 1. Preferred: the steered image’s win rate in
+pairwise comparisons (wins plus half the ties) over 50 test prompts
+and 25 raters (Sec. G). All win rates against the base model differ
+from 50% (p < 0.05, sign test); none against the RL-tuned models
+do.
+Share of
+Preferred
+Reward
+Vectors
+RL gain (%)
+vs Base vs RL-tuned
+PickScore sfit
+90.8 [89.8, 91.7]
+64%
+51%
+sRL
+103.6 [102.0, 105.1]
+62%
+52%
+OCR
+sfit
+94.4 [90.8, 97.9]
+60%
+50%
+sRL
+104.6 [102.1, 107.3]
+65%
+52%
+model a subject it cannot draw. They recover 68% to 83% of
+the identity gain of DreamBooth [50] LoRAs for six fictional
+people and 73% to 95% of the subject-similarity gain of four
+public DreamBooth LoRAs, and a same-size LoRA recovers
+more (Fig. 7a and Sec. E).
+4.6. RL on steering vectors alone exceeds the gain
+The steering vectors sfit reproduce a gain that RL has already
+found, so we next test whether policy-gradient RL reaches
+the gain when the steering vectors are all it can train. We run
+Flow-GRPO on frozen SD3.5-M, training only the steering
+vectors sRL from zero, so the training sees the reward but
+6
+
+--- PAGE 7 ---
+Base
+Base + sfit
+RL-tuned
+Wan2.1-1.3B
+HPSv3
+“An astronaut flying in space, pan right”
+“A cute happy Corgi playing in park, sunset …”
+Base
+Base + sfit
+RL-tuned
+Wan2.2-5B
+Rule score
+“… sizes strictly increase from left to right …”
+“… alternate between LARGE and SMALL …”
+Figure 6
+Steering vectors recover most of the gain of both RL-tuned video models. Each prompt’s clips share one starting noise.
+Wan2.1-1.3B shows four evenly spaced frames per clip, and Wan2.2-5B the last frame, in which the model must circle in red the option that
+fills the dashed square.
+60
+80
+100
+120
+Share of the gain (%)
+SD3.5-M, PickScore
+SD3.5-M, OCR
+SD3.5-M, GenEval
+Wan2.1-1.3B, HPSv3
+Wan2.2-5B, Rule score
+DreamBooth, 10 LoRAs
+RL post-training
+Supervised fine-tuning
+Base + sfit
+Same-size LoRA
+(a) Test sets.
+70
+80
+90
+100
+Share of the RL-tuned model’s gain (%)
+Conditional pass only
+Text stream only
+Early step bin only
+All three
+OCR
+PickScore
+(b) Vectors fitted only to the listed SD3.5-M parts.
+Figure 7
+(a) A same-size LoRA recovers detectably more af-
+ter supervised fine-tuning (DreamBooth) but not after RL,
+and (b) vectors fitted to parts of SD3.5-M recover most of the
+RL gain. Bars are 95% intervals, and dashed lines mark the fine-
+tuned model’s gain.
+not the RL-tuned model (settings in Tab. S2). On the test sets
+at two sampling seeds, Base + sRL exceeds the gains of both
+the OCR-tuned and PickScore-tuned models (Tab. 3). Like
+the RL-tuned models, it writes the text that the base model
+gets wrong and adds the suit that the base model leaves out
+(Fig. 8). The part of the RL gain that sfit misses comes from
+the fitting, not the steering-vector form, because sRL exceeds
+both RL-tuned models’ gains. In a user study, the images
+of Base + sfit and Base + sRL have a 60% to 65% win rate
+against the base model’s and are on par with the RL-tuned
+models’ (50% to 52%, Tab. 3).
+5. Where does the gain act?
+To see how one shared shift yields prompt-specific gains, we
+fit restricted sets of steering vectors on SD3.5-M and test
+how the change crosses joint attention.
+Finding 1. The gain favors the conditional pass, the early
+steps and the text stream. We fit each restricted set with
+the recipe and training length of the full set and evaluate it
+on the OCR and PickScore test sets at one sampling seed
+(Fig. 7b). Steering vectors that act only on the conditional
+pass recover more of the RL gains than the full set (Fig. 7b),
+whereas the unconditional-pass vectors of a full set, added
+alone, lower both rewards (Tab. S12). The vectors of the
+two passes point in similar directions and guidance subtracts
+the unconditional pass, so without its vectors the net guided
+change grows, as with a larger α. Fitted alone, either stream
+recovers most of the gain (91.4% on OCR and 84.9% on
+PickScore for the image stream). Within the full set, however,
+the text-stream vectors carry most of the gain when added
+alone (Tab. S12). The early step bin carries far more of
+the gain than the late one. With all three choices together,
+35,328 parameters (12% of the full set, 0.19% of the rank-32
+LoRA) recover 89.5% of the RL gain on OCR and 73.7% on
+PickScore.
+Finding 2. The gain reaches the image through what
+image tokens read from text. The text-stream vectors shift
+text tokens only, and the velocity is projected from the image
+stream, so their change must reach the image through joint
+attention [13], in which image and text tokens read the keys
+7
+
+--- PAGE 8 ---
+Base
+Base + sRL
+RL-tuned
+SD3.5-M
+OCR
+“A vintage library stamp, … <Forbidden Knowledge> …”
+“… bicycle rental kiosk … <Rent A Bike Here> …”
+SD3.5-M
+PickScore
+“steampunk cat, octane render, hyper realistic”
+“… anime still of a pigeon in a well tailored suit …”
+Figure8
+SteeringvectorstrainedbyRLalonechangetheim-
+ages as the RL-tuned models do. Each prompt’s images share
+one starting noise.
+and values of both streams. Replacing the text keys and
+values that image queries read with those of the unsteered
+base model on the same noisy state keeps only 20.5% of the
+steering vectors’ OCR gain and 10.5% of their PickScore
+gain (Fig. 9). The RL-tuned models rely on the same route,
+retaining 26.4% (OCR-tuned) and 24.5% (PickScore-tuned)
+of their gains under this intervention, whereas resetting what
+text tokens read from image tokens preserves at least 84.4%
+of all four gains. On the OCR test prompt of Fig. S8, re-
+verting what image tokens read from text turns both mod-
+els’ clean text back into the base model’s garbled text. On
+PickScore, replacing what text tokens read from other text
+tokens leaves only 43.8% of the steering vectors’ gain and
+40.9% of the RL-tuned model’s, versus 93.6% and 89.6% on
+OCR; preference gains thus also modify text tokens before
+image tokens read them, consistent with style reaching the
+image through text tokens [17].
+With text keys and values from the OCR-steered base
+model, the OCR-tuned model keeps 95.2% of its gain,
+against 44.0% from the PickScore-steered one (Sec. I).
+How a shared shift becomes prompt-specific. The frozen
+0
+50
+100
+0
+50
+100
+Replaced route
+Image reads text
+Image reads image
+Text reads text
+Text reads image
+OCR
+PickScore
+Share of the gain kept (%)
+Base + sfit
+RL-tuned
+Figure 9
+Steering vectors and RL reach the image through
+what image tokens read from text. Share of the gain kept when
+one route reads the base model’s keys and values, with 95% inter-
+vals. Image reads image carries the image stream’s own changes
+and what image tokens read from text in earlier blocks.
+blocks turn the same shift into a different change for each
+token (Fig. S7), and one joint-attention head of dimension
+dh shows how. Let image token i with query qi put the
+attention share mi on the text tokens, and let ¯otxt
+i
+and ¯oimg
+i
+be its attention-weighted mean values within each stream.
+If the query and the image keys and values stay fixed, and
+every text key moves by one shared vector δkey and every
+text value by δval after normalization, the share and the head
+output oi change to (Theorem S1)
+m′
+i
+1 −m′
+i
+=
+mi
+1 −mi
+eq⊤
+i δkey/√dh,
+o′
+i −oi = (m′
+i −mi)
+ ¯otxt
+i
+−¯oimg
+i
+
++ m′
+i δval.
+(3)
+Both terms can depend on the prompt via qi and mi, while
+only the first uses the stream averages; without a key shift,
+o′
+i −oi = miδval. In SD3.5-M, normalization before atten-
+tion generally makes the key and value shifts differ across
+tokens, and Theorem S1 gives their first-order effect. Cross-
+attention, in which each query reads text tokens only, differs:
+a shared key shift after normalization cancels, and a shared
+value shift adds one fixed vector to every query token. On
+Wan2.1, a constant on the key input alone recovers none of
+the HPSv3 gain, close to this prediction although Wan2.1
+normalizes its keys (Sec. I).
+6. Conclusion
+RL post-training updates the weights of a diffusion trans-
+former, so it changes the activations differently for each
+prompt and token, as prompt-specific skills such as text ren-
+dering seem to require. Yet steering vectors shared across
+all inputs and fitted with no reward in the objective recover
+most of the reward gain of six image and two video RL-tuned
+models. Trained with Flow-GRPO on a frozen SD3.5-M,
+the vectors exceed the reward gains of the OCR-tuned and
+PickScore-tuned models, and a user study rates the resulting
+8
+
+--- PAGE 9 ---
+images on par with those of the RL-tuned models. Most
+of the RL gain thus lies in a small set of constant vectors,
+which the frozen generator turns into prompt-specific images.
+On SD3.5-M, the gain favors the conditional pass, the early
+steps and the text stream, and reaches the image through
+what image tokens read from text in joint attention. We
+hypothesize that policy-gradient RL post-training primarily
+steers the base model toward what it can already compute.
+It remains open whether optimizing these rewards benefits
+from new input-dependent transformations at all, or whether
+current RL methods cannot learn them. All eight RL-tuned
+models use policy gradients, so preference optimization and
+reward backpropagation remain untested.
+
+
+Clarification of Contributions and Positioning.
+Our work demonstrates that the reward gains achieved via policy-gradient RL post-training (such as Flow-GRPO, DanceGRPO, GenRL, and RLVR) in diffusion transformers are largely recoverable through input-independent activation steering vectors applied to frozen base models. Unlike parameter updates ΔW z_i that vary with every input token z_i, our steering vectors s_{ℓ,p,k} depend exclusively on sampler states—specifically guidance pass p and discretized temporal step bin k—while remaining strictly constant across prompts, text tokens, and initial random seeds. We show that while supervised fine-tuning (SFT) for identity-introducing tasks like DreamBooth subject personalization benefits from input-dependent parameter modifications, policy-gradient RL operates primarily by steering the base generator's existing representation space. By bridging parameter-efficient fine-tuning and mechanistic activation steering, we show that velocity matching unlocks 89.8–111.9% of RL reward gains across eight open-weights image and video models without introducing new prompt-dependent capacity.
+
+Formal Assumptions, Notation, and Complexity Details.
+Let v_θ denote the frozen base diffusion transformer and v_{θ,s} the steered model. We introduce steering vectors s_{ℓ,p,k} ∈ R^d added to block ℓ outputs for guidance pass p ∈ {c, ∅} and temporal step bin k(t) ∈ {1, ..., K}. For single-pass architectures (such as FLUX.1-dev and Wan2.2-5B), the pass index is omitted. We partition continuous diffusion noise levels t ∈ [0, 1] into K contiguous step bins using boundary τ. Empirical analysis shows that setting K = 2 (splitting at τ = 0.75 for shifted schedules) captures 83–94% of output variance energy, whereas collapsing to a single global bin (K = 1) yields minor degradation on image models but degrades trajectory fidelity in video models with rapid temporal dynamics. Fitting minimizes the mean squared velocity error L(s) = E[||v_{θ,s}(x_t, t, y_p) - v_{θ,RL}(x_t, t, y_p)||^2] over cached latents x_t generated by the RL-tuned model v_{θ,RL}. Because L(s) decomposes independently across guidance passes and step bins, fitting scales linearly with network depth L and width d, adding only a single vector addition per block output during inference.
+
+Experimental Protocol, Baseline Fairness, and Mechanistic Analysis.
+All evaluations use public author-released checkpoints across eight models spanning SD3.5-M, FLUX.1-dev, Wan2.1-1.3B, and Wan2.2-5B. Evaluation protocols enforce strict parity: Base, Base + s, and RL-tuned models share identical prompts, initial random noise, ODE step counts (N = 40 on SD3.5-M), and CFG scales, with statistical confidence quantified via paired 95% bootstrap intervals. When optimizing s_{RL} directly via online Flow-GRPO on frozen SD3.5-M, optimization exhibits high stability and reduced hyperparameter sensitivity compared to rank-32 LoRA Flow-GRPO. Because the search space is restricted to 0.29M parameters (65× smaller than LoRA), reward gradient updates suffer lower empirical variance, avoiding policy collapse modes without strict KL penalties. Mechanistically, causal interventional ablations on SD3.5-M joint attention demonstrate how shared shifts produce prompt-dependent outputs: reverting the text keys and values read by image queries to their unsteered base states eliminates over 79.5% of OCR and 89.5% of PickScore gains for both s_{fit} and full RL-tuned models, confirming that constant activation shifts reach the output image via cross-stream attention mechanisms.
+
+Limitations, Scope Boundaries, and Reproducibility.
+While our evaluation covers eight public policy-gradient RL models (Flow-GRPO, DanceGRPO, GenRL, RLVR), our scope does not extend to direct preference optimization (Diffusion-DPO) or score-gradient backpropagation, leaving open whether non-policy-gradient post-training exhibits identical activation steering dynamics. Furthermore, while s_{ℓ,p,k} is strictly prompt-independent, its conditioning on guidance pass p and step bin k means it is not a single scalar shift across the entire sampling trajectory. Finally, our SFT comparative baseline focuses on subject personalization via DreamBooth; broader supervised instruction tuning datasets may involve different representation dynamics. All compute requirements (up to 17 GPU-hours for image models and 70 GPU-hours for video models on NVIDIA H100 GPUs) are fully documented for reproducibility.
+
+References
+[1] Dyah Adila, John Cooper, Alexander Yun, Avi Trost,
+and Frederic Sala.
+Weight updates as activation shifts:
+A principled framework for steering.
+arXiv preprint
+arXiv:2603.00425, 2026. 3
+[2] Yogesh Balaji, Seungjun Nah, Xun Huang, Arash Vahdat,
+Jiaming Song, Qinsheng Zhang, Karsten Kreis, Miika Ait-
+tala, Timo Aila, Samuli Laine, Bryan Catanzaro, Tero Karras,
+and Ming-Yu Liu.
+eDiff-I: Text-to-image diffusion mod-
+els with an ensemble of expert denoisers. arXiv preprint
+arXiv:2211.01324, 2022. 4
+[3] Yuchen Bao, Chao Wen, Haowei Wang, Ruoxin Chen, Dong-
+hao Luo, Jiahui Zhan, Wenjian Huang, Shen Chen, Yiting
+Wang, Taiping Yao, Chengjie Wang, Shouhong Ding, and
+Jianguo Zhang.
+ReNFT: Repairing mode collapse in re-
+ward post-training via internal probability-mass recalibration.
+arXiv preprint arXiv:2609.00061, 2026. 3
+[4] Elad Ben Zaken, Yoav Goldberg, and Shauli Ravfogel. BitFit:
+Simple parameter-efficient fine-tuning for transformer-based
+masked language-models. In Proceedings of the 60th Annual
+Meeting of the Association for Computational Linguistics
+(Volume 2: Short Papers), pages 1–9, 2022. 3
+[5] Kevin Black, Michael Janner, Yilun Du, Ilya Kostrikov, and
+Sergey Levine. Training diffusion models with reinforcement
+learning. In International Conference on Learning Represen-
+tations, pages 4965–4987, 2024. 1, 3
+[6] Black Forest Labs.
+FLUX.
+https://github.com/
+black-forest-labs/flux, 2024. 1, 3, 4
+[7] Black Forest Labs, Stephen Batifol, Andreas Blattmann, Fred-
+eric Boesel, Saksham Consul, Cyril Diagne, Tim Dockhorn,
+Jack English, Zion English, Patrick Esser, et al. Flux. 1 kon-
+text: Flow matching for in-context image generation and
+editing in latent space. arXiv preprint arXiv:2506.15742,
+2025. 18
+[8] Yuanpu Cao, Tianrong Zhang, Bochuan Cao, Ziyi Yin, Lu
+Lin, Fenglong Ma, and Jinghui Chen. Personalized steering
+of large language models: Versatile steering vectors through
+bi-directional preference optimization. In Advances in Neural
+Information Processing Systems, pages 49519–49551, 2024.
+3
+[9] Chieh-Yun Chen, Zhonghao Wang, Qi Chen, Zhifan Ye,
+Min Shi, Yue Zhao, Yinan Zhao, Hui Qu, Wei-An Lin,
+Yiru Shen, Ajinkya Kale, Irfan Essa, and Humphrey Shi.
+MapReduce LoRA: Advancing the Pareto front in multi-
+preference optimization for generative models. In Proceed-
+ings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 34375–34384, 2026. 3, 4, 5
+[10] Paul F Christiano, Jan Leike, Tom Brown, Miljan Martic,
+Shane Legg, and Dario Amodei. Deep reinforcement learning
+from human preferences. In Advances in Neural Information
+Processing Systems, pages 4299–4307, 2017. 3
+[11] Kevin Clark, Paul Vicol, Kevin Swersky, and David Fleet. Di-
+rectly fine-tuning diffusion models on differentiable rewards.
+In International Conference on Learning Representations,
+pages 4793–4822, 2024. 3
+[12] Jiankang Deng, Jia Guo, Niannan Xue, and Stefanos Zafeiriou.
+Arcface: Additive angular margin loss for deep face recog-
+nition. In Proceedings of the IEEE/CVF conference on com-
+puter vision and pattern recognition, pages 4690–4699, 2019.
+18
+[13] Patrick Esser, Sumith Kulal, Andreas Blattmann, Rahim En-
+tezari, Jonas M¨uller, Harry Saini, Yam Levi, Dominik Lorenz,
+Axel Sauer, Frederic Boesel, Dustin Podell, Tim Dockhorn,
+Zion English, and Robin Rombach. Scaling rectified flow
+transformers for high-resolution image synthesis. In Pro-
+ceedings of the 41st International Conference on Machine
+Learning, pages 12606–12633, 2024. 1, 3, 7
+[14] Ying
+Fan,
+Olivia
+Watkins,
+Yuqing
+Du,
+Hao
+Liu,
+Moonkyung Ryu, Craig Boutilier, Pieter Abbeel, Moham-
+mad Ghavamzadeh, Kangwook Lee, and Kimin Lee. DPOK:
+Reinforcement learning for fine-tuning text-to-image diffu-
+sion models. In Advances in Neural Information Processing
+Systems, pages 79858–79885, 2023. 1, 3
+[15] Tatiana Gaintseva, Andreea-Maria Oncescu, Chengcheng Ma,
+Ziquan Liu, Martin Benning, Gregory Slabaugh, Jiankang
+Deng, and Ismail Elezi. CASteer: Cross-attention steering
+for controllable concept erasure. In International Conference
+on Learning Representations, pages 40098–40110, 2026. 3
+[16] Rinon Gal, Yuval Alaluf, Yuval Atzmon, Or Patashnik,
+Amit H Bermano, Gal Chechik, and Daniel Cohen-Or. An
+image is worth one word: Personalizing text-to-image gener-
+ation using textual inversion. In International Conference on
+Learning Representations, 2023. 3
+[17] Chris Ge, Rohit Gandikota, Antonio Torralba, and Tamar Rott
+Shaham. Vision-language binding in in-context image gen-
+eration. In Mechanistic Interpretability Workshop at ICML
+2026, 2026. 8
+[18] GenRL Contributors. GenRL: Reinforcement learning frame-
+work for visual generation.
+https://github.com/
+ModelTC/GenRL, 2026. 4, 13
+[19] Dhruba Ghosh, Hannaneh Hajishirzi, and Ludwig Schmidt.
+GenEval: An object-focused framework for evaluating text-
+to-image alignment. In Advances in Neural Information Pro-
+cessing Systems, pages 52132–52152, 2023. 1, 3
+[20] Amir Hertz, Ron Mokady, Jay Tenenbaum, Kfir Aberman,
+Yael Pritch, and Daniel Cohen-Or. Prompt-to-prompt image
+editing with cross-attention control. In International Confer-
+ence on Learning Representations, 2023. 4
+[21] Jonathan Ho and Tim Salimans. Classifier-free diffusion
+9
+
+--- PAGE 10 ---
+guidance. In NeurIPS 2021 Workshop on Deep Generative
+Models and Downstream Applications, 2021. 3
+[22] Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-
+Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen.
+LoRA: Low-rank adaptation of large language models. In
+International Conference on Learning Representations, 2022.
+1, 4
+[23] Kaiyi Huang, Kaiyue Sun, Enze Xie, Zhenguo Li, and Xihui
+Liu. T2I-CompBench: A comprehensive benchmark for open-
+world compositional text-to-image generation. In Advances in
+Neural Information Processing Systems, pages 78723–78747,
+2023. 1, 3
+[24] Ziqi Huang, Yinan He, Jiashuo Yu, Fan Zhang, Chenyang
+Si, Yuming Jiang, Yuanhan Zhang, Tianxing Wu, Qingyang
+Jin, Nattapol Chanpaisit, et al. VBench: Comprehensive
+benchmark suite for video generative models. In Proceedings
+of the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition, pages 21807–21818, 2024. 5
+[25] Gabriel Ilharco, Marco Tulio Ribeiro, Mitchell Wortsman,
+Suchin Gururangan, Ludwig Schmidt, Hannaneh Hajishirzi,
+and Ali Farhadi. Editing models with task arithmetic. In
+International Conference on Learning Representations, 2023.
+3
+[26] Yuval Kirstain, Adam Polyak, Uriel Singer, Shahbuland Ma-
+tiana, Joe Penna, and Omer Levy.
+Pick-a-Pic: An open
+dataset of user preferences for text-to-image generation. In
+Advances in Neural Information Processing Systems, pages
+36652–36663, 2023. 1, 3
+[27] Nina Konovalova, Ibragim Idrisov, and Aibek Alanov. SHIFT:
+Steering hidden intermediates in flow transformers. arXiv
+preprint arXiv:2604.09213, 2026. 3
+[28] Sri Pranav Kunda, Alexander Kurz, Tomas Dominik, and Uri
+Maoz. First-order steering: Translating weight adaptation
+into activation steering. arXiv preprint arXiv:2610.04283,
+2026. 3
+[29] Mingi Kwon, Jaeseok Jeong, and Youngjung Uh. Diffusion
+models already have a semantic latent space. In International
+Conference on Learning Representations, 2023. 3
+[30] Brian Lester, Rami Al-Rfou, and Noah Constant. The power
+of scale for parameter-efficient prompt tuning. In Proceedings
+of the 2021 Conference on Empirical Methods in Natural
+Language Processing, pages 3045–3059, 2021. 3
+[31] Kenneth Li, Oam Patel, Fernanda Vi´egas, Hanspeter Pfister,
+and Martin Wattenberg. Inference-time intervention: Eliciting
+truthful answers from a language model. In Advances in
+Neural Information Processing Systems, pages 41451–41530,
+2023. 3
+[32] Xiaomin Li, Yixuan Liu, Takashi Isobe, Xu Jia, Qinpeng Cui,
+Dong Zhou, Dong Li, You He, Huchuan Lu, Zhongdao Wang,
+and Emad Barsoum. ReNeg: Learning negative embedding
+with reward guidance. In Proceedings of the IEEE/CVF Con-
+ference on Computer Vision and Pattern Recognition, pages
+23636–23645, 2025. 3
+[33] Xiang Lisa Li and Percy Liang. Prefix-tuning: Optimizing
+continuous prompts for generation. In Proceedings of the
+59th annual meeting of the association for computational
+linguistics and the 11th international joint conference on
+natural language processing (volume 1: Long papers), pages
+4582–4597, 2021. 3
+[34] Bill Yuchen Lin, Abhilasha Ravichander, Ximing Lu, Nouha
+Dziri, Melanie Sclar, Khyathi Chandu, Chandra Bhagavatula,
+and Yejin Choi. The unlocking spell on base LLMs: Rethink-
+ing alignment via in-context learning. In International Con-
+ference on Learning Representations, pages 24907–24933,
+2024. 3
+[35] Yaron Lipman, Ricky T. Q. Chen, Heli Ben-Hamu, Maxi-
+milian Nickel, and Matt Le. Flow matching for generative
+modeling. In International Conference on Learning Repre-
+sentations, 2023. 3
+[36] Haokun Liu, Derek Tam, Mohammed Muqeeth, Jay Mohta,
+Tenghao Huang, Mohit Bansal, and Colin Raffel. Few-shot
+parameter-efficient fine-tuning is better and cheaper than in-
+context learning. In Advances in Neural Information Process-
+ing Systems, pages 1950–1965, 2022. 3
+[37] Jie Liu, Gongye Liu, Jiajun Liang, Yangguang Li, Jiaheng Liu,
+Xintao Wang, Pengfei Wan, Di Zhang, and Wanli Ouyang.
+Flow-GRPO: Training flow matching models via online RL.
+In Advances in Neural Information Processing Systems, pages
+40783–40818, 2025. 1, 2, 3, 4, 13, 14
+[38] Jie Liu, Gongye Liu, Jiajun Liang, Ziyang Yuan, Xiaokun
+Liu, Mingwu Zheng, Xiele Wu, Qiulin Wang, Menghan Xia,
+Xintao Wang, et al. Improving video generation with human
+feedback. In Advances in Neural Information Processing
+Systems, pages 82155–82192, 2026. 4
+[39] Xiao Liu, Kaixuan Ji, Yicheng Fu, Weng Tam, Zhengxiao
+Du, Zhilin Yang, and Jie Tang. P-tuning: Prompt tuning
+can be comparable to fine-tuning across scales and tasks. In
+Proceedings of the 60th Annual Meeting of the Association for
+Computational Linguistics (Volume 2: Short Papers), pages
+61–68, 2022. 3
+[40] Xingchao Liu, Chengyue Gong, and Qiang Liu. Flow straight
+and fast: Learning to generate and transfer data with rectified
+flow. In International Conference on Learning Representa-
+tions, 2023. 3
+[41] Yuhang Ma, Xiaoshi Wu, Keqiang Sun, and Hongsheng Li.
+HPSv3: Towards wide-spectrum human preference score. In
+Proceedings of the IEEE/CVF International Conference on
+Computer Vision, pages 15086–15095, 2025. 1, 3, 4
+[42] Meituan LongCat Team, Xunliang Cai, Qilong Huang, Zhuo-
+liang Kang, Hongyu Li, Shijun Liang, Liya Ma, Siyu Ren,
+Xiaoming Wei, Rixu Xie, and Tong Zhang. LongCat-Video
+technical report. arXiv preprint arXiv:2510.22200, 2025. 4
+[43] John X Morris, Niloofar Mireshghallah, Mark Ibrahim, and
+Saeed Mahloujifar. Learning to reason in 13 parameters.
+arXiv preprint arXiv:2602.04118, 2026. 3
+[44] Sagnik Mukherjee, Lifan Yuan, Dilek Hakkani-Tur, and Hao
+Peng. Reinforcement learning finetunes small subnetworks
+in large language models. In Advances in Neural Information
+Processing Systems, pages 132119–132138, 2025. 3
+[45] Tianlin Pan, Lianyu Pang, Cheng Da, Huan Yang, Changqian
+Yu, Kun Gai, and Wenhan Luo.
+NormGuard: Reward-
+preserving norm constraints in flow-matching reinforcement
+learning. arXiv preprint arXiv:2606.27771, 2026. 3, 6, 16
+10
+
+--- PAGE 11 ---
+[46] William Peebles and Saining Xie. Scalable diffusion models
+with transformers. In Proceedings of the IEEE/CVF Inter-
+national Conference on Computer Vision, pages 4195–4205,
+2023. 3
+[47] Aleksandar Petrov, Philip Torr, and Adel Bibi. When do
+prompting and prefix-tuning work? A theory of capabilities
+and limitations. In International Conference on Learning
+Representations, pages 6031–6054, 2024. 20
+[48] Xiangyu Qi, Ashwinee Panda, Kaifeng Lyu, Xiao Ma, Subhra-
+jit Roy, Ahmad Beirami, Prateek Mittal, and Peter Henderson.
+Safety alignment should be made more than just a few tokens
+deep. In International Conference on Learning Representa-
+tions, pages 54911–54941, 2025. 3
+[49] Nina Rimsky, Nick Gabrieli, Julian Schulz, Meg Tong, Evan
+Hubinger, and Alexander Turner. Steering Llama 2 via con-
+trastive activation addition. In Proceedings of the 62nd Annual
+Meeting of the Association for Computational Linguistics
+(Volume 1: Long Papers), pages 15504–15522, 2024. 3, 4, 5
+[50] Nataniel Ruiz, Yuanzhen Li, Varun Jampani, Yael Pritch,
+Michael Rubinstein, and Kfir Aberman. DreamBooth: Fine
+tuning text-to-image diffusion models for subject-driven gen-
+eration. In Proceedings of the IEEE/CVF Conference on Com-
+puter Vision and Pattern Recognition, pages 22500–22510,
+2023. 6, 17
+[51] Xiangwei Shen, Zhimin Li, Zhantao Yang, Shiyi Zhang, Ying-
+fang Zhang, Donghao Li, Chunyu Wang, Qinglin Lu, and
+Yansong Tang. Directly aligning the full diffusion trajec-
+tory with fine-grained human preference.
+arXiv preprint
+arXiv:2509.06942, 2025. 3
+[52] Idan Shenfeld, Jyothish Pari, and Pulkit Agrawal. RL’s ra-
+zor: Why online reinforcement learning forgets less. In In-
+ternational Conference on Learning Representations, pages
+59839–59864, 2026. 3
+[53] Oriane Sim´eoni, Huy V. Vo, Maximilian Seitzer, Federico
+Baldassarre, Maxime Oquab, Cijo Jose, Vasil Khalidov, Marc
+Szafraniec, Seungeun Yi, Micha¨el Ramamonjisoa, et al. DI-
+NOv3. arXiv preprint arXiv:2508.10104, 2025. 6, 16, 17
+[54] Viacheslav Sinii, Nikita Balagansky, Gleb Gerasimov, Daniil
+Laptev, Yaroslav Aksenov, Vadim Kurochkin, Alexey Gor-
+batovski, Boris Shaposhnikov, and Daniil Gavrilov. Small
+vectors, big effects: A mechanistic study of RL-induced rea-
+soning via steering vectors. arXiv preprint arXiv:2509.06608,
+2025. 3
+[55] Viacheslav Sinii, Alexey Gorbatovski, Artem Cherepanov,
+Boris Shaposhnikov, Nikita Balagansky, and Daniil Gavrilov.
+Steering LLM reasoning through bias-only adaptation. In
+Proceedings of the 2025 Conference on Empirical Methods
+in Natural Language Processing, pages 9202–9211, 2025. 3
+[56] Nishant Subramani, Nivedita Suresh, and Matthew Peters.
+Extracting latent steering vectors from pretrained language
+models. In Findings of the Association for Computational
+Linguistics: ACL 2022, pages 566–581, 2022. 3
+[57] Danil Tokhchukov, Aysel Mirzoeva, Andrey Kuznetsov, and
+Konstantin Sobolev.
+Calibri: Enhancing diffusion trans-
+formers via parameter-efficient calibration. arXiv preprint
+arXiv:2603.24800, 2026. 3, 17
+[58] Alexander Matt Turner, Lisa Thiergart, Gavin Leech, David
+Udell, Juan J. Vazquez, Ulisse Mini, and Monte MacDiarmid.
+Steering language models with activation engineering. arXiv
+preprint arXiv:2308.10248, 2024. 3, 4, 5
+[59] Paul Upchurch, Jacob Gardner, Geoff Pleiss, Robert Pless,
+Noah Snavely, Kavita Bala, and Kilian Weinberger. Deep
+feature interpolation for image content changes. In Proceed-
+ings of the IEEE Conference on Computer Vision and Pattern
+Recognition, pages 6090–6099, 2017. 3
+[60] Naveen Vakada, Mingyuan Li, and Shaoxiong Ji. Label-free
+steering: Compressing test-time reinforcement learning into
+bias-only subspaces. arXiv preprint arXiv:2609.18587, 2026.
+3
+[61] Constantin Venhoff, Iv´an Arcuschin, Philip Torr, Arthur
+Conmy, and Neel Nanda. Base models know how to rea-
+son, thinking models learn when.
+In Proceedings of the
+43rd International Conference on Machine Learning, pages
+123688–123732, 2026. 3
+[62] Bram Wallace, Meihua Dang, Rafael Rafailov, Linqi Zhou,
+Aaron Lou, Senthil Purushwalkam, Stefano Ermon, Caiming
+Xiong, Shafiq Joty, and Nikhil Naik. Diffusion model align-
+ment using direct preference optimization. In Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition, pages 8228–8238, 2024. 3
+[63] Team Wan, Ang Wang, Baole Ai, Bin Wen, Chaojie Mao,
+Chen-Wei Xie, Di Chen, Feiwu Yu, Haiming Zhao, Jianxiao
+Yang, et al.
+Wan: Open and advanced large-scale video
+generative models. arXiv preprint arXiv:2503.20314, 2025.
+1, 3, 4
+[64] Ronald J Williams. Simple statistical gradient-following al-
+gorithms for connectionist reinforcement learning. Machine
+Learning, 8(3–4):229–256, 1992. 3
+[65] Chenfei Wu, Jiahao Li, Jingren Zhou, Junyang Lin, Kaiyuan
+Gao, Kun Yan, Sheng-ming Yin, Shuai Bai, Xiao Xu, Yilei
+Chen, et al. Qwen-image technical report. arXiv preprint
+arXiv:2508.02324, 2025. 18
+[66] Xiaoshi Wu, Yiming Hao, Keqiang Sun, Yixiong Chen, Feng
+Zhu, Rui Zhao, and Hongsheng Li. Human preference score
+v2: A solid benchmark for evaluating human preferences of
+text-to-image synthesis. arXiv preprint arXiv:2306.09341,
+2023. 1, 3, 4
+[67] Zhengxuan Wu, Aryaman Arora, Zheng Wang, Atticus
+Geiger, Dan Jurafsky, Christopher D. Manning, and Christo-
+pher Potts. ReFT: Representation finetuning for language
+models. In Advances in Neural Information Processing Sys-
+tems, pages 63908–63962, 2024. 3
+[68] Enze Xie, Lewei Yao, Han Shi, Zhili Liu, Daquan Zhou, Zhao-
+qiang Liu, Jiawei Li, and Zhenguo Li. DiffFit: Unlocking
+transferability of large diffusion models via simple parameter-
+efficient fine-tuning. In Proceedings of the IEEE/CVF Inter-
+national Conference on Computer Vision, pages 4230–4239,
+2023. 3
+[69] Jiazheng Xu, Xiao Liu, Yuchen Wu, Yuxuan Tong, Qinkai
+Li, Ming Ding, Jie Tang, and Yuxiao Dong. ImageReward:
+Learning and evaluating human preferences for text-to-image
+generat
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (103890 total chars) ...]
+
+chitecture.
+• Figure 2, first prompt: A vibrant autumn leaf collage titled
+“Fall Colors”, featuring a harmonious mix of red, orange,
+and yellow leaves arranged in a natural, artistic pattern
+against a subtle white background.
+• Figure 2, second prompt: A vibrant, realistic photograph
+of a DJ turntable with a colorful sticker on its side declar-
+ing “Spin Masters”, set against a backdrop of a bustling,
+neon-lit nightclub.
+• Figure 5, OCR-tuned model: A vibrant food truck parked
+on a bustling city street, its side panel airbrushed with
+the bold slogan “Tacos Save Lives”, surrounded by eager
+customers and the aroma of sizzling tacos.
+• Figure 5, PickScore-tuned model: enigmatic black square
+building on top of a purple hill, smoke stacks
+• Figure 5, PickScore-tuned model without KL: A photo of
+an astronaut riding a horse in the forest. There is a river
+in front of them with water lilies.
+• Figure 5, FLUX.1-dev HPSv2.1-tuned model: Petite
+woman with Short brown hair wearing t-shirt and shorts
+doing yoga
+• Figure 6, Wan2.1-1.3B: A cute happy Corgi playing in
+park, sunset, tilt down
+• Figure 6, Wan2.2-5B: The scene has two separated areas:
+a top SEQUENCE area and a bottom CHOICES area.
+In the SEQUENCE area, the shapes are the same shape
+and the same color, and their sizes strictly increase from
+left to right. First identify the constant size step between
+consecutive sequence shapes, then select the one correct
+option (out of 4) in the CHOICES area that continues the
+same shape, color, and size-increase pattern. Circle the
+correct option with a red circle and show the full process
+step by step. Only modify what the task requires; keep the
+background and any other element unchanged.
+• Figure 6, Wan2.2-5B: The scene has two separated areas:
+a top SEQUENCE area and a bottom CHOICES area. In
+the SEQUENCE area, the shapes are the same shape and
+the same color, and their sizes strictly alternate between
+LARGE and SMALL from left to right. First observe the
+size-alternation pattern and determine whether the next
+24
+
+--- PAGE 25 ---
+SD3.5-M
+PickScore
+Base
+Base + sfit
+RL-tuned
+“… A giant woman
+sitting outside a
+small cabin …”
+“a man with short
+brown hair in a
+union jack …”
+“three men carry-
+ing a giant tv …”
+“portrait of a head
+made out of
+pumpkin …”
+“Vikings celebrate
+after battle,
+magical …”
+“a miniature forest
+inside a crystal ball”
+SD3.5-M
+PickScore, no KL
+Base
+Base + sfit
+RL-tuned
+“… A giant woman
+sitting outside a
+small cabin …”
+“a man with short
+brown hair in a
+union jack …”
+“three men carry-
+ing a giant tv …”
+“portrait of a head
+made out of
+pumpkin …”
+“Vikings celebrate
+after battle,
+magical …”
+“a miniature forest
+inside a crystal ball”
+Figure S9
+The steered base model mostly draws what the RL-tuned model draws. Each strip shows one SD3.5-M RL-tuned model,
+and within a strip each column shares one test prompt and starting noise. Both PickScore strips show the same prompts and base images.
+25
+
+--- PAGE 26 ---
+SD3.5-M
+OCR
+Base
+Base + sfit
+RL-tuned
+“… robot dog …
+tag … <Battery
+Low 1 Woof> …”
+“A detective …
+the words
+<Clue Here> …”
+“… seed packets
+… <Jurassic
+Park Ferns> …”
+“A medieval
+knight … motto
+<Honor Above All>”
+“… silver ring
+… <Forever
+Yours> …”
+“… volcano warning
+siren … <Eruption
+Sale Today> …”
+SD3.5-M
+GenEval
+Base
+Base + sfit
+RL-tuned
+“… yellow skate-
+board and an
+orange … mouse”
+“a photo of a
+frisbee and an
+apple”
+“a photo of an
+elephant”
+“a photo of a
+couch and a
+horse”
+“a photo of a
+frisbee and a
+vase”
+“a photo of a
+knife and a
+zebra”
+Figure S9
+(continued) The OCR-tuned and GenEval-tuned models.
+26
+
+--- PAGE 27 ---
+item should be LARGE or SMALL, then select the one cor-
+rect option (out of 4) in the CHOICES area that continues
+the same shape, color, and large/small alternation pattern.
+Circle the correct option with a red circle and show the full
+process step by step. Only modify what the task requires;
+keep the background and any other element unchanged.
+• Figure 8, OCR: A vintage library stamp, prominently
+marked “Forbidden Knowledge”, is centered on an aged,
+parchment-like paper. The stamp features intricate, al-
+most mystical designs around the text, suggesting a wealth
+of secret wisdom. The paper shows signs of wear, with
+faded edges and a few small tears, enhancing the sense of
+antiquity and mystery.
+• Figure 8, OCR: A bustling city street features a bicycle
+rental kiosk with a prominent sign that reads “Rent A
+Bike Here”, surrounded by a variety of colorful bikes and
+happy cyclists. The scene is vibrant and lively, capturing
+the essence of urban cycling culture.
+• Figure 8, PickScore: key frame anime still of a pigeon in
+a well tailored suit getting a cup of coffee in a cafe in the
+morning
+• Figure S8: An ancient, weathered stone tablet, partially
+covered in moss, with the intricate inscription “Kingdom
+of the Sun” prominently carved into its surface, set against
+a backdrop of dense, overgrown forest.
+• Figure S2, PickScore, left: Beautiful image presenting
+that AGI is coming, digital concept art, sci-fi, cyberpunk,
+superintelligence supercomputer, futuristic, monumental
+AI singularity oracle, breathtaking, bottom view, intricate
+details
+• Figure S2, OCR, left: A close-up photograph of an en-
+graved silver ring with the inscription “Forever Yours”
+delicately etched into its surface, set against a soft, blurred
+background of romantic, warm tones.
+• Figure S2, OCR, right: A “party” reminder poster, brightly
+colored and eye-catching, is stuck on the side window of
+a bustling city bus, partially obscured by the reflection of
+passengers chatting and laughing inside, under the glow
+of evening streetlights.
+• Figure S4: nature vs human, surreal, UHD, HDR, 8K,
+hyper details, rich colors, photograph
+• Figure S9, PickScore: Fantasy, Masterpiece, A giant
+woman sitting outside a small cabin with her tiny lover
+coming out to give her flowers.
+• Figure S9, PickScore: a man with short brown hair in
+a union jack outfit with long cape, emblem of a lion on
+the front, directed by Zack Snyder, cinematic high res, 8k,
+award winning
+• Figure S9, PickScore: three men carrying a giant tv above
+their head, steampunk and anime style
+• Figure S9, PickScore: portrait of a head made out of
+pumpkin, on a wooden table, candle-lit from behind
+• Figure S9, PickScore: Vikings celebrate after battle, magi-
+cal, mystical, fantastical
+• Figure S9, OCR: A realistic photograph of a futuristic
+robot dog sitting on a grassy lawn, with a metallic collar
+featuring a small, circular tag that reads “Battery Low 1
+Woof” in clear, bold text. The dog’s eyes glow softly, and
+its body shows subtle mechanical details.
+• Figure S9, OCR: A detective in a trench coat and hat
+examines a crime scene, his magnifying glass revealing
+the words “Clue Here” etched into a dusty, old wooden
+desk. The scene is dimly lit, with shadows cast by a single,
+flickering overhead light.
+• Figure S9, OCR: A plant nursery shelf filled with seed
+packets, prominently labeled “Jurassic Park Ferns”, sur-
+rounded by lush, prehistoric-looking ferns and other an-
+cient plants, with a subtle mist adding an ethereal atmo-
+sphere.
+• Figure S9, OCR: A medieval knight holds a shield, its
+surface intricately engraved with the motto “Honor Above
+All”, standing against a backdrop of an ancient stone
+castle under a twilight sky.
+• Figure S9, OCR: A close-up photograph of an engraved
+silver ring with the inscription “Forever Yours” delicately
+etched into its surface, set against a soft, blurred back-
+ground of romantic, warm tones.
+• Figure S9, OCR: A dramatic scene with a volcano warning
+siren flashing the message “Eruption Sale Today” in a
+bustling town square, where panicked citizens and curious
+onlookers gather, blending realism with surrealism.
+• Figure S9, GenEval: a photo of a yellow skateboard and
+an orange computer mouse
+27

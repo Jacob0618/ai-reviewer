@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 3:
+
+1. Proposed method (Chronos-710M) per-seed outcomes: [0.6, 1.2, 0.9, 1.4, 0.9]
+   - Recomputed from 5 seeds: mean = 1.0, unbiased SD (ddof=1) = 0.31, 95% Student-t CI (df=4, t_0.975=2.776) = [0.6, 1.4]
+   - Reported in Table S1:    mean = 1.0, SD = 0.31, 95% CI = [0.6, 1.4]
+   - Reported in Table 3:    value = 1 (numerical difference Table S1 minus Table 3 = +0.0)
+
+2. Baseline method (LSTM) per-seed outcomes: [0.2, 0.9, 0.2, 0.7, 0.5]
+   - Recomputed from 5 seeds: mean = 0.5, unbiased SD (ddof=1) = 0.31, 95% Student-t CI (df=4, t_0.975=2.776) = [0.1, 0.9]
+   - Reported in Table S1:    mean = 0.5, SD = 0.31, 95% CI = [0.1, 0.9]
+   - Reported in Table 3:    value = 0.5 (numerical difference Table S1 minus Table 3 = +0.0)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +0.5, SD of diffs = 0.19, paired t(4) = 5.98, two-sided p = 0.0039, Cohen's d_z = 2.67
+   - Reported in Table S1:    paired diff = +0.5 +/- 0.19, t(4) = 5.98, p = 0.0039, Cohen's d_z = 2.67
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 5.98: p = 0.0039

@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 1:
+
+1. Proposed method (GPG-DFC) per-seed outcomes: [40.58, 45.70, 38.92, 42.45, 42.80]
+   - Recomputed from 5 seeds: mean = 42.09, unbiased SD (ddof=1) = 2.55, 95% Student-t CI (df=4, t_0.975=2.776) = [38.92, 45.26]
+   - Reported in Table S1:    mean = 42.09, SD = 2.55, 95% CI = [38.92, 45.26]
+   - Reported in Table 1:    value = 42.09 (numerical difference Table S1 minus Table 1 = +0.00)
+
+2. Baseline method (GPG) per-seed outcomes: [29.28, 35.30, 34.42, 30.40, 35.55]
+   - Recomputed from 5 seeds: mean = 32.99, unbiased SD (ddof=1) = 2.93, 95% Student-t CI (df=4, t_0.975=2.776) = [29.35, 36.63]
+   - Reported in Table S1:    mean = 32.99, SD = 2.93, 95% CI = [29.35, 36.63]
+   - Reported in Table 1:    value = 32.99 (numerical difference Table S1 minus Table 1 = +0.00)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +9.10, SD of diffs = 3.15, paired t(4) = 6.45, two-sided p = 0.0030, Cohen's d_z = 2.88
+   - Reported in Table S1:    paired diff = +9.10 +/- 3.15, t(4) = 6.45, p = 0.0030, Cohen's d_z = 2.88
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 6.45: p = 0.0030

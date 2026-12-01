@@ -1,0 +1,1591 @@
+--- PAGE 1 ---
+Zatom-2: Multitask Pretraining on Atomistic Data
+for Generative Modeling across Domains
+Miruna Cretu1,∗, Alex Abrudan1,†, Antonia Panescu2,†, Tynan Perez3,†,
+Rishabh Anand3,†, N. Benjamin Erichson4,5, Michael W. Mahoney4,5,6,
+Samuel Blau4, Joseph Jacobson3, Rafael G´omez-Bombarelli3, Rex Ying2,
+Tuomas Knowles1, Pietro Li`o1, Alex Morehead4,5,∗
+1University of Cambridge, 2Yale University, 3MIT, 4Lawrence Berkeley National Lab,
+5International Computer Science Institute, 6UC Berkeley
+Abstract
+Unified atomistic modeling has the potential to accelerate discovery in chemistry, ma-
+terials science, and biology by bridging data-rich chemical domains and data-scarce
+biological contexts. However, existing generative approaches to atomistic modeling re-
+main highly specialized to scientific disciplines (chemistry vs. biology) or do not lever-
+age both high-volume organic (molecule) and inorganic (material) data for general-
+purpose pretraining. To this end, we introduce Zatom-2, an atomistic generative model
+pretrained on approximately five million structures from the OMol25 and OMat24 elec-
+tronic structure datasets. Zatom-2 features a multiscale Transformer architecture cou-
+pled with conditional flow matching that supports force conditioning and foundational
+pretraining tasks such as generation, structure prediction, and prediction of molecular
+and material energies and forces. Empirically, Zatom-2 achieves better molecular dis-
+tribution fidelity than Zatom-1 and achieves strong performance on existing molecule
+and material generation benchmarks. Zatom-2 demonstrates the ability to control sam-
+ple generation across low- and high-force regimes, and enhances protein generation in
+a low-data setting through joint generative-predictive pretraining and transfer learning,
+increasing protein backbone designability in a length extrapolation setting from 67.8%
+without pretraining to 74.8% after finetuning on 2,000 protein domains.
+Correspondence: mtc49@cam.ac.uk; and acmwhb@lbl.gov
+Project Page: https://zatom-ai.github.io/nucleus
+1
+INTRODUCTION
+Atomistic machine learning has made significant progress across chemistry, materials science, and
+structural biology, yet these domains have largely developed separate modeling frameworks. For
+small molecular and materials systems, generative models operate directly on atom identities and
+three-dimensional coordinates (Hoogeboom et al., 2022; Vonessen et al., 2026; Jiao et al., 2023;
+Zeni et al., 2025). In contrast, models like RFdiffusion3 and BoltzGen (Butcher et al., 2025; Stark
+et al., 2025) employ protein-specific tokenization to make all-atom generation tractable without a
+separate diffusion process over amino acid identities, while La-Proteina encodes sequence and side-
+chain information into learned per-residue latent variables (Geffner et al., 2026). These approaches
+*Equally contributing authors: Miruna Cretu (lead author) and Alex Morehead (senior author).
+†Equal core computational contributors.
+1
+arXiv:2610.11454v2  [cs.LG]  10 Oct 2026
+
+--- PAGE 2 ---
+Preprint
+are effective within their respective domains, but they do not explore training and finetuning a single
+model across molecules, periodic materials, and biomolecules. This separation is not intrinsic to the
+underlying physical systems. Molecules, materials, and proteins are all collections of interacting
+atoms in three-dimensional space, and many of the local environments that determine their structure
+and interactions recur across systems of varying size and type.
+Recent large-scale quantum-chemical datasets make shared atomistic modeling increasingly practi-
+cal. In particular, Open Molecules 2025 (OMol25) contains more than 100 million high-fidelity
+density functional theory calculations (Levine et al., 2025), and its diversity extends along two
+complementary axes. Chemically, OMol25 covers small organic molecules, biomolecules, metal
+complexes, electrolytes, varying charge and spin states, and a broad range of intra- and intermolec-
+ular interactions. Geometrically, it contains diverse conformers and reactive structures rather than
+restricting supervision to equilibrium geometries. Open Materials 2024 (OMat24) provides an anal-
+ogous resource for periodic systems, comprising more than 110 million calculations over diverse
+inorganic compositions and configurations (Barroso-Luque et al., 2024). Crucially, both datasets
+provide energy and force labels in addition to atomic structures.
+We argue that the diversity of OMol25 creates two exciting opportunities for generative model-
+ing. First, its broad chemical coverage makes it possible to move beyond the narrow distributions
+that dominate existing molecular generation benchmarks and train models capable of directly gen-
+erating chemically diverse and industrially relevant systems. Second, its compositional, confor-
+mational, and energy diversity makes it a natural pretraining corpus for transfer to settings where
+structural data are scarce. The latter is particularly compelling for biomolecular generation: al-
+though quantum-chemical datasets predominantly contain much smaller systems than proteins and
+DNA/RNA structures, they provide dense supervision over the local atomic environments and geo-
+metric interactions from which larger structures are composed. This motivates a central question of
+our work: how should such large-scale atomistic data be used to learn representations that transfer
+effectively across both tasks and domains?
+To this end, we introduce Zatom-2, a unified atomistic architecture and pretraining framework for
+generative modeling across molecules, periodic materials and proteins. Uniquely, Zatom-2’s pre-
+training curriculum includes the OMol25 (4M) and OMat24 (1M) datasets, and combines genera-
+tion and structure prediction with auxiliary force and energy prediction objectives (see Figure 1).
+The latter objective is motivated by evidence that models trained to learn interatomic potentials
+(known as machine learning interatomic potentials, MLIPs) (Batatia et al., 2022; Wood et al., 2025;
+Neumann et al., 2024; Qu et al., 2026), have been demonstrated to learn meaningful, transferable
+representations of geometric systems (Wedig et al., 2025a; Li & Walsh, 2026; Didi, 2026), and we
+hypothesize that these auxiliary physics-grounded objectives help shape a generative model’s latent
+representations in a way that is beneficial for downstream tasks. In particular, force and energy su-
+pervision encourages a backbone architecture to encode the local geometric structure of atomistic
+configurations influenced by the forces acting on the system. We further discuss related work in
+Appendix A.
+Contributions. Based on these ideas, our main contributions in this work are as follows:
+• We introduce Zatom-2, a unified model for generative modeling across atomistic domains,
+which supports molecule and material generation, structure prediction, and prediction of
+energies and forces by way of pretraining. Its architecture additionally supports protein
+generation, which we demonstrate in a finetuning task.
+• Zatom-2: (1) achieves better molecular distribution learning than Zatom-1; (2) provides
+strong performance in molecule and material generation benchmarks; (3) introduces force
+conditioning to enable control over generated samples’ relaxation state; and (4) demon-
+strates transfer of atomistic pretraining to protein generation, including strong extrapolation
+to sequence lengths beyond the training distribution.
+• The Zatom-2 architecture features a unified atom1 + atom14 tokenization scheme for
+atomistic data, thereby enabling molecule, material, and all-atom protein generative mod-
+eling tasks within a single, standardized Transformer architecture which demonstrates per-
+formance advantages with data and model scaling.
+2
+
+--- PAGE 3 ---
+Preprint
+Datasets
+Conditioning inputs
+Multitask transformer backbone
+Task-specific readouts
+OMol25 (4M)
+Biomolecules
+Drug-like molecules
++
+−
+Electrolytes
+Metal complexes
+‡
+Transition states
+OMat24 (1M)
+Periodic materials
+✓on
+– off
+Molecule / material
+Gen. ✓Struct. ✓MLIP ✓
+Charge & spin (Mol.)
+Gen. ✓Struct. ✓MLIP ✓
+System force
+Gen. ✓Struct. ✓MLIP −
+Atom types
+Gen. −Struct. ✓MLIP ✓
+Bonds (Mol.)
+Gen. −Struct. ✓MLIP −
+Noisy coordinates
+xt & t
+Mol.: molecule only
+Mat.: materials only
+Input initializer
+Atom features
+CL, PLL
+Token features
+SI, ZII
+Atom encoder
+3 layers
+Local attention
+Token trunk
+N layers
+Global attention
+Atom decoder
+3 layers
+Local attention
+Pooled xt, t
+Euclidean geometry
+(ˆvθ prediction)
+Fractional coordinates
+Force vectors
+Atom types / sequence
+Lattice parameters
+Energy
+Gen. Struct. MLIP
+✓
+✓
+✓
+Mat.
+Mat.
+Mat.
+Mat.
+✓
+✓
+QL
+QI
+Distogram recycling
+Figure 1: Zatom-2 multitask pretraining across domains. Zatom-2 is jointly trained on OMol25
+(4M) and OMat24 (1M) as a generative model. Its input initializer receives task-dependent con-
+ditioning, summarized by task strips: checkmarks indicate enabled inputs and dashes indicate dis-
+abled inputs. MLIP task supervision (force and energy prediction) uses clean coordinates at t = 1
+and known atom types, without bond or system force conditioning. The initializer provides atom
+(CL, PLL) and token (SI, ZII) conditioning through the dotted connections. Noisy coordinates
+xt and flow time t enter the U-shaped atom encoder—token trunk—atom decoder. Atom features
+QL and token features QI feed task-specific readout heads. The recycling path converts the clean-
+coordinate estimate obtained from bvθ into a token-level distogram, updating token-pair conditioning
+for a second forward pass. In this work, we experiment with N = 9/18/36 trunk layers.
+2
+PRELIMINARIES
+2.1
+ALL-ATOM REPRESENTATION AND MODELING
+Diffusion models for small molecules and periodic materials often co-generate geometry and atom
+identity using separate corruption processes for coordinates and atom types (Vignac et al., 2023; Zeni
+et al., 2025; Joshi et al., 2025; Vonessen et al., 2026). Our formulation draws inspiration from the
+protein literature (Qu et al., 2025; Butcher et al., 2025), which models all-atom protein coordinates
+and predicts residue identities from learned geometric representations. To accommodate variation
+in the number of atoms per residue, Qu et al. (2025) introduces an atom14 representation: each
+residue occupies 14 coordinate slots, with unused slots filled by virtual atoms. A protein with L
+residues is thus represented by X0 ∈RL×14×3, whose shape is independent of residue identity.
+A sequence prediction head then recovers residue identities from the model’s atom-level features,
+which enables coordinate diffusion without a separate diffusion process over amino acid types.
+Building on this principle, we pose the question, similarly to proteins, of whether molecule and ma-
+terial coordinates hold enough information to inform atom type prediction directly, and introduce an
+atom1 representation for molecular systems, in which each atom constitutes a token with a three-
+dimensional coordinate. Like Feng et al. (2025), we generate atomic coordinates through diffusion
+and infer atom identities from representations learned by the denoising network. Distinctly, our for-
+mulation enables a shared all-atom generation framework for biological (e.g., protein) and chemical
+(e.g., molecule, material) data by allowing residue- and atom-level tokenization, respectively.
+2.2
+CONDITIONAL FLOW MATCHING AND SAMPLING
+Flow matching generative models (Lipman et al., 2023; Albergo & Vanden-Eijnden, 2023) learn a
+continuous transport from a noise distribution at t = 0 to the data distribution at t = 1 through an
+ordinary differential equation (ODE). We adopt velocity prediction (Wang et al., 2025; Geffner et al.,
+2026), with a network bvθ(xt, t) that predicts a velocity normalized by a scale σdata. Given clean
+Cartesian coordinates x1 and a noise sample x0 = σdataϵ, where ϵ ∼N(0, I) and σdata = 16 ˚A,
+we define the interpolation path and normalized velocity target as
+3
+
+--- PAGE 4 ---
+Preprint
+xt = (1 −t)x0 + tx1,
+vt = x1 −x0
+σdata
+.
+(1)
+The corresponding Cartesian velocity field is σdatabvθ(xt, t), yielding the clean endpoint estimate
+bx1 = xt + (1 −t)σdatabvθ(xt, t).
+(2)
+The model is trained via the l2 regression objective Et,x0,x1
+h
+∥bvθ(xt, t) −vt∥2
+2
+i
+.
+For inference, let yσ denote noisy Cartesian coordinates at noise level σ, corresponding to the addi-
+tive corruption yσ = x1 + σϵ. We map these coordinates to the flow parameterization as
+t =
+σdata
+σdata + σ ,
+xt = t yσ.
+(3)
+Since tσ = (1 −t)σdata, this transformation recovers the interpolation path in Equation 1. At each
+sampling step, we evaluate the velocity network at (xt, t) and supply the sampler with the clean-
+coordinate estimate from Equation 2. This change of variables enables EDM-style sampling(Karras
+et al., 2022; Butcher et al., 2025; Williams et al., 2026) (n.b., which we observed to yield improved
+sample quality) while retaining a standard velocity-based flow matching training objective.
+3
+ZATOM-2
+3.1
+MULTISCALE TRANSFORMER BACKBONE
+We formulate an architecture that supports multitask learning across generation, structure prediction,
+and property prediction tasks for molecules and periodic materials, as well as generation for proteins.
+To this end, we adopt our new multiscale tokenization scheme (Section 2.1) and define multitask
+input conditioning features, as well as bespoke output heads for each task and data domain.
+Zatom-2 contains an input initializer and a U-shaped atom–token–atom Transformer (Figure 1),
+similar to the multiscale architectures of RFdiffusion3 and Emyx (Butcher et al., 2025; Williams
+et al., 2026); Appendix C details Zatom-2’s forward pass and compares it to that of RFdiffusion3
+and Emyx. The model learns atom representations QL for local geometric interactions and token
+representations QI for global information exchange, where L and I denote atoms and tokens, re-
+spectively.
+The initializer embeds a series of features: domain labels, spins and charges of the system, system
+force labels (see Section 3.2), as well as fixed chemical identities, relative token positions and bonds
+for molecule structure prediction tasks. These embeddings are combined with coordinate and flow-
+time embeddings to initialize the atom and token representations and construct the conditioning
+features used throughout the denoising backbone (see Figure 1).
+The atom encoder updates atom features through local attention over token-index neighborhoods
+and nearby atoms in space, then downcasts these features into token representations through cross-
+attention. The Transformer trunk applies global attention between tokens, before upcasting the
+updated token features back to the atom stream through cross-attention. The atom decoder further
+refines the fused features through local attention. All Transformer blocks use pair-biased attention
+(Jumper et al., 2021) and DiT-style adaptive normalization (Peebles & Xie, 2023).
+Task-specific readouts.
+Dedicated heads map the shared representations to task-specific outputs.
+Atom features are used for normalized Cartesian velocity and fractional coordinate predictions,
+while token features are used for element identity and sequence type logits. Lattice lengths and
+angles are predicted from token features pooled within each system. An optional property mod-
+ule aggregates token contributions into a domain-normalized residual energy per atom and predicts
+normalized force vectors from atom features. For system b in electronic-structure domain d, the
+physical energy is reconstructed as
+4
+
+--- PAGE 5 ---
+Preprint
+bEb =
+X
+ℓ∈b
+εd,zℓ−nb (µd + sdbeb) ,
+(4)
+where εd,z are elemental reference energies estimated from the training split, µd and sd normalize
+the residual energy per atom, and nb is the atom count. Forces are normalized by a domain-specific
+RMS scale during training and restored to eV ˚A
+−1 at inference. The direct force readout supports
+computational efficiency and comparison with prior work. However, note that we enforce neither
+energy-gradient consistency nor exact rotational equivariance.
+Training loss.
+To train Zatom-2, we minimize the weighted multitask objective
+L = λFMLFM + λlDDTLlDDT
++ g1 ˚A(t)
+X
+k∈K
+λkLk
++ mEλELE + mF λF LF + 1MLIPλeqLeq,
+(5)
+where K = {element, sequence, fractional, lattice} indexes the time-gated training tasks, and
+gδ(t) = 1[σdata(1 −t)/t < δ] gates tasks for near-endpoint supervision. LFM is the flow matching
+loss, LlDDT is the smoothed lDDT loss (Mariani et al., 2013; Butcher et al., 2025), and LE, LF are
+Huber losses. The energy/force gates (mE, mF ) equal (1, 1) for clean MLIP inputs, (g1 ˚A, g0.25 ˚A)
+for force-unconditioned generation examples, and (0, 0) otherwise, preventing target-force leakage
+in force-conditioned sample generation. Both gates vanish unless input examples are uncropped and,
+for OMol25, have valid charge and spin annotations. Inspired by (Elhag et al., 2025), the MLIP-only
+latent equivariance loss Leq trains a two-layer network to predict one rotated input view’s pooled
+representation from another, conditioned on the two views’ relative rotation. Empirically, we find
+that Leq enables accurate atomic force prediction during joint generative-predictive pretraining.
+3.2
+FORCE CONDITIONING
+OMol25 and OMat24 contain substantial structural diversity, spanning high-force, rattled configura-
+tions to fully relaxed geometries (Appendix B). We hypothesize that explicitly informing the model
+of a system’s force state can help it distinguish between geometrically distinct configurations that
+share the same discrete composition and implicitly inferred topology. To provide this information,
+we condition both generation and structure prediction tasks on the mean force norm of the system,
+using it as a global descriptor of the degree of structural relaxation:
+sF = log10
+ 
+1
+L
+L
+X
+ℓ=1
+∥Fℓ∥2
+!
+.
+(6)
+4
+EXPERIMENTS
+We use the OMol25 4M subset (3,986,754 examples) (Levine et al., 2025) and the OMat24 1M
+subset (1,009,850 examples) (Barroso-Luque et al., 2024) for pretraining. For details on the datasets,
+including their composition and properties, we refer the reader to Appendix B and their original
+publications (Levine et al., 2025; Barroso-Luque et al., 2024).
+The Experiments section is organized as follows. In Section 4.1, we present multiple pretraining
+configurations for OMol25 and OMat24, combining generation, structure prediction, and force and
+energy prediction tasks. To show the empirical effects of multitask and multi-domain training, we
+evaluate each configuration for generation and force conditioning quality. In Section 4.2, we perform
+a comparison study of Zatom-2 against established benchmarks, to offer a relative evaluation of the
+model’s architecture. In Section 4.3, we conduct a scaling study to investigate the effects of model
+and data size on performance. Lastly, in Section 4.4, we explore the transferability of Zatom-2 to
+protein generation tasks, demonstrating its potential for broader applications in biomolecular design.
+Metrics.
+We introduce force-consistency metrics to probe whether our training recipe enables
+Zatom-2 to capture the degree of rattling/relaxation of each generated sample, and, more broadly, the
+configurational diversity of OMol25 and OMat24. For each generated sample, we compute atomic
+5
+
+--- PAGE 6 ---
+Preprint
+forces using UMA-S-1p2 (Wood et al., 2025) and quantify agreement between the resulting mean
+force norm and the conditioning value using AUROC and MAE (Appendix D). We argue that forces
+provide a more relevant measure for the degree of rattling across OMol25 and OMat24 systems of
+varying sizes than unnormalized total energies. The rest of the metrics used in this section primarily
+assess generation quality, and are explained in Appendix D.
+4.1
+ATOMISTIC PRETRAINING ON OMOL25 & OMAT24
+Table 1: Pretraining configurations and generation quality. Panel (a) shows multiple training
+configurations for OMol25 and OMat24 mixed training. Panel (b) reports their performance, where
+we also compare to 10,000 dataset samples and Zatom-1. All models are trained for 80 epochs.
+Forces are calculated using UMA (Wood et al., 2025) and metrics are reported in eV ˚A−1. AUROC
+uses a conditioning mean force norm cutoff of 1 eV ˚A−1. Structure prediction results are reported
+in Appendix Table 9.
+a) Pretraining configurations
+Datasets
+Tasks
+Model
+Size
+OMol25
+OMat24
+Generation
+Structure prediction
+Force & energy
+prediction
+Force
+conditioning
+Zatom-1 (released)
+Large
+✓
+–
+✓
+–
+–
+–
+Zatom-2 (I)
+Small
+✓
+–
+✓
+–
+–
+–
+Zatom-2 (II)
+Small
+✓
+–
+✓
+–
+–
+✓
+Zatom-2 (III)
+Small
+✓
+–
+✓
+✓
+–
+✓
+Zatom-2 (IV)
+Base
+✓
+✓
+✓
+✓
+–
+✓
+Zatom-2 (V)
+Base
+✓
+✓
+✓
+✓
+✓
+✓
+Zatom-2 (VI)–final
+Large
+✓
+✓
+✓
+✓
+✓
+✓
+b) Generation quality and conditioning adherence
+Sample quality
+Force quality and
+conditioning adherence
+Model
+RDKit
+Valid. ↑
+Unique ↑
+Diversity ↑
+FP novelty ↑
+AFD ↓
+OMat24
+Valid. ↑
+∥F ∥↓
+∥F ∥
+MAE ↓
+∥F ∥
+AUROC ↑
+Dataset
+0.846
+–
+0.946
+–
+0.0025
+0.791
+1.311
+–
+–
+Zatom-1 (released)
+0.941
+0.614
+0.940
+0.218
+0.047
+–
+29.547
+–
+–
+Zatom-2 (I)
+0.840
+0.923
+0.937
+0.349
+0.016
+–
+1.154
+0.827
+0.586
+Zatom-2 (II)
+0.823
+0.898
+0.940
+0.354
+0.017
+–
+1.252
+0.791
+0.662
+Zatom-2 (III)
+0.846
+0.885
+0.939
+0.368
+0.019
+–
+1.627
+0.722
+0.730
+Zatom-2 (IV)
+0.836
+0.884
+0.938
+0.354
+0.018
+0.727
+1.595
+0.740
+0.713
+Zatom-2 (V)
+0.851
+0.899
+0.940
+0.365
+0.019
+0.748
+1.599
+0.688
+0.757
+Zatom-2 (VI)–final
+0.850
+0.895
+0.941
+0.373
+0.016
+0.748
+1.269
+0.616
+0.817
+We investigate a series of training configurations on OMol25, progressively augmenting the gen-
+eration objective with structure prediction, OMat24 data, and force and energy supervision. We
+first train a small variant of Zatom-2 on OMol25 alone (70M parameters), with and without force
+conditioning (see Table 1). Compared to Zatom-1, Zatom-2 improves generation quality, especially
+as seen in lower AFD scores and mean force norms (∥F∥) predicted by UMA (Wood et al., 2025),
+reflecting better training set distribution learning. Our method for force conditioning improves align-
+ment to the dataset’s average ∥F∥, and enables the model to generate force-consistent structures.
+We then introduce structure prediction as an additional task. For OMol25, structure prediction con-
+ditions on atom types and molecular connectivity and predicts the corresponding geometry. Because
+connectivity could not be inferred reliably for all OMol25 structures, we restrict this task to a subset
+of 1,581,810 examples for which bonds could be assigned reliably (Appendix E.1). For OMat24,
+structure prediction is performed on the full dataset by conditioning on atom types and predicting
+both the atomic geometry and lattice parameters.
+Adding OMol25 structure prediction (Zatom-2 (II) →Zatom-2 (III)) largely preserves generation
+quality, with a slight reduction in adherence to the dataset’s average ∥F∥. We report results for the
+structure prediction task below, and in Appendix E. Incorporating OMat24 supervision and increas-
+ing the training budget (Zatom-2 (III) →Zatom-2 (IV), 140M parameters) partially restores this
+6
+
+--- PAGE 7 ---
+Preprint
+force consistency. Finally, we add force and energy prediction as auxiliary tasks and increase the
+model’s capacity (Zatom-2 (IV) →Zatom-2 (V) →Zatom-2 (VI), 270M parameters), yielding our
+final configuration and the strongest overall performance across the evaluated metrics.
+Force conditioning consistency.
+We evaluate how closely Zatom-2 generated samples adhere to
+their specified force conditioning first by measuring the absolute deviation between the mean force
+norm of each generated structure and its conditioning target using mean absolute error (MAE, see
+Appendix D.1). Second, we assess whether the model can controllably generate structures in low-
+versus high-force regimes of a given molecular system using AUROC. For the AUROC evaluation,
+we define dataset-specific force thresholds based on the corresponding OMol25 mean force norm
+distributions: τ = 1 eV ˚A−1 for geom orca6, and τ = 2.5 eV ˚A−1 for ani2x (see Appendix
+Figure 5). Beyond evaluating whether Zatom-2 distinguishes between rattled and relaxed configu-
+rations, we use force consistency as the primary metric for structure prediction on OMol25.
+0
+2
+4
+6
+8
+10
+Conditioned mean force norm (eV/Å)
+0
+2
+4
+6
+8
+10
+UMA mean force norm (eV/Å)
+Force MAE = 0.688 eV/Å
+AUROC = 0.757
+Pearson r = 0.784
+Unconditional generation
+OMol25
+0
+2
+4
+6
+8
+10
+12
+Conditioned mean force norm (eV/Å)
+0
+2
+4
+6
+8
+10
+12
+UMA mean force norm (eV/Å)
+Force MAE = 0.926 eV/Å
+AUROC = 1.000
+Pearson r = 0.960
+Structure prediction
+GEOM ORCA6
+0
+2
+4
+6
+8
+10
+Conditioned mean force norm (eV/Å)
+0
+2
+4
+6
+8
+10
+UMA mean force norm (eV/Å)
+Force MAE = 0.713 eV/Å
+AUROC = 0.950
+Pearson r = 0.853
+Structure prediction
+ANI2x
+Figure 2: Force-conditioning consistency. Panel (a) compares the conditioned mean force norm
+with the mean force norm evaluated by UMA for unconditional OMol25 molecule generation. Pan-
+els (b) and (c) give the corresponding comparison for OMol25 structure prediction on the GEOM
+ORCA6 and ANI2x subsets, respectively. Red dotted lines mark the AUROC cutoff (1 eV ˚A−1 in
+(a)–(b), and 2.5 eV ˚A−1 in (c)).
+Small molecule structure prediction, more commonly known as conformer generation, is typically
+assessed using precision and recall based on the root mean square deviation (RMSD) between sets of
+generated and reference conformers for a given molecular graph (Liu et al., 2026). This evaluation
+is not directly applicable to OMol25: the dataset contains both equilibrium and non-equilibrium
+configurations and does not provide a canonical mapping from a molecular graph to a reference
+conformer ensemble (in fact, the dataset does not provide any molecular graphs or bond topolo-
+gies). Moreover, conditioned on a molecular graph and target force magnitude, there is generally no
+unique ground-truth geometry, making RMSD to an individual reference structure an inappropriate
+measure of prediction quality. Force consistency instead evaluates whether a predicted geometry
+represents a physically compatible configuration under a specified force regime. Figure 2 shows
+that generated structures show an MAE ranging from 0.69 to 0.93 eV ˚A−1, and the model reliably
+distinguishes between low- and high-force regimes, achieving AUROC values between 0.76 and
+1.00 across the three evaluated settings. Further results for structure prediction are presented in Ap-
+pendix Table 9. This indicates that force conditioning provides reliable separation between high-
+and low-force regions, while precise force matching within each regime remains more challenging.
+Energy and force prediction.
+By way of pretraining, Zatom-2 uniquely supports MLIP energy
+and force prediction for molecules and materials. We treat energy and force prediction as an auxil-
+iary objective, motivated by the hypothesis that supervision on forces and energies encourages the
+model to better learn local geometric structure and improve representation quality, which previous
+methods have shown leads to improved generative performance (Yan et al., 2026). We report per-
+formance on MLIP prediction and tune generative / structure prediction / force & energy prediction
+task mixtures in Appendix E.2. As expected from a non-specialized model, MLIP accuracy remains
+below specialized potentials, however the task improves generative quality and especially enhances
+transfer learning, which is studied in Section 4.4. We further observe that an MLIP-pretrained
+model shows better separation of atomic embeddings in PCA space (see Appendix F.4) compared to
+a model which is not trained with force and energy supervision.
+7
+
+--- PAGE 8 ---
+Preprint
+4.2
+GENERATION ON GEOM-DRUGS AND MP20
+Table 2: Generation benchmarks on GEOM-Drugs and MP20. Panel (a) reports unconditional
+GEOM-Drugs molecule generation metrics, and panel (b) reports MetaSUN yield for unrelaxed
+MP20 material generation.
+(a) GEOM-Drugs molecule generation
+Model
+Valid ↑
+Unique ↑
+PB-valid↑
+Valid &
+unique ↑
+Valid &
+PB-valid ↑
+EQGAT-diff
+94.6
+100.0
+59.7
+94.60
+56.48
+SemlaFlow
+93.9
+100.0
+87.5
+93.90
+82.16
+ADiT
+95.3
+100.0
+85.3
+95.30
+81.29
+TABASCO
+97.6
+99.03
+91.6
+96.65
+89.40
+Zatom-1
+93.6
+99.93
+94.1
+93.53
+88.08
+GEOM-Drugs
+(reference)
+–
+–
+94.0
+–
+–
+Zatom-2
+96.90
+99.61
+91.47
+96.52
+88.63
+(b) MP20 material generation (unrelaxed)
+Model
+MetaSUN ↑
+ADiT (joint QM9+MP20)
+1.0
+Crystal-GFN
+0.0
+Crystalformer
+3.1
+LLaMat2-CIF
+2.1
+SymmCD
+2.4
+Zatom-1 (MP20-only, 80M)
+0.20
+Zatom-1 (joint QM9+MP20, 80M)
+0.36
+Zatom-1-L (joint QM9+MP20, 160M)
+0.64
+Zatom-2 (joint QM9+MP20)
+4.92
+To contextualize Zatom-2’s performance and enable comparison with prior architectures, we eval-
+uate the model on three established generation benchmarks: joint QM9 molecule generation and
+MP20 material generation, and GEOM-Drugs molecule generation. As reported in Table 2 and Ap-
+pendix Table 11, Zatom-2 achieves 95.72% validity on QM9, 96.90% validity on GEOM-Drugs, and
+a 4.92% yield of unrelaxed metastable, unique, and novel MP20 materials (MetaSUN) on LeMat-
+GenBench (Betala et al., 2025), improving or approaching state-of-the-art performance across these
+benchmarks. These results provide empirical support for our formulation in Sections 2.2 and 3.1,
+that atom identities and lattice parameters can be inferred from coordinate representations without
+separate generative trajectories over these modalities. We further evaluate Zatom-2 for structure
+prediction on GEOM-Drugs and MP20, and report comparisons to baselines in Appendix E.5 and
+E.6. Appendix F provides MolStar visualizations of generated molecules and materials.
+4.3
+SCALING MODEL CAPACITY AND DATA COVERAGE
+20
+40
+60
+80
+Epochs
+0.015
+0.030
+0.045
+AFD ↓
+(a)  OMol25 generation
+20
+40
+60
+80
+Epochs
+0
+20
+40
+Top-1 match (%) ↑
+(b)  OMat24 structure
+20
+40
+60
+80
+Epochs
+0.4
+0.6
+0.8
+Force MAE (eV/Å) ↓
+(c)  OMol25 forces
+20
+40
+60
+80
+Epochs
+0.6
+0.7
+0.8
+Force MAE (eV/Å) ↓
+(d)  OMat24 forces
+Base · 500k/dataset
+Large · 500k/dataset
+Base · full datasets
+Large · full datasets
+Figure 3: Model and data scaling across training epochs. We evaluate Zatom-2 models trained
+either on 500k examples per dataset or on the full OMol25 and OMat24 datasets. We report (a)
+OMol25 molecular generation quality measured by AFD, (b) OMat24 structure prediction measured
+by top-1 match rate, and force prediction MAE on (c) OMol25 and (d) OMat24. Training on the full
+dataset with more model parameters consistently improves validation performance across tasks.
+We further investigate the effects of scaling Zatom-2 along its data and model parameter axes. Fig-
+ure 3 shows how validation sample quality and force prediction performance evolve across training.
+At an equal number of epochs, across all four validation metrics, training on the full dataset consis-
+tently outperforms restricting each dataset domain to 500k examples. Parameter scaling provides an
+additional improvement under both data regimes, with the largest effect on OMat24 structure pre-
+diction. Similar, though smaller, gains are observed for molecular generation and force prediction
+fidelity. Overall, these results indicate that data coverage and model capacity provide complemen-
+tary gains, and motivate further scaling to the full OMol25 (100M) and OMat24 (100M) datasets.
+8
+
+--- PAGE 9 ---
+Preprint
+4.4
+TRANSFER TO LOW-DATA PROTEIN GENERATION
+Finally, we study whether Zatom-2’s atomistic pretraining transfers to a low-data protein generation
+setting. We curate a diverse subset of PDB structures from SCOPe (Appendix B.5), which we refer
+to as SCOPe-2k, and compare training from scratch against finetuning from three pretrained initial-
+izations: Zatom-2 (IV) (generation + structure prediction), Zatom-2 (V) (generation + structure pre-
+diction + force & energy prediction), and a variant of Zatom-2 (IV) without force conditioning. We
+also train RFdiffusion3 (Butcher et al., 2025) on the SCOPe-2k dataset. For each method, we select
+its checkpoint with the highest designability and novelty in a 96-backbone sweep (Appendix E.3).
+Table 3: SCOPe-2k protein generation and transfer. (a): We evaluate 1,027 protein backbones
+for each configuration, 13 corresponding to each length between 50 and 128 (with means ± standard
+deviations over 3 random seeds). (b): The same protocol is repeated for 129–256 residue lengths.
+FC denotes force-conditioning, and F/E pred. refers to a model trained with force and energy pre-
+diction as auxiliary tasks (Zatom (V)). The Zatom (V)-finetuned model substantially outperforms
+all configurations on the length extrapolation task. Metrics are explained in Appendix D.9.
+Model / Zatom-2 initialization
+Designability
+(%) ↑
+Per-sequence
+success (%) ↑
+Diversity
+(#clusters) ↑
+Novelty (%) ↑
+(a) In-distribution: 50–128 residues
+RFdiffusion3
+91.07 ± 0.63
+67.61 ± 1.18
+435.0 ± 11.5
+13.33 ± 1.25
+None
+88.22 ± 0.26
+61.35 ± 0.14
+400.3 ± 5.0
+11.41 ± 0.77
+Zatom-2 (IV): Generation + structure (w/o FC)
+86.30 ± 1.12
+59.99 ± 1.61
+432.0 ± 6.1
+16.11 ± 1.32
+Zatom-2 (IV): Generation + structure
+89.68 ± 0.84
+62.40 ± 2.08
+439.0 ± 5.0
+14.26 ± 0.71
+Zatom-2 (V): Generation + structure + F/E pred.
+89.09 ± 1.61
+63.39 ± 1.98
+453.7 ± 9.0
+16.77 ± 1.04
+(b) Length extrapolation: 129–256 residues
+RFdiffusion3
+54.04 ± 1.81
+28.37 ± 1.19
+455.3 ± 8.3
+90.44 ± 1.11
+None
+67.81 ± 1.33
+34.68 ± 0.20
+470.7 ± 17.6
+88.81 ± 1.66
+Zatom-2 (IV): Generation + structure (w/o FC)
+62.96 ± 1.18
+33.91 ± 0.67
+498.3 ± 7.4
+94.63 ± 1.59
+Zatom-2 (IV): Generation + structure
+68.00 ± 2.22
+37.69 ± 0.86
+539.3 ± 20.4
+93.89 ± 0.90
+Zatom-2 (V): Generation + structure + F/E pred.
+74.80 ± 1.06
+45.79 ± 0.82
+618.7 ± 3.2
+95.17 ± 0.25
+We evaluate protein generation in-distribution, using sequence lengths represented in the training set
+(50–128 residues), as well as out-of-distribution (OOD), using sequences up to twice as long (129–
+256 residues). In Table 3, joint generative-predictive pretraining—combining generation, structure
+prediction, and force & energy prediction—has the strongest performance across most metrics when
+compared to other initializations for Zatom-2. In the in-distribution setting, it yields 454 distinct
+designable clusters on average, compared with 400 when training from scratch, with generation +
+structure pretraining offering similar performance improvements.
+The benefits of pretraining are more pronounced in the OOD regime: Zatom-2 (V) substantially out-
+performs the other Zatom-2 initializations, improving designability from 67.81% to 74.80% com-
+pared to random initialization. Interestingly, pretraining is only beneficial to designability when
+force conditioning is enabled, supporting our hypothesis in Section 3.2 that force-aware pretraining
+is particularly beneficial when learning from data with high configurational diversity. Moreover,
+initializing from a vanilla generative model on OMol25 and OMat24 (Generation + structure (w/o
+FC)) even achieves worse performance than a model trained from scratch. All Zatom-2 configura-
+tions outperform RFdiffusion3 in the OOD setup, and in turn RFdiffusion3 outperforms Zatom-2’s
+sample designability rates in-distribution.
+Together, these results indicate that broad atomistic pretraining can transfer to data-limited genera-
+tion tasks in biomolecular design. Interestingly, the strongest gains of pretraining arise when pre-
+dictive objectives for forces and energies are incorporated alongside generation, providing evidence
+that joint generative-predictive training is a promising recipe for future atomistic generative models.
+In Appendix G, we provide a detailed discussion of this work’s broader impacts and limitations.
+9
+
+--- PAGE 10 ---
+Preprint
+SCOPe-only
+Zatom-2 (V)
+pretraining + SCOPe
+0.0
+0.5
+1.0
+Perturbation α
+0
+1
+Δ cross-entropy (nats)
+Sequence
+0.0
+0.5
+1.0
+Perturbation α
+0
+20
+Δ MSE (Å2)
+Structure
+SCOPe-only
+Zatom-2 (V)
+pretraining + SCOPe
+ALA
+ARG
+ASN
+ASP
+CYS
+GLN
+GLU
+GLY
+HIS
+ILE
+LEU
+LYS
+MET
+PHE
+PRO
+SER
+THR
+TRP
+TYR
+VAL
+Figure 4: Protein latent space organization and localized decoding responses. Left two: t-SNE
+views of final token features, colored by amino acid. Right two: increases in sequence and structure
+reconstruction losses after final-token perturbation; solid/dashed lines denote the target/other amino
+acids. Bands show 95% intervals from 2,000 protein bootstrap resamples. Pretrained Zatom-2 is
+notably more sensitive to local amino acid-specific perturbations than without pretraining.
+4.5
+LATENT SPACE ANALYSIS OF UNSEEN PROTEINS
+We examine Zatom-2’s amino acid representations of proteins excluded from the SCOPe-2k fine-
+tuning dataset through t-SNE visualizations (Van der Maaten & Hinton, 2008; Geffner et al., 2026).
+Since Zatom-2’s atom14 input geometry already encodes amino acid identity, its final token fea-
+tures naturally cluster by amino acid type (Figure 4). However, Zatom-2 (V), with joint generative-
+predictive pretraining, produces clearer separation between amino acid clusters while retaining struc-
+turally (e.g., ASN/ASP, GLN/GLU) and chemically (e.g., PHE/TRP/TYR) similar groupings, com-
+pared to Zatom-2 trained only on SCOPe. Quantitatively, with such pretraining, Zatom-2’s original
+latent space achieves a higher cross-protein amino acid 10-nearest-neighbor purity score (88.1%
+versus 84.8% for SCOPe-only training) and a higher Calinski-Harabasz index (374.9 versus 228.1),
+indicating better overall token organization in the model’s latent space (Cali´nski & Harabasz, 1974).
+To further investigate Zatom-2’s latent space, we perform an analysis similar to Geffner et al. (2026)
+and test whether Zatom-2 exhibits desirable amino acid locality after perturbing a single amino
+acid’s final token representation QI[j] before atom decoding. Namely, 25%, 50%, and 75% along
+each protein sequence, we add to QI[j] the perturbation α∥QI[j]∥2u using uniformly random unit
+directions u and α ∈{0, 0.1, 0.25, 0.5, 1}. Here, models receive the same noise and random di-
+rections and hold all other features fixed. Interestingly, even though Zatom-2’s decoder for each
+atom can attend to different tokens’ atoms, token-specific perturbation effects are strongly localized
+in Zatom-2’s decoder, with joint generative-predictive pretraining inducing notably more perturba-
+tion sensitivity. This suggests that Zatom-2 does not undesirably propagate per-token corruptions
+amongst atoms.
+5
+CONCLUSION
+In this work, we introduced Zatom-2, an atomistic generative model across molecules and mate-
+rials, pretrained on the OMol25 (4M) and OMat24 (1M) datasets. We proposed a training recipe
+for generative models incorporating predictive objectives, and empirically found that force and en-
+ergy supervision offers better separation of atomic embeddings in PCA space, boosts generative
+performance, and enables stronger transfer to protein generation tasks. We discuss the importance
+of force-guided generation on datasets with high configurational diversity, and propose a force con-
+sistency metric to assess the ability of the model to distinguish between rattled and relaxed config-
+urations. Zatom-2 performs strongly across existing molecule and material generation benchmarks
+and achieves strong performance for in-distribution and out-of-distribution protein generation tasks
+through its generative-predictive pretraining recipe. The architecture also exhibits performance ad-
+vantages with data and model scaling, motivating larger-scale pretraining efforts in future work.
+10
+
+--- PAGE 11 ---
+Preprint
+REPRODUCIBILITY STATEMENT
+To ensure that this work is reproducible, we have accompanied it with freely available source code
+at https://github.com/Zatom-AI/nucleus containing all documentation, data loading
+infrastructure, and training/inference materials necessary to reproduce the results presented in this
+manuscript. Additionally, Section 3 of the main text introduces the Zatom-2 architecture, and Ap-
+pendix C provides additional model details, including an in-depth examination of Zatom-2’s forward
+pass, its hyperparameters, and its required computing resources. Lastly, Appendix B outlines the
+datasets referenced in this work and how they were sourced/used, as well as what licenses apply to
+them.
+AI USE STATEMENT
+In this work, we used generative AI tools to refine hypotheses, design or provide feedback on re-
+search methodology or experiments, implement methods and support qualitative data analysis. We
+have not used generative AI tools to generate synthetic datasets, help develop theoretical models or
+conceptual frameworks, or clean and reformat datasets. Formulating mathematical claims, providing
+critical ingredients for proving mathematical claims, assisting in the writing of proofs, and assist-
+ing with translation do not apply to this work. As additional context, we used generative AI tools
+to create or edit figures or images, suggest experimental parameters, create or edit software code,
+draft parts of the research paper, brainstorm or source/search for information. We have reviewed all
+AI-assisted work. For instance, we checked LLM-generated research ideas for potential plagiarism
+through a manual literature survey, and LLM-generated code was verified and tested for correctness
+by at least 2 authors. We take responsibility for the final content of this work, including text, claims,
+or artifacts produced with the aid of generative AI.
+6
+ACKNOWLEDGMENTS
+This research used resources of the National Energy Research Scientific Computing Center, a DOE
+Office of Science User Facility supported by the Office of Science of the U.S. Department of En-
+ergy (DOE) under Contract No. DE-AC02-05CH11231, using the AI4Sci@NERSC award NERSC
+DDRERCAP0036206 awarded to AM. NBE would also like to acknowledge that this work was sup-
+ported in part by the U.S. Department of Energy’s Genesis Mission and the Office of Science, Office
+of Advanced Scientific Computing Research’s ModCon under Contract No. DE-AC02-05CH11231
+at Lawrence Berkeley National Laboratory. Additionally, MC’s PhD is funded by the EPSRC Centre
+of Doctoral Training in Automated Chemical Synthesis Enabled by Digital Molecular Technologies
+(SynTech CDT).
+11
+
+--- PAGE 12 ---
+Preprint
+REFERENCES
+Michael Samuel Albergo and Eric Vanden-Eijnden. Building normalizing flows with stochastic
+interpolants. In The Eleventh International Conference on Learning Representations, 2023. URL
+https://openreview.net/forum?id=li7qeBbCR1t.
+Simon Axelrod and Rafael G´omez-Bombarelli. GEOM, energy-annotated molecular conformations
+for property prediction and molecular generation. Scientific Data, 9(1):185, 2022. doi: 10.1038/
+s41597-022-01288-4. URL https://doi.org/10.1038/s41597-022-01288-4.
+Luis Barroso-Luque, Muhammed Shuaibi, Xiang Fu, Brandon M. Wood, Misko Dzamba, Meng
+Gao, Ammar Rizvi, C. Lawrence Zitnick, and Zachary W. Ulissi. Open Materials 2024 (OMat24)
+Inorganic Materials Dataset and Models, 2024. URL https://arxiv.org/abs/2410.
+12771.
+Ilyes Batatia, David Peter Kovacs, Gregor N. C. Simm, Christoph Ortner, and Gabor Csanyi. MACE:
+Higher order equivariant message passing neural networks for fast and accurate force fields. In
+Alice H. Oh, Alekh Agarwal, Danielle Belgrave, and Kyunghyun Cho (eds.), Advances in Neu-
+ral Information Processing Systems, 2022. URL https://openreview.net/forum?id=
+YPpSngE-ZU.
+Siddharth Betala, Samuel P. Gleason, Ali Ramlaoui, Andy Xu, Georgia Channing, Daniel Levy,
+Cl´ementine Fourrier, Nikita Kazeev, Chaitanya K. Joshi, S´ekou-Oumar Kaba, F´elix Therrien,
+Alex Hernandez-Garcia, Roc´ıo Mercado, N. M. Anoop Krishnan, and Alexandre Duval. LeMat-
+GenBench: A unified evaluation framework for crystal generative models, 2025. URL https:
+//arxiv.org/abs/2512.04562.
+Jasper Butcher, Rohith Krishna, Raktim Mitra, Rafael I. Brent, Yanjing Li, Nathaniel Corley, Paul T.
+Kim, Jonathan Funk, Simon Mathis, Saman Salike, Aiko Muraishi, Helen Eisenach, Tuscan Rock
+Thompson, Jie Chen, Yuliya Politanska, Enisha Sehgal, Brian Coventry, Odin Zhang, Bo Qiang,
+Kieran Didi, Max Kazman, Frank DiMaio, and David Baker.
+De novo design of all-atom
+biomolecular interactions with RFdiffusion3. bioRxiv, 2025. doi: 10.1101/2025.09.18.676967.
+URL https://www.biorxiv.org/content/10.1101/2025.09.18.676967v2.
+Martin Buttenschoen, Garrett M. Morris, and Charlotte M. Deane. PoseBusters: AI-based dock-
+ing methods fail to generate physically valid poses or generalise to novel sequences. Chemical
+Science, 15(9):3130–3139, 2024. doi: 10.1039/D3SC04185A.
+Tadeusz Cali´nski and Jerzy Harabasz. A dendrite method for cluster analysis. Communications in
+Statistics-theory and Methods, 3(1):1–27, 1974.
+Salvatore Candido, Thomas Hayes, Alexander Derry, Roshan Rao, Zeming Lin, Robert Verkuil,
+Bryan Z. Wu, Jin Sub Lee, Elise S. Bruguera, Jehan A. Keval, Mykhailo Kopylov, John E. Pak,
+Wesley Wu, Neil Thomas, Samson Mataraso, Alvin Hsu, Ashton C. Trotman-Grant, Kilian Fatras,
+Allan dos Santos Costa, Rohil Badkundri, Halil Akin, Deniz Oktay, Jonathan Deaton, Elizabeth
+Montabana, Hrishita Sitwala, Yue Yu, Marius Wiggert, Dylan Alexander Carlin, Anthony W.
+Goering, Tomasz Blazejewski, McCullen Sandora, Michael Hla, Tina Z. Jia, Leon H. Kloker,
+Nicholas J. Sofroniew, Masatoshi Uehara, Jassi Pannu, Sharrol Bachas, Daniel S. Liu, Tom Sercu,
+and Alexander Rives. Language modeling materializes a world model of protein biology. bioRxiv,
+2026. doi: 10.64898/2026.06.03.729735.
+John-Marc Chandonia, Lindsey Guan, Shiangyi Lin, Changhua Yu, Naomi K. Fox, and Steven E.
+Brenner. SCOPe: Improvements to the structural classification of proteins—extended database
+to facilitate variant interpretation and machine learning. Nucleic Acids Research, 50(D1):D553–
+D559, 2022. doi: 10.1093/nar/gkab1054.
+Justas Dauparas, Ivan Anishchenko, Nathaniel Bennett, Hunter Bai, Robert J. Ragotte, Lukas F.
+Milles, Basile I. M. Wicky, Alexis Courbet, Rob J. de Haas, Neville Bethel, Po-Ssu J. Y. Le-
+ung, Timothy F. Huddy, Sam Pellock, Doug Tischer, Frederick Chan, Brian Koepnick, Hannah
+Nguyen, Alex Kang, Banumathi Sankaran, Asim K. Bera, Neil P. King, and David Baker. Robust
+deep learning–based protein sequence design using ProteinMPNN. Science, 378(6615):49–56,
+2022. doi: 10.1126/science.add2187.
+12
+
+--- PAGE 13 ---
+Preprint
+Daniel W. Davies, Keith T. Butler, Adam J. Jackson, Jonathan M. Skelton, Kazuki Morita, and Aron
+Walsh. SMACT: Semiconducting materials by analogy and chemical theory. Journal of Open
+Source Software, 4(38):1361, 2019. doi: 10.21105/joss.01361.
+Kieran Didi. The unification of representation learning and generative modelling. Blog post, 2026.
+URL https://kdidi.netlify.app/blog/ml/2025-12-31-r4g/. Living survey;
+literature cutoff 2026-09-07.
+Sathya Edamadaka, Soojung Yang, Ju Li, and Rafael G´omez-Bombarelli. Universally converging
+representations of matter across scientific foundation models, 2025. URL https://arxiv.
+org/abs/2512.03750.
+Ahmed A Elhag, Arun Raja, Alex Morehead, Samuel M Blau, Hongtao Zhao, Christian Tyrchan,
+Eva Nittinger, Garrett M Morris, and Michael M Bronstein. Learning inter-atomic potentials
+without explicit equivariance. arXiv preprint arXiv:2510.00027, 2025.
+Shikun Feng, Yuyan Ni, Yan Lu, Zhi-Ming Ma, Wei-Ying Ma, and Yanyan Lan.
+UniGEM: A
+unified approach to generation and property prediction for molecules. In International Confer-
+ence on Learning Representations, 2025. URL https://openreview.net/forum?id=
+Lb91pXwZMR.
+Eloy F´elix, Andrew Dalke, Greg Landrum, and Roman Bushuiev. chembl/fpsim2: 0.7.3, January
+2025. URL https://doi.org/10.5281/zenodo.14652272.
+Tomas Geffner, Kieran Didi, Zuobai Zhang, Danny Reidenbach, Zhonglin Cao, Jason Yim, Mario
+Geiger, Christian Dallago, Emine Kucukbenli, Arash Vahdat, et al. Proteina: Scaling flow-based
+protein structure generative models. In International Conference on Learning Representations,
+volume 2025, pp. 98803–98851, 2025.
+Tomas Geffner, Kieran Didi, Zhonglin Cao, Danny Reidenbach, Zuobai Zhang, Christian Dallago,
+Emine Kucukbenli, Karsten Kreis, and Arash Vahdat. La-Proteina: Atomistic protein genera-
+tion via partially latent flow matching. In The Fourteenth International Conference on Learning
+Representations, 2026. URL https://openreview.net/forum?id=RDerF20JYT.
+Tin Hadˇzi Veljkovi´c, Joshua Rosenthal, Ivor Lonˇcari´c, and Jan-Willem van de Meent. Crystalite: A
+lightweight transformer for efficient crystal modeling. arXiv preprint arXiv:2604.02270, 2026.
+doi: 10.48550/arXiv.2604.02270. URL https://arxiv.org/abs/2604.02270.
+Martin Heusel, Hubert Ramsauer, Thomas Unterthiner, Bernhard Nessler, and Sepp Hochreiter.
+GANs trained by a two time-scale update rule converge to a local nash equilibrium. Advances in
+neural information processing systems, 30, 2017.
+Emiel Hoogeboom, Vıctor Garcia Satorras, Cl´ement Vignac, and Max Welling. Equivariant dif-
+fusion for molecule generation in 3D. In International Conference on Machine Learning, pp.
+8867–8887, 2022.
+Ross Irwin, Alessandro Tibo, Jon Paul Janet, and Simon Olsson. SemlaFlow – efficient 3D molecular
+generation with latent attention and equivariant flow matching. In The 28th International Con-
+ference on Artificial Intelligence and Statistics, 2025. URL https://openreview.net/
+forum?id=bee2G6pEh0.
+Rui Jiao, Wenbing Huang, Peijia Lin, Jiaqi Han, Pin Chen, Yutong Lu, and Yang Liu. Crystal
+structure prediction by joint equivariant diffusion. Advances in Neural Information Processing
+Systems, 36:17464–17497, 2023.
+Chaitanya K. Joshi, Xiang Fu, Yi-Lun Liao, Vahe Gharakhanyan, Benjamin Kurt Miller, Anuroop
+Sriram, and Zachary Ward Ulissi. All-atom diffusion transformers: Unified generative modelling
+of molecules and materials. In International Conference on Machine Learning, 2025.
+John Jumper, Richard Evans, Alexander Pritzel, Tim Green, Michael Figurnov, Olaf Ronneberger,
+Kathryn Tunyasuvunakool, Russ Bates, Augustin ˇZ´ıdek, Anna Potapenko, et al. Highly accurate
+protein structure prediction with alphafold. nature, 596(7873):583–589, 2021.
+13
+
+--- PAGE 14 ---
+Preprint
+Tero Karras, Miika Aittala, Timo Aila, and Samuli Laine. Elucidating the design space of diffusion-
+based generative models. In Advances in Neural Information Processing Systems, volume 35, pp.
+26565–26577, 2022. URL https://arxiv.org/abs/2206.00364.
+Greg Landrum. RDKit: Open-source cheminformatics. Release, 1(1–79):4, 2013.
+Tuan Le, Julian Cremer, Frank No´e, Djork-Arn´e Clevert, and Kristof T. Sch¨utt. Navigating the de-
+sign space of equivariant diffusion-based generative models for de novo 3D molecule generation.
+In International Conference on Learning Representations, 2024.
+Daniel S. Levine, Muhammed Shuaibi, Evan Walter Clark Spotte-Smith, Michael G. Taylor,
+Muhammad R. Hasyim, Kyle Michel, Ilyes Batatia, G´abor Cs´anyi, Misko Dzamba, Peter East-
+man, Nathan C. Frey, Xiang Fu, Vahe Gharakhanyan, Aditi S. Krishnapriyan, Joshua A. Rackers,
+Sanjeev Raja, Ammar Rizvi, Andrew S. Rosen, Zachary Ulissi, Santiago Vargas, C. Lawrence
+Zitnick, Samuel M. Blau, and Brandon M. Wood. The Open Molecules 2025 (OMol25) Dataset,
+Evaluations, and Models, 2025. URL https://arxiv.org/abs/2505.08762.
+Zhenzhu Li and Aron Walsh. Platonic represent
+
+[... MIDDLE SECTION TRUNCATED FOR LENGTH (139657 total chars) ...]
+
+ut conditions
+as above. Figures 15–17 show the per-element embeddings for OMol25 and OMat24 jointly, for
+OMol25 subsets, and for OMat24 subsets, respectively. Each comparison uses identical atoms across
+models and independent PCA fits, with element types selected by how common they are in the vali-
+dation examples. Separating elements allows us to examine atomistic embedding organization while
+retaining variation that is averaged out in the system (e.g., per-molecule) representations.
+In the joint dataset projections of Figure 15, molecular and material atom representations partially
+overlap, with the degree of overlap varying by element type and pretraining configuration. En-
+ergy/force prediction pretraining concentrates more variance in the first principal component, as
+observed for the system representations in Figure 15. However, most molecular and material atoms
+remain largely distinguishable in the full representation space with energy/force supervision, indi-
+cating that energy/force supervision may promote less obfuscation of atoms from different atomistic
+domains.
+The clearest pretraining effect appears within OMol25 (Figure 16), where energy/force prediction
+pretraining produces more distinct subset-associated regions for H, C, N, and O. This organization
+also extends beyond the PCA projections: in the original 128-dimensional latent space, the fraction
+of ten nearest neighbors sharing an atom’s subset label increases by 12.6–14.9% for these elements,
+considering only same-element neighbors from other validation examples and giving each query
+example equal weight.
+45
+
+--- PAGE 46 ---
+Preprint
+−4
+−2
+0
+2
+4
+PC1 (19.5%)
+−4
+−2
+0
+2
+4
+PC2 (16.7%)
+a  O: 4,474 atoms / 689 structures
+−10.0 −7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+PC1 (54.4%)
+−2
+0
+2
+PC2 (6.0%)
+b  O: 4,474 atoms / 689 structures
+−3
+−2
+−1
+0
+1
+2
+PC1 (18.7%)
+−4
+−2
+0
+2
+4
+PC2 (12.9%)
+c  P: 580 atoms / 217 structures
+−10.0
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+PC1 (73.7%)
+−4
+−2
+0
+2
+PC2 (3.8%)
+d  P: 580 atoms / 217 structures
+−4
+−2
+0
+2
+4
+PC1 (18.8%)
+−2
+0
+2
+4
+PC2 (15.2%)
+e  N: 3,978 atoms / 715 structures
+−10.0
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+PC1 (65.3%)
+−2
+0
+2
+PC2 (5.5%)
+f  N: 3,978 atoms / 715 structures
+−4
+−2
+0
+2
+4
+PC1 (19.6%)
+−4
+−2
+0
+2
+4
+PC2 (14.0%)
+g  Br: 467 atoms / 126 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+PC1 (55.9%)
+−2
+0
+2
+PC2 (6.8%)
+h  Br: 467 atoms / 126 structures
+Zatom-2 (IV): without MLIP
+Zatom-2 (V): with MLIP
+OMat24
+OMol25
+Figure 15: Base Zatom-2 atom embeddings across OMol25 and OMat24. Atom-level counterpart
+of Figure 14(a,b), separately for O, P, N, and Br, selected by shared structure coverage. Left: Zatom-
+2 (IV), without MLIP supervision; right: Zatom-2 (V), with it. Each point is one atom, colored by
+domain, with identical atoms in both columns. Titles give sampled atom and structure counts. Each
+panel fits centered PCA independently; axis percentages report variance, and axes are not aligned
+between models.
+46
+
+--- PAGE 47 ---
+Preprint
+−4
+−2
+0
+2
+4
+PC1 (22.8%)
+−4
+−2
+0
+2
+4
+PC2 (19.9%)
+a  H: 4,000 atoms / 687 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+12.5
+PC1 (61.2%)
+−2
+0
+2
+PC2 (6.1%)
+b  H: 4,000 atoms / 687 structures
+−4
+−2
+0
+2
+4
+PC1 (21.3%)
+−4
+−2
+0
+2
+4
+PC2 (18.5%)
+c  C: 4,000 atoms / 695 structures
+−10.0 −7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+PC1 (79.7%)
+−2
+0
+2
+PC2 (4.1%)
+d  C: 4,000 atoms / 695 structures
+−4
+−2
+0
+2
+4
+PC1 (23.0%)
+−2
+0
+2
+4
+PC2 (18.6%)
+e  N: 3,580 atoms / 679 structures
+−10.0
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+PC1 (65.1%)
+−2
+−1
+0
+1
+2
+PC2 (6.2%)
+f  N: 3,580 atoms / 679 structures
+−4
+−2
+0
+2
+4
+PC1 (23.1%)
+−4
+−2
+0
+2
+4
+PC2 (19.5%)
+g  O: 4,000 atoms / 660 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+PC1 (51.7%)
+−2
+0
+2
+PC2 (6.7%)
+h  O: 4,000 atoms / 660 structures
+Zatom-2 (IV): without MLIP
+Zatom-2 (V): with MLIP
+Biomolecules
+Electrolytes
+Metal complexes
+Neutral organics
+Reactivity
+SPICE
+Figure 16: Base Zatom-2 atom embeddings within OMol25. Atom-level counterpart of Fig-
+ure 14(c,d) for H, C, N, and O, the four elements present in the most sampled molecules. Left:
+without MLIP supervision; right: with it. Colors indicate the same OMol25 subsets as in Figure 14.
+Each point is an individual atom, with an independent PCA fit per panel.
+47
+
+--- PAGE 48 ---
+Preprint
+−4
+−2
+0
+2
+4
+PC1 (21.2%)
+−2
+0
+2
+4
+PC2 (14.9%)
+a  Hg: 414 atoms / 55 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+PC1 (57.1%)
+−4
+−2
+0
+2
+PC2 (8.3%)
+b  Hg: 414 atoms / 55 structures
+−6
+−4
+−2
+0
+2
+4
+PC1 (20.0%)
+−5.0
+−2.5
+0.0
+2.5
+5.0
+PC2 (14.7%)
+c  La: 365 atoms / 54 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+PC1 (56.2%)
+−4
+−2
+0
+2
+4
+PC2 (9.2%)
+d  La: 365 atoms / 54 structures
+−4
+−2
+0
+2
+4
+PC1 (21.5%)
+−4
+−2
+0
+2
+4
+PC2 (14.4%)
+e  Ag: 430 atoms / 50 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+PC1 (49.6%)
+−2
+0
+2
+4
+PC2 (9.8%)
+f  Ag: 430 atoms / 50 structures
+−4
+−2
+0
+2
+4
+PC1 (19.1%)
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+PC2 (16.8%)
+g  K: 290 atoms / 46 structures
+−7.5
+−5.0
+−2.5
+0.0
+2.5
+5.0
+7.5
+10.0
+PC1 (56.6%)
+−4
+−2
+0
+2
+PC2 (8.6%)
+h  K: 290 atoms / 46 structures
+Zatom-2 (IV): without MLIP
+Zatom-2 (V): with MLIP
+AIMD 1000-npt
+AIMD 1000-nvt
+AIMD 3000-npt
+AIMD 3000-nvt
+rattled-1000
+rattled-1000 (sub)
+rattled-300
+rattled-300 (sub)
+rattled-500
+rattled-500 (sub)
+rattled-relax
+Figure 17: Base Zatom-2 atom embeddings within OMat24. Atom-level counterpart of Fig-
+ure 14(e,f) for Hg, La, Ag, and K, selected by structure coverage in the sampled validation materials.
+Left: without MLIP supervision; right: with it. Each point is an atom, colored by the corresponding
+OMat24 subset; “(sub)” denotes a subsampled subset. Identical atoms appear in both columns, with
+independent PCA fits. MLIP supervision concentrates more variance in PC1.
+48
+
+--- PAGE 49 ---
+Preprint
+G
+BROADER IMPACTS & LIMITATIONS
+G.1
+BROADER IMPACTS
+Shared atomistic representations could accelerate the discovery of medicines, catalysts, and energy
+materials and reduce the need to train separate models for each task. These benefits must be weighed
+against the energy cost of training and oracle evaluation, unequal access to computing resources,
+and biases in the chemical and structural coverage of the training data. Generative chemistry and
+protein design capabilities also carry dual-use risks, including the design of harmful compounds
+or biological agents. Responsible use calls for application-specific safety assessment, appropriate
+screening of proposed designs, and experimental validation before deployment.
+G.2
+LIMITATIONS
+This work limits training to the 4M and 1M subsets of OMol25 and OMat24, respectively. The
+full datasets contain 100M examples each, and we leave training on the entire data for future work.
+Secondly, training with force conditioning enables Zatom-2 to distinguish clearly between low- and
+high-force regimes, but as the experiments in Section 4.1 highlight, within-regime force conditioning
+is not well captured by our force conditioning method on all subsets of the data. We leave improve-
+ments on force conditioning mechanisms, including conditioning on the per-atom force vector, to
+future work. Moreover, the UMA-based metric employed for force consistency is an error-prone ma-
+chine learning method; however, we do wish to highlight that the MAEs between UMA-calculated
+mean force norms of OMol25 and OMat24 examples and their dataset mean force norm labels are
+0.00587 and 0.02462 eV ˚A−1, respectively (see Appendix D.1). We also note that our protein gen-
+eration experiments are performed on a small, although diverse, dataset of proteins, and that future
+experiments can explore transfer to large-scale protein datasets via finetuning. Lastly, while we treat
+force and energy prediction as auxiliary tasks for generative training and do not intend to match
+specialized MLIPs’ performance, results in Appendix E.2 leave room for improvement, which we
+leave for future work.
+49

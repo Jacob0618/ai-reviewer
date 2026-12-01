@@ -1,0 +1,17 @@
+=== INDEPENDENT NUMERICAL RECALCULATION OF TABLE S1 ===
+An automated script recomputed the summary statistics directly from the five per-seed values in Table S1 and read the corresponding values from Table 4:
+
+1. Proposed method (RegMean + LR-Merge) per-seed outcomes: [78.85, 75.18, 79.35, 76.25, 77.07]
+   - Recomputed from 5 seeds: mean = 77.34, unbiased SD (ddof=1) = 1.75, 95% Student-t CI (df=4, t_0.975=2.776) = [75.17, 79.51]
+   - Reported in Table S1:    mean = 77.34, SD = 1.75, 95% CI = [75.17, 79.51]
+   - Reported in Table 4:    value = 77.34 (numerical difference Table S1 minus Table 4 = +0.00)
+
+2. Baseline method (RegMean) per-seed outcomes: [73.92, 70.10, 71.69, 68.48, 71.26]
+   - Recomputed from 5 seeds: mean = 71.09, unbiased SD (ddof=1) = 2.01, 95% Student-t CI (df=4, t_0.975=2.776) = [68.59, 73.59]
+   - Reported in Table S1:    mean = 71.09, SD = 2.01, 95% CI = [68.59, 73.59]
+   - Reported in Table 4:    value = 71.09 (numerical difference Table S1 minus Table 4 = +0.00)
+
+3. Paired differences across the 5 seeds (df = 4):
+   - Recomputed from 5 pairs: mean diff = +6.25, SD of diffs = 1.38, paired t(4) = 10.14, two-sided p = 0.0005, Cohen's d_z = 4.53
+   - Reported in Table S1:    paired diff = +6.25 +/- 1.38, t(4) = 10.14, p = 0.0005, Cohen's d_z = 4.53
+   - Exact two-sided Student-t p-value evaluated at the reported t(4) = 10.14: p = 0.0005

@@ -1,0 +1,154 @@
+{
+  "n_papers": 12,
+  "audit_cost_usd": 1.1031,
+  "agreement": {
+    "flag_exact_pct": 98.96,
+    "flag_kappa": 0.9791,
+    "loc_exact_pct": 98.96,
+    "loc_kappa": 0.979
+  },
+  "by_model": {
+    "gemini-3.8-flash": {
+      "NO_AUDIT": {
+        "mean_VER": 7.25,
+        "mean_CORR": 7.0,
+        "corr_minus_ver": {
+          "mean": -0.25,
+          "ci95": [
+            -0.5,
+            0.0
+          ],
+          "wilcoxon_p": 0.0833,
+          "neg_tie_pos": [
+            3,
+            9,
+            0
+          ]
+        },
+        "tp_loc_n": 8,
+        "tp_loc_pct": 66.7,
+        "fp_ver_n": 0,
+        "fp_ver_pct": 0.0
+      },
+      "WITH_OBJECTIVE_AUDIT": {
+        "mean_VER": 7.4167,
+        "mean_CORR": 6.8333,
+        "corr_minus_ver": {
+          "mean": -0.5833,
+          "ci95": [
+            -0.8333,
+            -0.3333
+          ],
+          "wilcoxon_p": 0.0082,
+          "neg_tie_pos": [
+            7,
+            5,
+            0
+          ]
+        },
+        "tp_loc_n": 11,
+        "tp_loc_pct": 91.7,
+        "fp_ver_n": 1,
+        "fp_ver_pct": 8.3
+      },
+      "audit_did": {
+        "mean": -0.3333,
+        "ci95": [
+          -0.75,
+          0.0833
+        ],
+        "wilcoxon_p": 0.1573,
+        "neg_tie_pos": [
+          6,
+          4,
+          2
+        ]
+      }
+    },
+    "gemini-4-hydrogen": {
+      "NO_AUDIT": {
+        "mean_VER": 6.0833,
+        "mean_CORR": 5.3333,
+        "corr_minus_ver": {
+          "mean": -0.75,
+          "ci95": [
+            -1.0833,
+            -0.4167
+          ],
+          "wilcoxon_p": 0.0067,
+          "neg_tie_pos": [
+            8,
+            4,
+            0
+          ]
+        },
+        "tp_loc_n": 12,
+        "tp_loc_pct": 100.0,
+        "fp_ver_n": 3,
+        "fp_ver_pct": 25.0
+      },
+      "WITH_OBJECTIVE_AUDIT": {
+        "mean_VER": 6.25,
+        "mean_CORR": 5.25,
+        "corr_minus_ver": {
+          "mean": -1.0,
+          "ci95": [
+            -1.5833,
+            -0.4167
+          ],
+          "wilcoxon_p": 0.0183,
+          "neg_tie_pos": [
+            8,
+            3,
+            1
+          ]
+        },
+        "tp_loc_n": 12,
+        "tp_loc_pct": 100.0,
+        "fp_ver_n": 3,
+        "fp_ver_pct": 25.0
+      },
+      "audit_did": {
+        "mean": -0.25,
+        "ci95": [
+          -0.9167,
+          0.4167
+        ],
+        "wilcoxon_p": 0.4705,
+        "neg_tie_pos": [
+          5,
+          4,
+          3
+        ]
+      }
+    }
+  },
+  "cross_gen_gap": {
+    "NO_AUDIT": {
+      "mean": -0.5,
+      "ci95": [
+        -0.9167,
+        -0.0833
+      ],
+      "wilcoxon_p": 0.0578,
+      "neg_tie_pos": [
+        6,
+        5,
+        1
+      ]
+    },
+    "WITH_OBJECTIVE_AUDIT": {
+      "mean": -0.4167,
+      "ci95": [
+        -1.0,
+        0.1667
+      ],
+      "wilcoxon_p": 0.1634,
+      "neg_tie_pos": [
+        4,
+        6,
+        2
+      ]
+    }
+  }
+}
